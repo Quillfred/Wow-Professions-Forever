@@ -88,6 +88,14 @@ def lua_str(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"').replace("\n", "\\n") + '"'
 
 
+# special or rare nodes: never a planned step ("gather when you see them"); also not loop stops
+RARE_NODES = {"Silver Vein", "Gold Vein", "Truesilver Deposit",
+              # special or quest nodes: never a planned step, "gather when you see them"
+              "Black Lotus", "Incendicite Mineral Vein", "Lesser Bloodstone Deposit",
+              "Ooze Covered Silver Vein", "Ooze Covered Gold Vein", "Ooze Covered Mithril Deposit",
+              "Ooze Covered Truesilver Deposit", "Ooze Covered Thorium Vein", "Ooze Covered Rich Thorium Vein"}
+
+
 def main():
     build = sys.argv[1] if len(sys.argv) > 1 else latest_build()
     cache = sys.argv[2] if len(sys.argv) > 2 else ".db2cache"
@@ -766,11 +774,6 @@ def main():
     gather = json.load(open(gpath, encoding="utf-8")) if os.path.exists(gpath) else {}
     # rare variants that replace common ore at the same spots now and then: never a
     # planned step (the pool data gives them equal shares, overstating them)
-    RARE_NODES = {"Silver Vein", "Gold Vein", "Truesilver Deposit",
-                  # special or quest nodes: never a planned step, "gather when you see them"
-                  "Black Lotus", "Incendicite Mineral Vein", "Lesser Bloodstone Deposit",
-                  "Ooze Covered Silver Vein", "Ooze Covered Gold Vein", "Ooze Covered Mithril Deposit",
-                  "Ooze Covered Truesilver Deposit", "Ooze Covered Thorium Vein", "Ooze Covered Rich Thorium Vein"}
     wowhead_nodes = gather.get("_source") == "wowhead"  # Forever's own spot counts (tools/import_nodes.py)
     lines += ["  -- gathering nodes: [skillLine] = {{node, skill needed, {zone, spawns, ...}, rare}, ...} (top zones)",
               "  gather = {"]
