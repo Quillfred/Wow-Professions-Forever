@@ -2,6 +2,9 @@
 
 ## 0.38.8 (not released yet)
 
+- Minimap spots: the tooltip just names what's there ("Silverleaf, Peacebloom"), like the
+  world map's.
+
 ## 0.38.7
 
 - **Smelting in the Mining route:** smelting ore gives Mining skill too (checked in

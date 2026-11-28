@@ -3105,6 +3105,12 @@ do
   local merged
   for _, f in ipairs(frames) do if rawget(f, "edges") and f.shown and rawget(f, "also") then merged = f end end
   assert(merged and #merged.also == 1 and merged.also[1] == "Silver Vein", "its tooltip names the other node once")
+  local mmLines, savedTT2 = {}, _G.GameTooltip
+  _G.GameTooltip = setmetatable({ SetText = function(_, t) mmLines[#mmLines + 1] = t end,
+    AddLine = function(_, t) mmLines[#mmLines + 1] = t end }, { __index = savedTT2 })
+  rawget(merged, "OnEnter")(merged)
+  _G.GameTooltip = savedTT2
+  assert(#mmLines == 1 and mmLines[1] == "Tin Vein, Silver Vein", "minimap tooltip: just the nodes: " .. tostring(mmLines[1]))
   P.PinsFor = realPins
   local t0 = os.clock()
   for _ = 1, 200 do P.RefreshMinimap() end

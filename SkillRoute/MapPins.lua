@@ -240,19 +240,12 @@ function P.PinsFor(map)
 end
 
 -- Pins ----------------------------------------------------------------------------------
-local ROLE_TEXT = { step = "this step's node", alt = "counts the same as this step's node", rare = "rare: gather it when you see it" }
-local function pinTip(self)
-  local p = self.pin
-  if not p then return end
+local function pinTip(self) -- both maps: just what's there ("Silverleaf, Peacebloom")
+  if not self.pin then return end
+  local names = { self.pin[3] }
+  for _, a in ipairs(self.also or {}) do names[#names + 1] = a end
   GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-  GameTooltip:SetText(p[3])
-  GameTooltip:AddLine("SkillRoute", 0.2, 0.8, 1)
-  GameTooltip:AddLine(ROLE_TEXT[p[4]] or "", 1, 0.82, 0)
-  GameTooltip:AddLine(p[5] and "A spot you found: not in the map data" or "A spot where it can spawn; it may not be up now",
-    1, 1, 1, true)
-  if self.also and #self.also > 0 then -- spots merged into this square on the minimap
-    GameTooltip:AddLine("Also here: " .. table.concat(self.also, ", "), 1, 0.82, 0, true)
-  end
+  GameTooltip:SetText(table.concat(names, ", "))
   GameTooltip:Show()
 end
 -- Minimap: a hollow square, so the game's own tracking blip (drawn under anything an addon
@@ -311,13 +304,7 @@ local function makeMixin() -- once the map's own pin mixin exists (the map can l
     self:SetAlpha(alpha)
     self:SetPosition(p[1], p[2])
   end
-  function SkillRouteMapPinMixin:OnMouseEnter() -- just what's there
-    local names = { self.pin[3] }
-    for _, a in ipairs(self.also or {}) do names[#names + 1] = a end
-    GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
-    GameTooltip:SetText(table.concat(names, ", "))
-    GameTooltip:Show()
-  end
+  function SkillRouteMapPinMixin:OnMouseEnter() pinTip(self) end
   function SkillRouteMapPinMixin:OnMouseLeave() GameTooltip:Hide() end
 end
 local function useProvider()
