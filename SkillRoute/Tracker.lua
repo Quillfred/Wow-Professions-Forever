@@ -10,7 +10,7 @@ local T = {}
 ns.Tracker = T
 
 local W = 300
-local frame, header, title, fold, hit, rule
+local frame, header, title, fold, hit, rule, loopBtn
 local lines = {}   -- font strings, reused
 local shownLine    -- the profession on screen
 local stepLoc      -- the step's waypoint (a trainer, book or quest), if any
@@ -137,6 +137,11 @@ local function build()
   if rule.SetColorTexture then rule:SetColorTexture(1, 0.82, 0, 0.35) end
   rule:SetHeight(1); rule:SetPoint("TOPLEFT", 0, -19); rule:SetPoint("TOPRIGHT", 0, -19)
   -- the step line: click for its waypoint (or the full route), hover for its tooltip
+  -- a gathering step: Follow loop / Stop loop (the loop has its own arrow)
+  loopBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+  loopBtn:SetSize(96, 20)
+  loopBtn:SetScript("OnClick", function() if ns.Loop and shownLine then ns.Loop.Toggle(shownLine) end end)
+  loopBtn:Hide()
   hit = CreateFrame("Button", nil, frame)
   hit:SetScript("OnClick", function()
     if stepLoc then Core.Waypoint(stepLoc) elseif shownLine then UI.Toggle(shownLine) end
@@ -175,6 +180,7 @@ local function draw(lineID, plan, entries, remind)
   for _, fs in ipairs(lines) do fs:Hide() end
   stepLoc, stepTip = nil, nil
   hit:Hide()
+  loopBtn:Hide()
   if S().trackerFolded then frame:SetHeight(20); return end
   local y, n = -24, 0
   local function add(text, template, indent)
@@ -234,6 +240,11 @@ local function draw(lineID, plan, entries, remind)
   end
   if remind then add("- " .. ns.Mini.SmeltReminder(plan, remind.st), "GameFontHighlightSmall", 12) end
   hit:ClearAllPoints(); hit:SetPoint("TOPLEFT", 0, stepTop); hit:SetSize(W, math.max(14, stepTop - y)); hit:Show()
+  if e.kind == "gather" and ns.Loop and ns.Loop.HasLoopsFor(e.st) then
+    loopBtn:SetText(ns.Loop.ButtonText(lineID))
+    loopBtn:ClearAllPoints(); loopBtn:SetPoint("TOPLEFT", 12, y - 2); loopBtn:Show()
+    y = y - 26
+  else loopBtn:Hide() end
   if entries[2] then y = y - 4; add("|cffccccccThen: " .. entries[2].text .. "|r", "GameFontHighlightSmall") end
   frame:SetHeight(-y + 4)
 end

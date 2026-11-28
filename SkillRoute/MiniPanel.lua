@@ -241,6 +241,8 @@ local function build(parent)
     if ui.spell and ui.allN and ui.allN > 0 then Core.OpenRecipe(ui.spell); Core.Craft(ui.spell, ui.allN) end
   end)
   ui.full = button("Full route", 76, function() UI.Toggle(line) end)
+  -- a gathering step: round the step's loop of nodes, with its own arrow
+  ui.loop = button("Follow loop", 92, function() if ns.Loop then ns.Loop.Toggle(line) end end)
   ui.cap2 = font("GameFontDisableSmall"); ui.cap2:SetText("THEN")
   ui.then1 = font("GameFontHighlightSmall"); ui.then1:SetWidth(W - 24); ui.then1:SetJustifyH("LEFT")
   ui.then2 = font("GameFontHighlightSmall"); ui.then2:SetWidth(W - 24); ui.then2:SetJustifyH("LEFT")
@@ -435,6 +437,11 @@ local function draw()
   ui.craft1:ClearAllPoints(); ui.craft1:SetPoint("TOPLEFT", 12, y)
   ui.craftAll:ClearAllPoints(); ui.craftAll:SetPoint("LEFT", ui.craft1, "RIGHT", 4, 0)
   ui.full:ClearAllPoints(); ui.full:SetPoint("TOPRIGHT", -12, y)
+  local loopStep = gathering and e and e.kind == "gather" and ns.Loop and ns.Loop.HasLoopsFor(e.st)
+  if loopStep then
+    ui.loop:SetText(ns.Loop.ButtonText(line))
+    ui.loop:ClearAllPoints(); ui.loop:SetPoint("TOPLEFT", 12, y); ui.loop:Show()
+  else ui.loop:Hide() end
   y = y - 28
 
   if entries[2] then

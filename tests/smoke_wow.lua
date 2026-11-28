@@ -3128,6 +3128,66 @@ do
     local n = 0; for _ in pairs(w) do n = n + 1 end; return n end)(), nWorld))
 end
 
+-- gathering loops: the step's loop, from the spot nearest you, round and round; its own arrow
+do
+  local Lp, P = ns.Loop, ns.MapPins
+  local savedSkills, savedC, savedV, savedFacing = Core.Skills, _G.C_Map, _G.CreateVector2D, _G.GetPlayerFacing
+  Core.Skills = function() return { [186] = { rank = 2, max = 75 }, [182] = { rank = 1, max = 75 } } end
+  local st
+  for _, x in ipairs(Core.Plan(186, 300).steps) do if x.gather then st = x; break end end
+  assert(Lp.KeyFor(st) == "Copper Vein|Poor Copper Vein" and Lp.HasLoopsFor(st), "Copper's loop key: " .. tostring(Lp.KeyFor(st)))
+  local loop = ns.NodeLoops["Copper Vein|Poor Copper Vein"][1411]
+  local n = #loop[1] / 6
+  assert(n >= 20 and loop[2] > 3, ("Durotar: %d stops, %.1f spots a minute"):format(n, loop[2]))
+  -- a fake world: Durotar 5287 x 3525 yards, one continent; you stand where the map says
+  local px, py, pmap = 0, 0, 1411
+  _G.CreateVector2D = function(x, y) return { x = x, y = y, GetXY = function(v) return v.x, v.y end } end
+  _G.C_Map = setmetatable({
+    GetBestMapForUnit = function() return pmap end,
+    GetPlayerMapPosition = function() return _G.CreateVector2D(px, py) end,
+    GetMapInfo = function(m) return { mapType = 3, name = m == 1411 and "Durotar" or "Zone " .. m, parentMapID = 1414 } end,
+    GetWorldPosFromMapPos = function(m, v)
+      local ox = m == 1411 and 0 or 20000 -- other zones somewhere else on the continent
+      return 1, _G.CreateVector2D(ox + v.x * 5287, v.y * 3525)
+    end }, { __index = savedC })
+  _G.GetPlayerFacing = function() return 0 end
+  local function spot(i) local k = (i - 1) * 6; return tonumber(loop[1]:sub(k + 1, k + 3)) / 1000, tonumber(loop[1]:sub(k + 4, k + 6)) / 1000 end
+  -- start: at the spot nearest you (spot 7 here, 3 yards off it: you're at it, so the next)
+  px, py = spot(7); px = px + 3 / 5287
+  assert(Lp.Start(186) and Lp.State().idx == 8 and Lp.State().map == 1411, "starts from the nearest spot: " .. tostring(Lp.State() and Lp.State().idx))
+  assert(Lp.ButtonText(186) == "Stop loop" and Lp.ButtonText(182) == "Follow loop", "the button says Stop loop")
+  -- at spot 7: on to 8; at the last spot: back to 1; gathered two ahead: carry on after it
+  px, py = spot(8); Lp.Update(); assert(Lp.State().idx == 9, "reached a spot: the next one")
+  Lp.State().idx = n; px, py = spot(n); Lp.Update(); assert(Lp.State().idx == 1, "round again after the last")
+  Lp.State().idx = 3; px, py = spot(5); Lp.Update(); assert(Lp.State().idx == 6, "gathered ahead: carries on from there")
+  -- two arrows: an NPC waypoint doesn't touch the loop, and clearing it leaves the loop
+  assert(ns.Arrow.Set(1411, 0.52, 0.43, "Krunn") and ns.Arrow.Target() and Lp.Active(186), "both arrows at once")
+  ns.Arrow.Clear()
+  assert(not ns.Arrow.Target() and Lp.Active(186) and Lp._frame().shown, "clearing the NPC arrow keeps the loop")
+  ns.Arrow.Set(1411, 0.52, 0.43, "Krunn")
+  -- each arrow keeps its own place
+  local la = Lp._frame()
+  rawset(la, "GetCenter", function() return 300, 400 end)
+  rawset(la, "StopMovingOrSizing", function() end)
+  la.OnDragStop(la)
+  assert(SkillRouteDB.settings.loopArrowPos[1] == 300 and SkillRouteDB.settings.arrowPos ~= SkillRouteDB.settings.loopArrowPos, "the loop arrow's own saved place")
+  -- one profession at a time: Herbalism's loop replaces Mining's
+  assert(Lp.Start(182) and Lp.Active(182) and not Lp.Active(186), "one loop at a time")
+  -- Stop loop: the loop and its arrow go, the NPC arrow stays
+  assert(Lp.Toggle(182) and not Lp.Active() and not la.shown and ns.Arrow.Target(), "Stop loop clears only the loop")
+  ns.Arrow.Clear()
+  -- in a zone with no loop for the step: the loop of another zone on your continent
+  pmap, px, py = 1999, 0.5, 0.5
+  local realZone = P.PlayerZone
+  P.PlayerZone = function() return 1999, 0.5, 0.5 end
+  assert(Lp.Start(186) and Lp.State().map ~= 1999, "no loop here: another zone's")
+  Lp.Stop()
+  P.PlayerZone = realZone
+  _G.C_Map, _G.CreateVector2D, _G.GetPlayerFacing, Core.Skills = savedC, savedV, savedFacing, savedSkills
+  print(("loops: %d node sets; Durotar Copper %d stops, %.1f spots a minute"):format((function()
+    local k = 0; for _ in pairs(ns.NodeLoops) do k = k + 1 end; return k end)(), n, loop[2]))
+end
+
 do
   local BANNED = { "wowhead", "auctionator", "tsm", "tradeskillmaster", "syndicator", "datastore", "tomtom",
                    "gathermate", "allthethings", "cmangos", "wago" }

@@ -75,7 +75,8 @@ python3 -I tools/import_favor.py "$ATT" "$CACHE" "$BUILD"
 # and every spot, for the map and minimap pins (SkillRoute/NodeSpots.lua)
 if [ "${NO_WOWHEAD:-}" != 1 ]; then
   python3 -I tools/import_nodes.py --from-points "$CACHE" "$BUILD"; python3 -I tools/gen_nodes.py
-else python3 -I tools/gen_nodes.py --empty; fi
+  python3 -I tools/gen_loops.py "$CACHE" "$BUILD" # 8-10 minute gathering loops (SkillRoute/NodeLoops.lua)
+else python3 -I tools/gen_nodes.py --empty; python3 -I tools/gen_loops.py "$CACHE" "$BUILD" --empty; fi
 fetch SkillLineAbility "$BUILD"; fetch SpellReagents "$BUILD"; fetch ItemDisenchantLoot "$BUILD"
 (cd tools && python3 import_farm.py "$CLASSIC" "$CACHE" "$BUILD")
 (cd tools && python3 import_disenchant.py "$CLASSIC" "$CACHE" "$BUILD")
