@@ -135,7 +135,7 @@ local function build()
   frame.arrow:SetSize(34, 34)
   frame.arrow:SetPoint("TOP", 0, -14)
   frame.arrow:SetTexture("Interface\\Minimap\\MinimapArrow")
-  frame.arrow:SetVertexColor(0.45, 0.8, 1) -- one colour: not the NPC arrow's green/yellow/red
+  -- one colour per loop (L.Start: its resource's), not the NPC arrow's green/yellow/red
   frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   frame.title:SetPoint("TOP", 0, 0)
   frame.dist = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -222,6 +222,8 @@ function L.Start(line)
   state = { line = line, key = key, map = m, zoneName = mapName(m), pts = pts, idx = 1, nodeName = st.name }
   state.idx = (pc and nearest(pc, px, py)) or 1
   if not frame then build() end
+  -- the arrow in its resource's colour, as on the maps: green for herbs, light blue for ore
+  if line == 182 then frame.arrow:SetVertexColor(0.35, 0.9, 0.3) else frame.arrow:SetVertexColor(0.4, 0.78, 1) end
   frame:Show()
   L.Update()
   notify()

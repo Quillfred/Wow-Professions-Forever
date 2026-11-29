@@ -3266,8 +3266,12 @@ do
   rawset(la, "StopMovingOrSizing", function() end)
   la.OnDragStop(la)
   assert(SkillRouteDB.settings.loopArrowPos[1] == 300 and SkillRouteDB.settings.arrowPos ~= SkillRouteDB.settings.loopArrowPos, "the loop arrow's own saved place")
-  -- one profession at a time: Herbalism's loop replaces Mining's
+  -- one profession at a time: Herbalism's loop replaces Mining's; the arrow turns green
+  local arrowTex = Lp._frame().arrow
+  rawset(arrowTex, "SetVertexColor", function(t, r, g, b) t.rgb = { r, g, b } end)
+  Lp.Start(186); assert(arrowTex.rgb[3] > arrowTex.rgb[1], "Mining loop: a light blue arrow")
   assert(Lp.Start(182) and Lp.Active(182) and not Lp.Active(186), "one loop at a time")
+  assert(arrowTex.rgb[2] > arrowTex.rgb[3], "Herbalism loop: a green arrow")
   -- Stop loop: the loop and its arrow go, the NPC arrow stays
   assert(Lp.Toggle(182) and not Lp.Active() and not la.shown and ns.Arrow.Target(), "Stop loop clears only the loop")
   ns.Arrow.Clear()

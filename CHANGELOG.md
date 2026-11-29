@@ -25,6 +25,8 @@
 - The loop has its **own arrow**, apart from the NPC arrow: both can show at once, each
   can be dragged anywhere and keeps its place after a reload. Right-click the loop arrow
   to stop the loop; clearing the NPC arrow leaves the loop going.
+- The loop arrow is green on a Herbalism loop and light blue on a Mining loop, as on the
+  maps.
 - **Skip a spot:** Shift-right-click the loop arrow to go on to the next spot (blocked,
   already taken, a mob camp).
 - Loops avoid terrain you've reported as impassable: the Durotar herb loop no longer sends
