@@ -243,6 +243,8 @@ local function build(parent)
   ui.full = button("Full route", 76, function() UI.Toggle(line) end)
   -- a gathering step: round the step's loop of nodes, with its own arrow
   ui.loop = button("Follow loop", 92, function() if ns.Loop then ns.Loop.Toggle(line) end end)
+  ui.track = font("GameFontHighlightSmall"); ui.track:SetWidth(W - 24); ui.track:SetJustifyH("LEFT")
+  ui.track:SetTextColor(1, 0.35, 0.29)
   ui.cap2 = font("GameFontDisableSmall"); ui.cap2:SetText("THEN")
   ui.then1 = font("GameFontHighlightSmall"); ui.then1:SetWidth(W - 24); ui.then1:SetJustifyH("LEFT")
   ui.then2 = font("GameFontHighlightSmall"); ui.then2:SetWidth(W - 24); ui.then2:SetJustifyH("LEFT")
@@ -429,6 +431,12 @@ local function draw()
 
   y = y - 4
   local gathering = plan and plan.gather and not ui.spell -- (smelting your ore has Craft buttons)
+  -- tracking off for this profession: say so above the Follow loop button, until it's on
+  local miss = gathering and e and e.kind == "gather" and ns.MapPins and ns.MapPins.TrackingMissing(line)
+  if miss then
+    ui.track:SetText(miss .. " is off: turn it on in the minimap's tracking menu")
+    place(ui.track, 12, y); y = y - h(ui.track) - 4
+  else ui.track:SetText("") end
   for _, b in ipairs({ ui.craft1, ui.craftAll }) do if gathering then b:Hide() else b:Show() end end
   for _, b in ipairs({ ui.craft1, ui.craftAll }) do
     if ui.spell and known and ui.allN > 0 and not ui.missing then b:Enable() else b:Disable() end

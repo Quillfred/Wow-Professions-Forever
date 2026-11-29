@@ -25,6 +25,12 @@
 - The loop has its **own arrow**, apart from the NPC arrow: both can show at once, each
   can be dragged anywhere and keeps its place after a reload. Right-click the loop arrow
   to stop the loop; clearing the NPC arrow leaves the loop going.
+- While a loop runs, the world map shows its path as a dashed line, and the spot the loop
+  arrow points at now as a bigger dot with a white ring; it moves on with the arrow.
+- **Tracking reminder:** on a Mining or Herbalism step, if the minimap isn't tracking Find
+  Minerals (or Find Herbs), a red line says so above the Follow loop button (mini panel
+  and next step on screen) and under the loop arrow, until you turn it on. The game
+  doesn't let addons turn tracking on.
 - Minimap spots: the tooltip just names what's there ("Silverleaf, Peacebloom"), like the
   world map's.
 

@@ -84,8 +84,12 @@ function L.PickZone(loops, here, cont)
   return best
 end
 
+local function worldMap() -- the loop's path and target on the world map
+  if ns.MapPins and WorldMapFrame and WorldMapFrame:IsShown() then pcall(ns.MapPins.RefreshWorld) end
+end
 local function notify() -- the Follow loop / Stop loop buttons say what's on
   for _, f in ipairs(listeners) do pcall(f) end
+  worldMap()
   if ns.Mini and ns.Mini.IsShown() then pcall(ns.Mini.Refresh) end
   if ns.Tracker and ns.Tracker.Refresh then pcall(ns.Tracker.Refresh) end
 end
@@ -132,6 +136,9 @@ local function build()
   frame.title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
   frame.title:SetPoint("TOP", 0, 0)
   frame.dist = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  frame.warn = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
+  frame.warn:SetPoint("TOP", frame.dist, "BOTTOM", 0, -1)
+  frame.warn:SetTextColor(1, 0.35, 0.29)
   frame.dist:SetPoint("TOP", frame.arrow, "BOTTOM", 0, -1)
   frame:SetScript("OnUpdate", function(_, elapsed)
     acc = acc + elapsed
@@ -157,6 +164,8 @@ end
 
 function L.Update()
   if not (frame and state) then return end
+  local miss = ns.MapPins and ns.MapPins.TrackingMissing(state.line)
+  frame.warn:SetText(miss and (miss .. " is off") or "")
   local pc, px, py, map = playerWorld()
   local facing = GetPlayerFacing and GetPlayerFacing()
   local ax = map and ns.Arrow._axes(map)
@@ -172,6 +181,7 @@ function L.Update()
     local p = state.pts[i]
     if p.cont == pc and (p.wx - px) ^ 2 + (p.wy - py) ^ 2 <= REACHED * REACHED then
       state.idx = i % n + 1
+      worldMap()
       break
     end
   end

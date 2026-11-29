@@ -240,6 +240,8 @@ local function draw(lineID, plan, entries, remind)
   end
   if remind then add("- " .. ns.Mini.SmeltReminder(plan, remind.st), "GameFontHighlightSmall", 12) end
   hit:ClearAllPoints(); hit:SetPoint("TOPLEFT", 0, stepTop); hit:SetSize(W, math.max(14, stepTop - y)); hit:Show()
+  local miss = e.kind == "gather" and ns.MapPins and ns.MapPins.TrackingMissing(lineID)
+  if miss then add("|cffff5a4a- " .. miss .. " is off: turn it on in the minimap's tracking menu|r", "GameFontHighlightSmall", 12) end
   if e.kind == "gather" and ns.Loop and ns.Loop.HasLoopsFor(e.st) then
     loopBtn:SetText(ns.Loop.ButtonText(lineID))
     loopBtn:ClearAllPoints(); loopBtn:SetPoint("TOPLEFT", 12, y - 2); loopBtn:Show()

@@ -3246,6 +3246,39 @@ do
   -- Stop loop: the loop and its arrow go, the NPC arrow stays
   assert(Lp.Toggle(182) and not Lp.Active() and not la.shown and ns.Arrow.Target(), "Stop loop clears only the loop")
   ns.Arrow.Clear()
+  -- on the world map: the loop's path dashed and its target ringed, in its own zone only
+  do
+    local P2 = ns.MapPins
+    pmap, px, py = 1411, spot(20)
+    assert(Lp.Start(186), "a loop running for these checks")
+    local marks = P2.LoopMarks(1411)
+    local dashes, target = 0, nil
+    for _, mk in ipairs(marks) do if mk.mode == "dash" then dashes = dashes + 1 elseif mk.mode == "target" then target = mk end end
+    local st = Lp.State()
+    assert(dashes > 100 and target and target.p[1] == st.pts[st.idx][1] and target.p[2] == st.pts[st.idx][2],
+      "dashed path and the target: " .. dashes)
+    assert(#P2.LoopMarks(1413) == 0, "no marks in another zone")
+  end
+  -- tracking: off -> a warning on the loop arrow (and above the Follow loop button)
+  do
+    local P2, savedCM, savedGSI = ns.MapPins, _G.C_Minimap, _G.GetSpellInfo
+    _G.GetSpellInfo = function(id) return ({ [2580] = "Find Minerals", [2383] = "Find Herbs" })[id] end
+    local herbsOn = { { name = "Find Herbs", active = true }, { name = "Find Minerals", active = false } }
+    _G.C_Minimap = { GetNumTrackingTypes = function() return #herbsOn end, GetTrackingInfo = function(i) return herbsOn[i] end }
+    assert(P2.TrackingMissing(186) == "Find Minerals" and P2.TrackingMissing(182) == nil, "Find Herbs on, Mining step: Find Minerals is off")
+    Lp.Update()
+    assert(Lp._frame().warn.text == "Find Minerals is off", "the loop arrow says so: " .. tostring(Lp._frame().warn.text))
+    herbsOn[2].active = true
+    Lp.Update()
+    assert(P2.TrackingMissing(186) == nil and Lp._frame().warn.text == "", "turned on: the warning goes")
+    -- the older list form (name, texture, active) and a client that can't tell
+    _G.C_Minimap = { GetNumTrackingTypes = function() return 1 end, GetTrackingInfo = function() return "Find Minerals", "tex", false end }
+    assert(P2.TrackingMissing(186) == "Find Minerals", "older list form")
+    _G.C_Minimap = { GetNumTrackingTypes = function() return 0 end, GetTrackingInfo = function() end }
+    assert(P2.TrackingMissing(186) == nil, "not in the list: can't tell, no warning")
+    _G.C_Minimap, _G.GetSpellInfo = savedCM, savedGSI
+    Lp.Stop()
+  end
   -- in a zone with no loop for the step: the loop of another zone on your continent
   pmap, px, py = 1999, 0.5, 0.5
   local realZone = P.PlayerZone

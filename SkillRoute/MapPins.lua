@@ -36,6 +36,36 @@ function P.MiniOn() return S().miniPins ~= false and not P.OtherMapAddon() end
 function P.RecordOn() return S().recordFinds ~= false end
 function P.KindOn(kind) if kind == "herb" then return S().mapHerbs ~= false end return S().mapOres ~= false end
 function P.Farming() return S().farming == true end
+
+-- Is the minimap tracking for a gathering profession off? Returns its name ("Find Minerals")
+-- when it's off, nil when it's on or the game can't tell. The game doesn't let addons turn
+-- tracking on, so the route says so instead.
+local TRACK_SPELL = { [186] = 2580, [182] = 2383 } -- Find Minerals, Find Herbs
+local function spellName(id)
+  if C_Spell and C_Spell.GetSpellName then return C_Spell.GetSpellName(id) end
+  if GetSpellInfo then return (GetSpellInfo(id)) end
+end
+function P.TrackingMissing(line)
+  local want = TRACK_SPELL[line] and spellName(TRACK_SPELL[line])
+  if not want then return nil end
+  local num = (C_Minimap and C_Minimap.GetNumTrackingTypes) or GetNumTrackingTypes
+  local info = (C_Minimap and C_Minimap.GetTrackingInfo) or GetTrackingInfo
+  if num and info then
+    local okN, n = pcall(num)
+    for i = 1, (okN and tonumber(n)) or 0 do
+      local ok, a, _, c = pcall(info, i)
+      local name, active
+      if ok and type(a) == "table" then name, active = a.name, a.active elseif ok then name, active = a, c end
+      if name == want then return (not active) and want or nil end
+    end
+    return nil -- not in the list: can't tell
+  end
+  if GetTrackingTexture and GetSpellTexture then -- one tracking at a time
+    local mine = GetSpellTexture(TRACK_SPELL[line])
+    if mine then return GetTrackingTexture() ~= mine and want or nil end
+  end
+  return nil
+end
 function P.Alpha() return 1 - (S().pinTransparency or 25) / 100 end
 
 -- Spots ---------------------------------------------------------------------------------
@@ -379,11 +409,25 @@ local function makeMixin() -- once the map's own pin mixin exists (the map can l
     if self.SetMouseMotionEnabled then pcall(self.SetMouseMotionEnabled, self, true) end
     if self.SetMouseClickEnabled then pcall(self.SetMouseClickEnabled, self, false) end
   end
-  function SkillRouteMapPinMixin:OnAcquired(p, alpha)
+  -- mode: nil = a spot, "target" = the spot the loop arrow points at (bigger, white ring),
+  -- "dash" = a mark of the running loop's dashed path (small, white, no hover)
+  function SkillRouteMapPinMixin:OnAcquired(p, alpha, mode)
     self.pin, self.also = p, p.also
-    local c = p[5] and RING.find or RING[P.Kind(p[3]) or "ore"]
-    self.dot:SetVertexColor(c[1], c[2], c[3], 1)
-    self:SetAlpha(alpha)
+    if mode == "dash" then
+      self:SetSize(3, 3)
+      self.rim:Hide()
+      self.dot:SetVertexColor(1, 1, 1, 0.75)
+      self:SetAlpha(1)
+      if self.SetMouseMotionEnabled then pcall(self.SetMouseMotionEnabled, self, false) end
+    else
+      local c = p[5] and RING.find or RING[P.Kind(p[3]) or "ore"]
+      self:SetSize(mode == "target" and 14 or 7, mode == "target" and 14 or 7)
+      self.rim:Show()
+      if mode == "target" then self.rim:SetVertexColor(1, 1, 1, 1) else self.rim:SetVertexColor(0, 0, 0, 0.7) end
+      self.dot:SetVertexColor(c[1], c[2], c[3], 1)
+      self:SetAlpha(mode == "target" and 1 or alpha)
+      if self.SetMouseMotionEnabled then pcall(self.SetMouseMotionEnabled, self, true) end
+    end
     self:SetPosition(p[1], p[2])
   end
   function SkillRouteMapPinMixin:OnMouseEnter() pinTip(self) end
@@ -419,12 +463,41 @@ local function useProvider()
     end
     P.lastWorld = { map = map, n = drawn, of = #pins, mode = "the map's own pins", err = firstErr }
     if firstErr then Core.ReportError("world map spots", firstErr) end
+    -- the running loop in this zone: its path dashed, the spot its arrow points at ringed
+    local marks = P.LoopMarks(map)
+    for _, mk in ipairs(marks) do pcall(m.AcquirePin, m, TEMPLATE, mk.p, alpha, mk.mode) end
   end
   local ok, err = pcall(W.AddDataProvider, W, pr)
   if ok then provider, P.providerMissing = pr, nil else P.providerMissing = "AddDataProvider failed: " .. tostring(err) end
   return provider
 end
 P.UseProvider = useProvider
+
+-- The running loop's marks for a zone map: a dot every DASH yards along its legs (two in
+-- three, so it reads as dashes) and its current target. { {p = {x, y, name}, mode}, ... }
+local DASH = 9
+function P.LoopMarks(map)
+  local st = ns.Loop and ns.Loop.State()
+  if not (st and st.map == map and #st.pts > 1) then return {} end
+  local yw, yh = P.MapYards(map)
+  yw, yh = yw or 4000, yh or 2667
+  local out, n, k = {}, #st.pts, 0
+  for i = 1, n do
+    local a, b = st.pts[i], st.pts[i % n + 1]
+    local len = math.sqrt(((b[1] - a[1]) * yw) ^ 2 + ((b[2] - a[2]) * yh) ^ 2)
+    local steps = math.floor(len / DASH)
+    for j = 1, steps - 1 do
+      k = k + 1
+      if k % 3 ~= 0 then
+        local t = j / steps
+        out[#out + 1] = { p = { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, st.nodeName }, mode = "dash" }
+      end
+    end
+  end
+  local cur = st.pts[st.idx]
+  out[#out + 1] = { p = { cur[1], cur[2], st.nodeName }, mode = "target" }
+  return out
+end
 
 -- Without the map's pin system: our own squares laid over its canvas
 local worldOverlay, worldPool = nil, {}
@@ -555,6 +628,10 @@ function P.OnEvent(ev, a1, a2, a3, a4)
     end
   elseif ev == "UNIT_SPELLCAST_FAILED" or ev == "UNIT_SPELLCAST_INTERRUPTED" then
     if a1 == "player" then pending[a2] = nil end
+  elseif ev == "MINIMAP_UPDATE_TRACKING" then -- the tracking warning comes or goes
+    if ns.Mini and ns.Mini.IsShown() then ns.Mini.Refresh() end
+    if ns.Tracker and ns.Tracker.Refresh then ns.Tracker.Refresh() end
+    if ns.Loop and ns.Loop.Update then ns.Loop.Update() end
   elseif ev == "SKILL_LINES_CHANGED" or ev == "CHAT_MSG_SKILL" or ev == "ZONE_CHANGED_NEW_AREA" then
     P.Invalidate()
     P.RefreshMinimap()
@@ -565,7 +642,7 @@ do
   local f = CreateFrame("Frame")
   for _, ev in ipairs({ "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_FAILED",
                         "UNIT_SPELLCAST_INTERRUPTED", "SKILL_LINES_CHANGED", "CHAT_MSG_SKILL", "ZONE_CHANGED_NEW_AREA",
-                        "PLAYER_LOGIN", "ADDON_LOADED" }) do
+                        "PLAYER_LOGIN", "ADDON_LOADED", "MINIMAP_UPDATE_TRACKING" }) do
     pcall(f.RegisterEvent, f, ev)
   end
   f:SetScript("OnEvent", function(_, ev, ...)
