@@ -2986,7 +2986,7 @@ do
     P.Invalidate()
     local pins = P.PinsFor(9999)
     local byName = {}
-    for _, q in ipairs(pins) do byName[#byName + 1] = q[3] .. (q[6] and ("+" .. table.concat(q[6], ",")) or "") end
+    for _, q in ipairs(pins) do byName[#byName + 1] = q[3] .. (q.also and ("+" .. table.concat(q.also, ",")) or "") end
     table.sort(byName)
     assert(#pins == 3 and table.concat(byName, " ") == "Herb Step Step+Rare",
       "10 yd: one spot (Step, also Rare); 30 yd: its own; a herb beside an ore stays: " .. table.concat(byName, " "))
@@ -3099,8 +3099,8 @@ do
   -- two spots of the same kind a few yards apart: one square, both named in its tooltip
   local twoPins = { { sp[1], sp[2], "Tin Vein", "step" }, { sp[1] + 3 / 5000, sp[2], "Silver Vein", "rare" },
                     { sp[1] + 2 / 5000, sp[2] + 1 / 3000, "Tin Vein", "step" } }
-  local realPins = P.PinsFor
-  P.PinsFor = function() return twoPins end
+  local realPins = P.MiniPinsFor
+  P.MiniPinsFor = function() return twoPins end
   assert(P.RefreshMinimap() == 1, "close spots merge into one square")
   local merged
   for _, f in ipairs(frames) do if rawget(f, "edges") and f.shown and rawget(f, "also") then merged = f end end
@@ -3111,7 +3111,7 @@ do
   rawget(merged, "OnEnter")(merged)
   _G.GameTooltip = savedTT2
   assert(#mmLines == 1 and mmLines[1] == "Tin Vein, Silver Vein", "minimap tooltip: just the nodes: " .. tostring(mmLines[1]))
-  P.PinsFor = realPins
+  P.MiniPinsFor = realPins
   local t0 = os.clock()
   for _ = 1, 200 do P.RefreshMinimap() end
   print(("minimap pins: %.3f ms per update (%d spots in the zone, 5 updates a second)"):format((os.clock() - t0) / 200 * 1000, #P.PinsFor(1413)))
@@ -3126,6 +3126,76 @@ do
   SkillRouteDB.finds, SkillRouteDB.findCount, SkillRouteDB.findKind = nil, nil, nil
   print(("map pins: Tin step + Herbalism = %d nodes, %d spots in the Barrens"):format((function()
     local n = 0; for _ in pairs(w) do n = n + 1 end; return n end)(), nWorld))
+end
+
+-- minimap marks: every node of your gathering professions; a square if it can raise your skill,
+-- a red X if not (too low, or outgrown); Farming mode: outgrown ones get squares too
+do
+  local P = ns.MapPins
+  local savedSkills = Core.Skills
+  local function kinds(list)
+    local k = {}
+    for _, q in ipairs(list) do
+      local key = q[3] .. "=" .. tostring(q[6] ~= false)
+      k[key] = true -- (the node each mark stands for; merged names are only listed in its tooltip)
+    end
+    return k
+  end
+  -- Mining only, Herbs ticked: no herb marks at all
+  SkillRouteDB.settings.mapHerbs, SkillRouteDB.settings.farming = true, nil
+  Core.Skills = function() return { [186] = { rank = 75, max = 150 } } end
+  P.Invalidate()
+  local list = P.MiniPinsFor(1413)
+  for _, q in ipairs(list) do assert(P.Kind(q[3]) ~= "herb", "no Herbalism: no herb marks, whatever Options says: " .. q[3]) end
+  local k = kinds(list)
+  assert(k["Copper Vein=true"] and k["Tin Vein=true"], "Mining 75: Copper and Tin can raise your skill")
+  local kd = kinds(P.MiniPinsFor(1443)) -- Desolace: Iron and Mithril
+  assert(kd["Iron Deposit=false"], "Mining 75: Iron (125) too low, an X")
+  -- Mining 150: Copper is outgrown (X); Farming mode: a square again; Mithril (175) stays an X
+  Core.Skills = function() return { [186] = { rank = 150, max = 225 } } end
+  P.Invalidate()
+  k = kinds(P.MiniPinsFor(1413))
+  kd = kinds(P.MiniPinsFor(1443))
+  assert(k["Copper Vein=false"] and kd["Iron Deposit=true"], "Mining 150: Copper outgrown (X), Iron a square")
+  SkillRouteDB.settings.farming = true; P.Invalidate()
+  k = kinds(P.MiniPinsFor(1413))
+  assert(k["Copper Vein=true"] and not k["Copper Vein=false"], "Farming mode: Copper you can gather gets its square")
+  local mith = false
+  for _, q in ipairs(P.MiniPinsFor(1443)) do if q[3] == "Mithril Deposit" then mith = q[6] end end
+  assert(mith == false, "Farming mode: Mithril (175) at 150 keeps its X")
+  SkillRouteDB.settings.farming = nil
+  -- Herbalism only: no ore marks
+  Core.Skills = function() return { [182] = { rank = 50, max = 75 } } end
+  P.Invalidate()
+  for _, q in ipairs(P.MiniPinsFor(1413)) do assert(P.Kind(q[3]) == "herb", "no Mining: no ore marks: " .. q[3]) end
+  -- drawn: a light blue square for an ore you can use, a red X (no square) for one you can't
+  local savedMM = rawget(_G.Minimap, "IsShown")
+  rawset(_G.Minimap, "IsShown", function() return true end)
+  Core.Skills = function() return { [186] = { rank = 75, max = 150 } } end
+  P.Invalidate()
+  local realZone, realList = P.PlayerZone, P.MiniPinsFor
+  P.PlayerZone = function() return 1413, 0.5, 0.5 end
+  P.MiniPinsFor = function() return { { 0.5, 0.5, "Tin Vein", "node", nil, true }, { 0.52, 0.5, "Iron Deposit", "node", nil, false } } end
+  local colours = {}
+  for _, f in ipairs(frames) do
+    for _, t in ipairs(rawget(f, "edges") or {}) do
+      if not rawget(t, "SetColorTexture") then rawset(t, "SetColorTexture", function(tt, r, g, b) tt.rgb = { r, g, b } end) end
+    end
+  end
+  assert(P.RefreshMinimap() == 2, "two marks")
+  local sq, x
+  for _, f in ipairs(frames) do
+    if rawget(f, "pin") and f.shown and rawget(f, "edges") then
+      if f.pin[3] == "Tin Vein" then sq = f elseif f.pin[3] == "Iron Deposit" then x = f end
+    end
+  end
+  assert(sq and not sq.useless and x and x.useless and x.cross and #x.cross >= 1, "a square and an X")
+  for _, t in ipairs(x.edges) do assert(not t.shown, "the X has no square around it") end
+  P.PlayerZone, P.MiniPinsFor = realZone, realList
+  rawset(_G.Minimap, "IsShown", savedMM)
+  Core.Skills = savedSkills
+  SkillRouteDB.settings.mapHerbs = nil
+  P.Invalidate()
 end
 
 -- gathering loops: the step's loop, from the spot nearest you, round and round; its own arrow

@@ -35,6 +35,7 @@ function P.MapOn() return S().mapPins ~= false and not P.OtherMapAddon() end
 function P.MiniOn() return S().miniPins ~= false and not P.OtherMapAddon() end
 function P.RecordOn() return S().recordFinds ~= false end
 function P.KindOn(kind) if kind == "herb" then return S().mapHerbs ~= false end return S().mapOres ~= false end
+function P.Farming() return S().farming == true end
 function P.Alpha() return 1 - (S().pinTransparency or 25) / 100 end
 
 -- Spots ---------------------------------------------------------------------------------
@@ -86,12 +87,15 @@ function P.MapYards(map)
   local ok2, _, b = pcall(C_Map.GetWorldPosFromMapPos, map, CreateVector2D(1, 0))
   local ok3, _, d = pcall(C_Map.GetWorldPosFromMapPos, map, CreateVector2D(0, 1))
   if not (ok and ok2 and ok3 and a and b and d) then return end
-  local ax, ay = a:GetXY()
-  local bx, by = b:GetXY()
-  local dx, dy = d:GetXY()
+  local function xy(v) if v.GetXY then return v:GetXY() end return v.x, v.y end -- (a vector, or x/y fields)
+  local ax, ay = xy(a)
+  local bx, by = xy(b)
+  local dx, dy = xy(d)
+  if not (ax and bx and dx) then return end
   local w = math.sqrt((bx - ax) ^ 2 + (by - ay) ^ 2)
   local h = math.sqrt((dx - ax) ^ 2 + (dy - ay) ^ 2)
-  if w > 0 and h > 0 then mapYards[map] = { w, h } end
+  if not (w > 0 and h > 0) then return end -- no size for this map: callers use a typical zone's
+  mapYards[map] = { w, h }
   return w, h
 end
 
@@ -137,7 +141,7 @@ function P.FindCount() return SkillRouteDB and SkillRouteDB.findCount or 0 end
 -- role "step", "alt" or "rare" ("when you see them"); cached until skills or the route change
 -- (worked out again when your skills change - the events below - or the route does)
 local wanted, wantedVer, pinsCache = nil, nil, {}
-function P.Invalidate() wanted, pinsCache = nil, {} end
+function P.Invalidate() wanted, pinsCache = nil, {}; if P.ClearMini then P.ClearMini() end end
 function P.Wanted()
   -- keyed on your Mining and Herbalism ranks too: right after login the game may not have
   -- reported your professions yet, and that first answer mustn't stick
@@ -182,23 +186,25 @@ end
 -- every pin for a zone map: { {x, y, name, role, find}, ... } (kept until the nodes or
 -- your finds change: the minimap reads it a few times a second)
 local SAME_SPOT_YARDS = 15 -- spots of one kind (ore, herb) this close are one spot: the data has
-                           -- some twice, and herbs share spawn points (the other names go in p[6])
+                           -- some twice, and herbs share spawn points (the other names go in p.also)
 local ROLE_ORDER = { step = 1, alt = 2, rare = 3 }
-function P.PinsFor(map)
-  local w = P.Wanted()
-  local c = pinsCache[map]
-  if c and c.finds == P.FindCount() then return c.list end
+-- One list of pins from { [node] = role }, spots of one kind within 15 yards merged (the
+-- first in order stands for the spot, the others' names go in p.also). p = { x, y, node, role,
+-- find, usable }: usable false = it can't raise your skill (the minimap's red X).
+local function buildPins(map, names, usable)
   local all = {}
-  for name, role in pairs(w) do
+  for name, role in pairs(names) do
     if P.KindOn(P.Kind(name) or "ore") then -- Veins/Deposits and Herbs can each be turned off in Options
+      local u = usable and usable(name)
       local s = P.Spots(name, map)
-      for i = 1, #s, 2 do all[#all + 1] = { s[i], s[i + 1], name, role } end
+      for i = 1, #s, 2 do all[#all + 1] = { s[i], s[i + 1], name, role, nil, u } end
       local f = P.Finds(name, map)
-      for i = 1, #f, 2 do all[#all + 1] = { f[i], f[i + 1], name, role, true } end
+      for i = 1, #f, 2 do all[#all + 1] = { f[i], f[i + 1], name, role, true, u } end
     end
   end
-  -- the step's node stands for a merged spot before an alternative or a rare one
+  -- what stands for a merged spot: one you can use, then the step's node, then your finds
   table.sort(all, function(a, b)
+    if (a[6] == false) ~= (b[6] == false) then return b[6] == false end
     local ra, rb = ROLE_ORDER[a[4]] or 9, ROLE_ORDER[b[4]] or 9
     if ra ~= rb then return ra < rb end
     if (a[5] and 1 or 0) ~= (b[5] and 1 or 0) then return not a[5] end
@@ -222,10 +228,10 @@ function P.PinsFor(map)
     end
     if near then
       if near[3] ~= p[3] then
-        near[6] = near[6] or {}
+        near.also = near.also or {}
         local dup = false
-        for _, a in ipairs(near[6]) do if a == p[3] then dup = true end end
-        if not dup then near[6][#near[6] + 1] = p[3] end
+        for _, a in ipairs(near.also) do if a == p[3] then dup = true end end
+        if not dup then near.also[#near.also + 1] = p[3] end
       end
     else
       p.kind = kind
@@ -235,7 +241,63 @@ function P.PinsFor(map)
       table.insert(grid[key], p)
     end
   end
+  return out
+end
+
+-- the world map: your routes' current nodes
+function P.PinsFor(map)
+  local w = P.Wanted()
+  local c = pinsCache[map]
+  if c and c.finds == P.FindCount() then return c.list end
+  local out = buildPins(map, w)
   pinsCache[map] = { finds = P.FindCount(), list = out }
+  return out
+end
+
+-- Every node of your gathering professions, with whether gathering it can raise your skill:
+-- from its skill until it's 100 below yours (Farming mode: from its skill, always). Only
+-- your own professions' nodes: no herbs without Herbalism, no ores without Mining.
+local nodeInfo -- [node] = { line, skill needed }
+function P.NodeInfo(name)
+  if not nodeInfo then
+    nodeInfo = {}
+    for _, line in ipairs(LINES) do
+      for _, nd in ipairs(Data.gather and Data.gather[line] or {}) do nodeInfo[nd[1]] = { line, nd[2] } end
+    end
+  end
+  return nodeInfo[name]
+end
+local miniCache = {}
+function P.ClearMini() miniCache = {} end
+function P.MiniPinsFor(map)
+  local skills = Core.Skills()
+  local sm, sh = skills[186] and skills[186].rank, skills[182] and skills[182].rank
+  local stamp = table.concat({ tostring(sm), tostring(sh), tostring(P.Farming()), tostring(P.KindOn("ore")),
+                               tostring(P.KindOn("herb")), P.FindCount() }, ":")
+  local c = miniCache[map]
+  if c and c.stamp == stamp then return c.list end
+  local names = {}
+  P.NodeInfo("") -- (builds the node list)
+  for name, info in pairs(nodeInfo) do
+    if skills[info[1]] then names[name] = "node" end
+  end
+  local wantedNow = P.Wanted()
+  for name, role in pairs(wantedNow) do if names[name] then names[name] = role end end -- the route's own keep their role
+  -- your finds of nodes the data doesn't know (Forever-only): shown as usable
+  for name in pairs(SkillRouteDB.finds or {}) do
+    if not P.NodeInfo(name) then
+      local k = P.Kind(name)
+      if (k == "herb" and skills[182]) or (k ~= "herb" and skills[186]) then names[name] = "node" end
+    end
+  end
+  local farming = P.Farming()
+  local out = buildPins(map, names, function(name)
+    local info = P.NodeInfo(name)
+    if not info then return true end
+    local s = skills[info[1]] and skills[info[1]].rank or 0
+    return s >= info[2] and (farming or s < info[2] + 100)
+  end)
+  miniCache[map] = { stamp = stamp, list = out }
   return out
 end
 
@@ -250,7 +312,7 @@ local function pinTip(self) -- both maps: just what's there ("Silverleaf, Peaceb
 end
 -- Minimap: a hollow square, so the game's own tracking blip (drawn under anything an addon
 -- puts on the minimap) shows through the middle. Copper for ores, green for herbs, gold for finds.
-local RING = { ore = { 0.95, 0.55, 0.2 }, herb = { 0.35, 0.9, 0.3 }, find = { 1, 0.82, 0 } }
+local RING = { ore = { 0.4, 0.78, 1 }, herb = { 0.35, 0.9, 0.3 }, find = { 1, 0.82, 0 }, no = { 0.95, 0.15, 0.1 } }
 local function newMiniPin(parent)
   local f = CreateFrame("Button", nil, parent)
   f.edges = {}
@@ -262,6 +324,20 @@ local function newMiniPin(parent)
     else t:SetPoint("TOPRIGHT"); t:SetPoint("BOTTOMRIGHT"); t:SetWidth(2) end
     f.edges[i] = t
   end
+  -- a red X, corner to corner, for a node that can't raise your skill (two lines; the game's
+  -- red "not ready" X where the client has no lines)
+  local okL, l1 = pcall(f.CreateLine, f, nil, "OVERLAY")
+  local okL2, l2 = pcall(f.CreateLine, f, nil, "OVERLAY")
+  if okL and okL2 and l1 and l2 and l1.SetStartPoint then
+    l1:SetStartPoint("TOPLEFT", f, 1, -1); l1:SetEndPoint("BOTTOMRIGHT", f, -1, 1)
+    l2:SetStartPoint("TOPRIGHT", f, -1, -1); l2:SetEndPoint("BOTTOMLEFT", f, 1, 1)
+    for _, l in ipairs({ l1, l2 }) do l:SetThickness(2.5); l:SetColorTexture(RING.no[1], RING.no[2], RING.no[3], 1) end
+    f.cross = { l1, l2 }
+  else
+    local t = f:CreateTexture(nil, "OVERLAY")
+    t:SetAllPoints(); t:SetTexture("Interface\\RaidFrame\\ReadyCheck-NotReady")
+    f.cross = { t }
+  end
   f:SetScript("OnEnter", pinTip)
   f:SetScript("OnLeave", function() GameTooltip:Hide() end)
   if f.SetMouseClickEnabled then pcall(f.SetMouseClickEnabled, f, false) end -- clicks go to the minimap
@@ -270,10 +346,16 @@ end
 local function styledMini(f, p, size, alpha)
   f.pin = p
   f:SetSize(size, size)
+  local useless = p[6] == false and not p[5]
   local c = p[5] and RING.find or RING[P.Kind(p[3]) or "ore"]
   for _, t in ipairs(f.edges) do
-    if t.SetColorTexture then t:SetColorTexture(c[1], c[2], c[3], 1) else t:SetTexture(c[1], c[2], c[3], 1) end
+    if useless then t:Hide() else
+      if t.SetColorTexture then t:SetColorTexture(c[1], c[2], c[3], 1) else t:SetTexture(c[1], c[2], c[3], 1) end
+      t:Show()
+    end
   end
+  for _, t in ipairs(f.cross or {}) do if useless then t:Show() else t:Hide() end end
+  f.useless = useless
   f:SetAlpha(alpha)
   f:Show()
 end
@@ -298,7 +380,7 @@ local function makeMixin() -- once the map's own pin mixin exists (the map can l
     if self.SetMouseClickEnabled then pcall(self.SetMouseClickEnabled, self, false) end
   end
   function SkillRouteMapPinMixin:OnAcquired(p, alpha)
-    self.pin, self.also = p, p[6]
+    self.pin, self.also = p, p.also
     local c = p[5] and RING.find or RING[P.Kind(p[3]) or "ore"]
     self.dot:SetVertexColor(c[1], c[2], c[3], 1)
     self:SetAlpha(alpha)
@@ -373,7 +455,7 @@ function P.RefreshWorld()
     local f = worldPool[i] or newMiniPin(worldOverlay)
     worldPool[i] = f
     styledMini(f, p, size, alpha)
-    f.also = p[6]
+    f.also = p.also
     f:ClearAllPoints()
     f:SetPoint("CENTER", worldOverlay, "TOPLEFT", p[1] * w, -p[2] * h)
   end
@@ -395,7 +477,8 @@ function P.MinimapOffset(dxYd, dyYd, radiusYd, radiusPx, facing)
 end
 function P.RefreshMinimap()
   for _, f in ipairs(miniPool) do f:Hide() end
-  if not (P.MiniOn() and Minimap and Minimap.IsShown and Minimap:IsShown()) or not next(P.Wanted()) then return 0 end
+  local sk = Core.Skills()
+  if not (P.MiniOn() and Minimap and Minimap.IsShown and Minimap:IsShown()) or not (sk[186] or sk[182]) then return 0 end
   local map, px, py = P.PlayerZone()
   if not map then return 0 end
   local w, h = P.MapYards(map)
@@ -408,7 +491,7 @@ function P.RefreshMinimap()
   local facing = rotate and GetPlayerFacing and GetPlayerFacing() or nil
   local n, alpha = 0, P.Alpha()
   local MERGE = 8 -- px (squares are 14): spots of the same kind closer than this share one square
-  for _, p in ipairs(P.PinsFor(map)) do
+  for _, p in ipairs(P.MiniPinsFor(map)) do
     local ox, oy = P.MinimapOffset((p[1] - px) * w, (p[2] - py) * h, radiusYd, radiusPx, facing)
     if ox then
       local kind, near = P.Kind(p[3]) or "ore", nil
@@ -427,7 +510,7 @@ function P.RefreshMinimap()
         local f = miniPool[n] or newMiniPin(Minimap)
         miniPool[n] = f
         f.kind, f.ox, f.oy, f.also = kind, ox, oy, {}
-        for _, a in ipairs(p[6] or {}) do f.also[#f.also + 1] = a end
+        for _, a in ipairs(p.also or {}) do f.also[#f.also + 1] = a end
         styledMini(f, p, 14, alpha)
         f:ClearAllPoints()
         f:SetPoint("CENTER", Minimap, "CENTER", ox, oy)

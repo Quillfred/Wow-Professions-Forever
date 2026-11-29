@@ -2,6 +2,16 @@
 
 ## 0.38.8 (not released yet)
 
+- **The minimap marks every node of your gathering professions** that's in the map data:
+  a square if gathering it can raise your skill (light blue for ores, green for herbs,
+  gold for your finds), a **red X** if it can't (you're too low, or you've outgrown it).
+  So a tracking blip with no mark is a spot the data doesn't have. Only your own
+  professions' nodes: no herb marks without Herbalism, no ore marks without Mining,
+  whatever Options says. The world map still shows just your route's nodes.
+- **Farming mode** (Options, Map): nodes you've outgrown get their square too, for
+  gathering materials; nodes you're too low for keep the X.
+- Ores are light blue on both maps (copper was hard to see on orange ground, and too
+  close to the red X).
 - **Gathering loops.** On a Mining or Herbalism step, **Follow loop** (on the mini panel
   and the on-screen next step) sends you round an 8-10 minute loop through the densest
   spots of that step's nodes in your zone, about twice as many spots a minute as wandering

@@ -17,7 +17,7 @@ function Options.Set(key, value)
   Core.InvalidatePatterns()
   Core.Changed()
   if key == "minimapHide" then Options.UpdateMinimap() end
-  if ns.MapPins and (key == "mapPins" or key == "miniPins" or key == "pinTransparency" or key == "mapOres" or key == "mapHerbs") then ns.MapPins.Refresh() end
+  if ns.MapPins and (key == "mapPins" or key == "miniPins" or key == "pinTransparency" or key == "mapOres" or key == "mapHerbs" or key == "farming") then ns.MapPins.Refresh() end
 end
 
 -- Minimap button ---------------------------------------------------------------------
@@ -423,11 +423,14 @@ local function build()
     function() return S().miniPins ~= false end, function(v) Options.Set("miniPins", v) end, 12)
   y = heading(pg, y - 6, "Nodes to show")
   y = check(pg, y, "Ores (veins and deposits)",
-    "Ore spots: copper, on both maps.",
+    "Ore spots: light blue, on both maps.",
     function() return S().mapOres ~= false end, function(v) Options.Set("mapOres", v) end, 12)
   y = check(pg, y, "Herbs",
     "Herb spots: green, on both maps.",
     function() return S().mapHerbs ~= false end, function(v) Options.Set("mapHerbs", v) end, 12)
+  y = check(pg, y, "Farming mode",
+    "Mark every node you can gather, not just the ones that can raise your skill. Nodes you're too low for keep their red X.",
+    function() return S().farming == true end, function(v) Options.Set("farming", v) end, 12)
   y = separator(pg, y - 4)
   y = number(pg, y, "Spot transparency",
     "How see-through the spots are, on both maps.",
