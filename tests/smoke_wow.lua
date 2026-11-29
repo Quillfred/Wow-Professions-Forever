@@ -3095,7 +3095,7 @@ do
   assert(P.RefreshMinimap() >= 1, "the spot you stand on shows on the minimap")
   local ring
   for _, f in ipairs(frames) do if rawget(f, "edges") and rawget(f, "pin") and f.shown then ring = f end end
-  assert(ring and #ring.edges == 4 and not rawget(ring, "tex"), "on the minimap: a hollow square, so the game's blip shows through")
+  assert(ring and #ring.edges >= 4 and not rawget(ring, "tex"), "on the minimap: a hollow ring (a square without lines), so the game's blip shows through")
   -- two spots of the same kind a few yards apart: one square, both named in its tooltip
   local twoPins = { { sp[1], sp[2], "Tin Vein", "step" }, { sp[1] + 3 / 5000, sp[2], "Silver Vein", "rare" },
                     { sp[1] + 2 / 5000, sp[2] + 1 / 3000, "Tin Vein", "step" } }

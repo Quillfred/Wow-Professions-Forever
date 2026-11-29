@@ -3,7 +3,7 @@
 ## 0.38.8 (not released yet)
 
 - **The minimap marks every node of your gathering professions** that's in the map data:
-  a square if gathering it can raise your skill (light blue for ores, green for herbs,
+  a ring just bigger than the game's tracking blip if gathering it can raise your skill (light blue for ores, green for herbs,
   gold for your finds), a **red X** if it can't (you're too low, or you've outgrown it).
   So a tracking blip with no mark is a spot the data doesn't have. Only your own
   professions' nodes: no herb marks without Herbalism, no ore marks without Mining,

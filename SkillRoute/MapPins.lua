@@ -343,16 +343,34 @@ end
 -- Minimap: a hollow square, so the game's own tracking blip (drawn under anything an addon
 -- puts on the minimap) shows through the middle. Copper for ores, green for herbs, gold for finds.
 local RING = { ore = { 0.4, 0.78, 1 }, herb = { 0.35, 0.9, 0.3 }, find = { 1, 0.82, 0 }, no = { 0.95, 0.15, 0.1 } }
+local MINI_SIZE = 13  -- px: a ring just bigger than the game's yellow tracking blip
+local RING_SIDES = 16
 local function newMiniPin(parent)
   local f = CreateFrame("Button", nil, parent)
   f.edges = {}
-  for i = 1, 4 do
-    local t = f:CreateTexture(nil, "OVERLAY")
-    if i == 1 then t:SetPoint("TOPLEFT"); t:SetPoint("TOPRIGHT"); t:SetHeight(2)
-    elseif i == 2 then t:SetPoint("BOTTOMLEFT"); t:SetPoint("BOTTOMRIGHT"); t:SetHeight(2)
-    elseif i == 3 then t:SetPoint("TOPLEFT"); t:SetPoint("BOTTOMLEFT"); t:SetWidth(2)
-    else t:SetPoint("TOPRIGHT"); t:SetPoint("BOTTOMRIGHT"); t:SetWidth(2) end
-    f.edges[i] = t
+  -- a hollow ring of short lines (the blip shows through the middle); a square where the
+  -- client can't draw lines
+  local okLine = pcall(function()
+    local r = MINI_SIZE / 2 - 1
+    for i = 1, RING_SIDES do
+      local a1, a2 = (i - 1) / RING_SIDES * 2 * math.pi, i / RING_SIDES * 2 * math.pi
+      local l = f:CreateLine(nil, "OVERLAY")
+      l:SetStartPoint("CENTER", f, r * math.cos(a1), r * math.sin(a1))
+      l:SetEndPoint("CENTER", f, r * math.cos(a2), r * math.sin(a2))
+      l:SetThickness(1.6)
+      f.edges[i] = l
+    end
+  end)
+  if not okLine or #f.edges == 0 then
+    f.edges = {}
+    for i = 1, 4 do
+      local t = f:CreateTexture(nil, "OVERLAY")
+      if i == 1 then t:SetPoint("TOPLEFT"); t:SetPoint("TOPRIGHT"); t:SetHeight(2)
+      elseif i == 2 then t:SetPoint("BOTTOMLEFT"); t:SetPoint("BOTTOMRIGHT"); t:SetHeight(2)
+      elseif i == 3 then t:SetPoint("TOPLEFT"); t:SetPoint("BOTTOMLEFT"); t:SetWidth(2)
+      else t:SetPoint("TOPRIGHT"); t:SetPoint("BOTTOMRIGHT"); t:SetWidth(2) end
+      f.edges[i] = t
+    end
   end
   -- a red X, corner to corner, for a node that can't raise your skill (two lines; the game's
   -- red "not ready" X where the client has no lines)
@@ -584,7 +602,7 @@ function P.RefreshMinimap()
         miniPool[n] = f
         f.kind, f.ox, f.oy, f.also = kind, ox, oy, {}
         for _, a in ipairs(p.also or {}) do f.also[#f.also + 1] = a end
-        styledMini(f, p, 14, alpha)
+        styledMini(f, p, MINI_SIZE, alpha)
         f:ClearAllPoints()
         f:SetPoint("CENTER", Minimap, "CENTER", ox, oy)
       end
