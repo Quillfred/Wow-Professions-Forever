@@ -15,7 +15,7 @@ Leveling guides written for Classic don't match Forever: many recipes have diffe
 
 ## Gathering, mapped
 
-- **Follow a loop.** Press **Follow loop** on a Mining or Herbalism step and a second arrow takes you round an 8-10 minute loop through the densest spots of that step's nodes, starting at the one nearest you. Loops follow walking routes around rocks, cliffs and water, worked out from the game's own terrain, so nodes have respawned by the time you're back.
+- **Follow a loop.** Press **Follow loop** on a Mining or Herbalism step and a second arrow takes you round an 8-10 minute loop through the densest spots of that step's nodes, starting at the one nearest you. Loops follow walking routes around rocks and cliffs (swimming where that's quicker), worked out from the game's own terrain, so nodes have respawned by the time you're back.
 - **Every node on your minimap:** a ring if gathering it can still raise your skill, a red X if it can't. A tracking blip with no mark is a spot the map doesn't know yet, and spots you find are saved for all your characters.
 - **Farming mode** marks every node you can gather, not just the ones that still give skill-ups, for when you're out for materials.
 - **Your route on the world map:** the step's nodes, the rare ones worth grabbing, and the loop's path and next stop.
