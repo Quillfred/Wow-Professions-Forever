@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.38.8 (not released yet)
+## 0.38.8
 
 - **The minimap marks every node of your gathering professions** that's in the map data:
   a ring just bigger than the game's tracking blip if gathering it can raise your skill (light blue for ores, green for herbs,
