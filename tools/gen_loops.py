@@ -25,6 +25,7 @@ from gen_data import RARE_NODES  # noqa: E402
 
 RUN = 7.0                 # yards per second on foot
 MAX_MINUTES = 10.0        # the loop fits in this
+MIN_MINUTES = 8.0         # and takes at least this long when the zone allows (respawns)
 MERGE_YARDS = 15          # spots this close are one (as the map pins)
 MIN_SPOTS = 6             # fewer: no loop for this zone
 DENSITY_YARDS = 250       # "densest places": most spots within this
@@ -33,8 +34,17 @@ DETOUR = 2.0              # a stop costing more than this many average legs to r
 
 # Walls: terrain a straight leg can't cross (a ridge, a cliff), per zone map, as lines in map
 # coordinates (0-100). Loops never use a leg that crosses one. Found in play: add one per report.
+def _polyline(*pts):
+    return [(pts[i], pts[i + 1]) for i in range(len(pts) - 1)]
+
+
 WALLS = {
-    1411: [((42.0, 51.6), (45.0, 51.6))],  # Durotar: the ridge just north of the Valley of Trials
+    1411: [((42.0, 51.6), (45.0, 51.6))]  # Durotar: the ridge just north of the Valley of Trials
+    # the Valley of Trials' north and east rims (rocks), traced on the in-game map; its south
+    # side is open to the road
+    + _polyline((39.1, 57.53), (40.16, 56.64), (41.58, 55.83), (42.64, 55.65), (43.82, 55.92),
+                (45.24, 56.19), (46.65, 56.28), (47.89, 55.92))
+    + _polyline((47.89, 55.92), (47.95, 58.43), (47.77, 61.3), (47.77, 63.81), (47.95, 66.5)),
 }
 WALL_COST = 1e6  # yards: a leg through a wall is never worth it
 
@@ -128,8 +138,11 @@ def best_loop(P):
         if len(centres) >= CENTRES:
             break
     for c in centres:
-        order = sorted(range(len(P)), key=lambda k: math.dist(P[c], P[k]))
-        lo, hi, sel = 3, len(P), None
+        # nearest first, and only spots you can see from here (no wall between): a wall would
+        # make any loop through them "too long" and stop the loop growing on this side
+        order = sorted((k for k in range(len(P)) if not (_walls and crosses(P[c], P[k], _walls))),
+                       key=lambda k: math.dist(P[c], P[k]))
+        lo, hi, sel = 3, len(order), None
         while lo <= hi:
             mid = (lo + hi) // 2
             sub = [P[k] for k in order[:mid]]
@@ -138,9 +151,20 @@ def best_loop(P):
                 sel, lo = ([sub[i] for i in t], L), mid + 1
             else:
                 hi = mid - 1
-        if sel and (not best or len(sel[0]) / sel[1] > len(best[0]) / best[1]):
+        if sel and better(sel, best):
             best = sel
     return best
+
+
+def better(a, b):
+    """Loop a beats loop b: one of MIN_MINUTES or more beats a shorter one (nodes need time to
+    come back); then the most spots a minute."""
+    if not b:
+        return True
+    minimum = MIN_MINUTES * 60 * RUN
+    if (a[1] >= minimum) != (b[1] >= minimum):
+        return a[1] >= minimum
+    return len(a[0]) / a[1] > len(b[0]) / b[1]
 
 
 def main():

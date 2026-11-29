@@ -29,8 +29,10 @@
   maps.
 - **Skip a spot:** Shift-right-click the loop arrow to go on to the next spot (blocked,
   already taken, a mob camp).
-- Loops avoid terrain you've reported as impassable: the Durotar herb loop no longer sends
-  you over the ridge north of the Valley of Trials.
+- Loops avoid terrain you've reported as impassable: in Durotar they stay inside the Valley
+  of Trials' rock rims (north and east), leaving by the open south side, instead of cutting
+  over the rocks. Loops also take at least 8 minutes where the zone allows, so nodes have
+  time to come back.
 - While a loop runs, the world map shows its path as a dashed line, and the spot the loop
   arrow points at now as a bigger dot with a white ring; it moves on with the arrow.
 - **Tracking reminder:** on a Mining or Herbalism step, if the minimap isn't tracking Find
