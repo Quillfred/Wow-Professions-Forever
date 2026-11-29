@@ -31,67 +31,84 @@ function Core.Char()
   return d.chars[k]
 end
 
--- Working Overtime: a Legacy Tree (Professions) talent, 5 ranks of +4% skill-up chance.
--- Read from the game: the tree's nodes are searched for the talent's spell (never its
--- name, so any language works). Read only; nothing is ever bought or changed.
-local WO_SPELL, WO_PER_RANK, WO_MAX, WO_TREE = 1225451, 0.04, 5, 1187
-local woRank -- nil until the tree has been read
+-- The Legacy Tree's "Working Overtime" talent gives every skill-up roll a second chance:
+-- 4% per rank, up to 5 ranks. SkillRoute only looks at your talents; it never changes them.
+local OVERTIME_SPELL = 1225451
+local PERCENT_PER_RANK, TOP_RANK = 4, 5
+local overtimeRank -- the rank last found in your talents; nil until they could be looked at
 
--- Returns the rank (0 = not learned), or nil if the game can't tell yet.
-local function readOvertime()
-  local T = C_Traits
-  if not (T and T.GetConfigIDByTreeID and T.GetTreeNodes and T.GetNodeInfo and T.GetEntryInfo
-          and T.GetDefinitionInfo) then return nil end
-  local L = Constants and Constants.LegacyConsts
-  local tree = (L and L.LEGACY_TREE_PROFESSIONS_ID) or WO_TREE
-  local ok, config = pcall(T.GetConfigIDByTreeID, tree)
-  if not ok or not config then return nil end -- not loaded yet
-  local ok2, nodes = pcall(T.GetTreeNodes, tree)
-  if not ok2 or type(nodes) ~= "table" then return nil end
-  local function spellOf(entry)
-    local okE, e = pcall(T.GetEntryInfo, config, entry)
-    if not okE or not e or not e.definitionID then return nil end
-    local okD, d = pcall(T.GetDefinitionInfo, e.definitionID)
-    return okD and d and d.spellID or nil
-  end
-  for _, node in ipairs(nodes) do
-    local okN, info = pcall(T.GetNodeInfo, config, node)
-    if okN and type(info) == "table" then
-      local entries = {}
-      if info.activeEntry and info.activeEntry.entryID then entries[1] = info.activeEntry.entryID end
-      for _, e in ipairs(info.entryIDs or {}) do entries[#entries + 1] = e end
-      for _, e in ipairs(entries) do
-        if spellOf(e) == WO_SPELL then
-          local r = math.floor(tonumber(info.activeRank or info.ranksPurchased or 0) or 0)
-          return math.max(0, math.min(WO_MAX, r))
-        end
+-- Call a game function that may be missing or fail; nil instead of an error.
+local function try(f, ...)
+  if type(f) ~= "function" then return nil end
+  local ok, result = pcall(f, ...)
+  if ok then return result end
+end
+
+-- The Legacy Tree's professions page (the game's own constant, or its known number).
+local function professionsTree()
+  local legacy = Constants and Constants.LegacyConsts
+  return legacy and legacy.LEGACY_TREE_PROFESSIONS_ID or 1187
+end
+
+-- Does this talent choice teach Working Overtime? (By spell number, so any language works.)
+local function isOvertime(traits, loadout, choice)
+  local entry = try(traits.GetEntryInfo, loadout, choice)
+  local def = entry and entry.definitionID and try(traits.GetDefinitionInfo, entry.definitionID)
+  return def ~= nil and def.spellID == OVERTIME_SPELL
+end
+
+-- Look through the professions page for the Working Overtime talent: its node, false if the
+-- page has none, nil if the page can't be looked at yet (still loading after login).
+local function overtimeNode(traits)
+  local tree = professionsTree()
+  local loadout = try(traits.GetConfigIDByTreeID, tree)
+  local nodeIDs = loadout and try(traits.GetTreeNodes, tree)
+  if type(nodeIDs) ~= "table" then return nil end
+  for _, nodeID in ipairs(nodeIDs) do
+    local node = try(traits.GetNodeInfo, loadout, nodeID)
+    if type(node) == "table" then
+      local picked = node.activeEntry and node.activeEntry.entryID
+      if picked and isOvertime(traits, loadout, picked) then return node end
+      for _, choice in ipairs(node.entryIDs or {}) do
+        if choice ~= picked and isOvertime(traits, loadout, choice) then return node end
       end
     end
   end
-  return 0 -- the whole tree read, no Working Overtime
+  return false
 end
 
--- Read again; re-plan if the rank changed. Returns whether the tree could be read.
+-- Your Working Overtime rank: 0 if you haven't taken it, nil if your talents can't be read.
+local function currentOvertimeRank()
+  if not C_Traits then return nil end
+  local node = overtimeNode(C_Traits)
+  if node == nil then return nil end
+  if node == false then return 0 end
+  local taken = tonumber(node.activeRank or node.ranksPurchased) or 0
+  return math.max(0, math.min(TOP_RANK, math.floor(taken)))
+end
+
+-- Look again, and re-plan the routes when the rank is different. Returns whether it could look.
 function Core.ReadOvertime()
-  local r = readOvertime()
-  if r ~= nil and r ~= woRank then
-    woRank = r
+  local rank = currentOvertimeRank()
+  if rank == nil then return false end
+  if rank ~= overtimeRank then
+    overtimeRank = rank
     Core.InvalidatePatterns(); Core.Changed()
   end
-  return r ~= nil
+  return true
 end
 
 -- { rank (nil = couldn't read), max, per, name }
 function Core.OvertimeInfo()
-  local name = C_Spell and C_Spell.GetSpellName and C_Spell.GetSpellName(WO_SPELL)
-  return { rank = woRank, max = WO_MAX, per = WO_PER_RANK, name = name or "Working Overtime" }
+  local name = C_Spell and try(C_Spell.GetSpellName, OVERTIME_SPELL)
+  return { rank = overtimeRank, max = TOP_RANK, per = PERCENT_PER_RANK / 100, name = name or "Working Overtime" }
 end
 
 -- The skill-up bonus (0-1): your rank from the Legacy Tree; only when the game can't tell,
 -- what you set with /sr overtime (saved per character: it's a talent). An older
 -- account-wide value moves to the first character that logs in after the update.
 function Core.Bonus()
-  if woRank then return woRank * WO_PER_RANK end
+  if overtimeRank then return overtimeRank * PERCENT_PER_RANK / 100 end
   local c, d = Core.Char(), db()
   if c.bonus == nil then c.bonus = d.settings.bonus or 0; d.settings.bonus = nil end
   return c.bonus

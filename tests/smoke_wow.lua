@@ -1684,7 +1684,7 @@ do
   print(("own AH scan: %d items in one search, freshest-price rules and paid prices OK"):format(b.count))
 end
 
--- Working Overtime read from the Legacy Tree (by spell ID), no slider
+-- Working Overtime: the rank comes from your Legacy Tree talents, nothing to set
 do
   local O = ns.Options
   local manual = Core.Bonus()

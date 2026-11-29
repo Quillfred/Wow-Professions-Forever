@@ -51,8 +51,8 @@ function P.TrackingMissing(line)
   local num = (C_Minimap and C_Minimap.GetNumTrackingTypes) or GetNumTrackingTypes
   local info = (C_Minimap and C_Minimap.GetTrackingInfo) or GetTrackingInfo
   if num and info then
-    local okN, n = pcall(num)
-    for i = 1, (okN and tonumber(n)) or 0 do
+    local okCount, n = pcall(num)
+    for i = 1, (okCount and tonumber(n)) or 0 do
       local ok, a, _, c = pcall(info, i)
       local name, active
       if ok and type(a) == "table" then name, active = a.name, a.active elseif ok then name, active = a, c end

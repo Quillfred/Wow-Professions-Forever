@@ -2,6 +2,8 @@
 
 ## 0.38.9 (not released yet)
 
+- Working Overtime: the code that reads your rank from the Legacy Tree is rewritten from
+  scratch in SkillRoute's own style. Nothing changes in game.
 - **Plans and patterns are learnable at Forever's own requirement**, read from the plan
   itself. The level we had for them was Classic's: Forever re-issued many plans 25 lower
   (Plans: Green Iron Boots 145 -> 120, Runed Copper Breastplate 80 -> 55). 96 recipes are
