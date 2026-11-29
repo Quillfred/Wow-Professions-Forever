@@ -284,6 +284,14 @@ def main():
     gated = 0
     # items that teach something (patterns, rank books): vendor handling of their own
     teaching_items = {it for its in taught_by.values() for it in its} | {it for its in rank_books.values() for it in its}
+
+    def item_rank(pats, a):
+        """The lowest skill the pattern items teaching a recipe require (the game's own
+        ItemSparse.RequiredSkillRank), or None."""
+        ranks = [int(items[i]["RequiredSkillRank"]) for i in pats
+                 if i in items and int(items[i]["RequiredSkill"] or 0) == int(a["SkillLine"])]
+        return min(ranks) if ranks else None
+    plan_mismatch = []  # (recipe, Wowhead's level, the pattern's own): Wowhead's is Classic's
     # recipes where Wowhead's Forever page was checked and beats ATT on the source
     opath = os.path.join(os.path.dirname(os.path.abspath(__file__)), "source_overrides.json")
     wh_first = set() if no_wowhead else {k for k in (json.load(open(opath, encoding="utf-8")) if os.path.exists(opath) else {})
@@ -306,10 +314,12 @@ def main():
             learn, cost = (w[0] if w[0] is not None else y), w[2]
         elif pats:
             src = "p"
-            ranks = [int(items[i]["RequiredSkillRank"]) for i in pats
-                     if i in items and int(items[i]["RequiredSkill"]) == int(a["SkillLine"])]
-            # when it starts giving skill-ups (Wowhead) beats the pattern item's own requirement
-            learn = w[0] if (w and w[0] is not None) else (min(ranks) if ranks else None)
+            # the pattern item's own requirement: what the game checks when you learn it.
+            # (Wowhead's Recipes-tab level for these is Classic's: Forever re-issued many plans
+            # 25 lower, e.g. Plans: Green Iron Boots 145 -> 120.) Wowhead only if no item says.
+            learn = item_rank(pats, a) if item_rank(pats, a) is not None else (w[0] if (w and w[0] is not None) else None)
+            if w and w[0] is not None and item_rank(pats, a) is not None and w[0] != item_rank(pats, a):
+                plan_mismatch.append((s, w[0], item_rank(pats, a)))
             origin = (w and w[1]) or x.get("src")
         elif (w is None and s < 100000 and s not in NOT_TRAINER) or \
                 (x.get("likelyTrainer") and s not in NOT_TRAINER and s not in SOD_SPELLS):
@@ -336,14 +346,14 @@ def main():
             elif "p" in how:
                 pats = sorted(set(pats) | {i for i in av["items"] if i in items})
                 src = "p"
-                if w_learn is not None:
+                if item_rank(pats, a) is not None:  # the pattern item's own requirement first
+                    learn = item_rank(pats, a)
+                    if w_learn is not None and w_learn != learn:
+                        plan_mismatch.append((s, w_learn, learn))
+                elif w_learn is not None:
                     learn = w_learn
                 elif a_learn is not None:
                     learn = a_learn
-                elif learn is None:
-                    ranks = [int(items[i]["RequiredSkillRank"]) for i in pats
-                             if int(items[i]["RequiredSkill"]) == int(a["SkillLine"])]
-                    learn = min(ranks) if ranks else None
             elif "Q" in how:
                 # taught by a quest: learnable when ATT names a giver (recipeQuests below)
                 givers = [g for q in att.get("quests", {}).get(str(s), []) for g in q["givers"] if g in att["npcs"]]
@@ -854,6 +864,12 @@ def main():
         f.write("\n".join(lines))
     print(f"vendor locations for {supply_items} reagents/tools; {supply_priced} newly vendor-priced; "
           f"{gated} trainer recipes moved to their tier's gate")
+    pm = {r: (wl, il) for r, wl, il in plan_mismatch}
+    diffs = {}
+    for wl, il in pm.values():
+        diffs[wl - il] = diffs.get(wl - il, 0) + 1
+    print(f"patterns learned at their item's own requirement; {len(pm)} differ from Wowhead's level "
+          f"(Wowhead minus item: {dict(sorted(diffs.items()))})")
     print(f"ATT decided {sum(att_decided.values())} recipe sources {att_decided}; "
           f"rank-ups from ATT: {len(rank_source)} not from trainers, {sum(1 for k in rq if k in rank_source)} with quests")
     print(f"build {build}: " + ", ".join(f"{PROFESSIONS.get(sl, 'Mining smelting')} {len(v)}" for sl, v in out.items())

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.38.9 (not released yet)
+
+- **Plans and patterns are learnable at Forever's own requirement**, read from the plan
+  itself. The level we had for them was Classic's: Forever re-issued many plans 25 lower
+  (Plans: Green Iron Boots 145 -> 120, Runed Copper Breastplate 80 -> 55). 96 recipes are
+  learnable earlier, and 16 that seemed out of reach below 300 are now in the routes
+  (Imperial Plate Chest, Runic Plate Helm, Alchemist's Stone, Argent Shoulders...), which
+  can make routes cheaper. The data build reports any plan where the two still differ.
+- Waylaid Crates: what each accepts now comes from the game's own data instead of a
+  website (the same 30 crates, the same amounts).
+
 ## 0.38.8
 
 - **The minimap marks every node of your gathering professions** that's in the map data:
