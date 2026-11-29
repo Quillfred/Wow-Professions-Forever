@@ -21,22 +21,38 @@ function Options.Set(key, value)
 end
 
 -- Minimap button ---------------------------------------------------------------------
+-- A round button on the minimap's rim, made of the game's own minimap-button art. It sits at
+-- an angle you choose by dragging it (kept in settings.minimapAngle, degrees from east).
 local button
+local DEFAULT_ANGLE = 215
 
-local function placeButton()
-  local a = math.rad(settings().minimapAngle or 215)
-  local r = (Minimap:GetWidth() / 2) + 5
+-- the button's art, bottom layer first: texture, layer, size, and where its centre sits
+-- relative to the button's centre (the rim art isn't centred in its own image)
+local MINIMAP_ART = {
+  { "Interface\\Minimap\\UI-Minimap-Background", "BACKGROUND", 20, 1.5, 0.5 },
+  { "Interface\\Icons\\Trade_Tailoring", "ARTWORK", 17, 0, 1 },
+  { "Interface\\Minimap\\MiniMap-TrackingBorder", "OVERLAY", 53, 11, -11 },
+}
+
+-- put the button on the rim at an angle (degrees)
+local function orbit(angle)
+  local radius = Minimap:GetWidth() / 2 + 5
+  local rad = math.rad(angle)
   button:ClearAllPoints()
-  button:SetPoint("CENTER", Minimap, "CENTER", math.cos(a) * r, math.sin(a) * r)
+  button:SetPoint("CENTER", Minimap, "CENTER", radius * math.cos(rad), radius * math.sin(rad))
 end
 
-local function dragUpdate()
-  local mx, my = Minimap:GetCenter()
-  local cx, cy = GetCursorPosition()
+-- the angle from the minimap's centre to the mouse pointer (degrees)
+local function pointerAngle()
   local scale = Minimap:GetEffectiveScale()
-  cx, cy = cx / scale, cy / scale
-  settings().minimapAngle = math.deg(math.atan2(cy - my, cx - mx)) % 360
-  placeButton()
+  local px, py = GetCursorPosition()
+  local mx, my = Minimap:GetCenter()
+  return math.deg(math.atan2(py / scale - my, px / scale - mx)) % 360
+end
+
+local function followPointer()
+  settings().minimapAngle = pointerAngle()
+  orbit(settings().minimapAngle)
 end
 
 function Options.CreateMinimapButton()
@@ -45,22 +61,20 @@ function Options.CreateMinimapButton()
   button:SetSize(31, 31)
   button:SetFrameStrata("MEDIUM")
   button:SetFrameLevel(8)
+  for _, art in ipairs(MINIMAP_ART) do
+    local tex = button:CreateTexture(nil, art[2])
+    tex:SetTexture(art[1])
+    tex:SetSize(art[3], art[3])
+    tex:SetPoint("CENTER", button, "CENTER", art[4], art[5])
+  end
+  button:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
   button:RegisterForClicks("LeftButtonUp", "RightButtonUp")
   button:RegisterForDrag("LeftButton")
-  button:SetHighlightTexture("Interface\\Minimap\\UI-Minimap-ZoomButton-Highlight")
-  local bg = button:CreateTexture(nil, "BACKGROUND")
-  bg:SetSize(20, 20); bg:SetTexture("Interface\\Minimap\\UI-Minimap-Background")
-  bg:SetPoint("TOPLEFT", 7, -5)
-  local icon = button:CreateTexture(nil, "ARTWORK")
-  icon:SetSize(17, 17); icon:SetTexture("Interface\\Icons\\Trade_Tailoring")
-  icon:SetPoint("TOPLEFT", 7, -6)
-  local border = button:CreateTexture(nil, "OVERLAY")
-  border:SetSize(53, 53); border:SetTexture("Interface\\Minimap\\MiniMap-TrackingBorder")
-  border:SetPoint("TOPLEFT")
-  button:SetScript("OnClick", function(_, which)
-    if which == "RightButton" then Options.Toggle() else UI.Toggle() end
+  button:SetScript("OnClick", function(_, mouse)
+    if mouse == "RightButton" then Options.Toggle() else UI.Toggle() end
   end)
-  button:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", dragUpdate) end)
+  -- while dragged, the button follows the pointer round the rim
+  button:SetScript("OnDragStart", function(self) self:SetScript("OnUpdate", followPointer) end)
   button:SetScript("OnDragStop", function(self) self:SetScript("OnUpdate", nil) end)
   button:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_LEFT")
@@ -71,7 +85,7 @@ function Options.CreateMinimapButton()
     GameTooltip:Show()
   end)
   button:SetScript("OnLeave", function() GameTooltip:Hide() end)
-  placeButton()
+  orbit(settings().minimapAngle or DEFAULT_ANGLE)
   Options.UpdateMinimap()
   return button
 end
