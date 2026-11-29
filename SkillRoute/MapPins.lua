@@ -432,14 +432,15 @@ local function makeMixin() -- once the map's own pin mixin exists (the map can l
   function SkillRouteMapPinMixin:OnAcquired(p, alpha, mode)
     self.pin, self.also = p, p.also
     if mode == "dash" then
-      self:SetSize(3, 3)
-      self.rim:Hide()
-      self.dot:SetVertexColor(1, 1, 1, 0.75)
+      -- white with a dark edge: it reads on the pale yellow and orange of the map art
+      self:SetSize(5, 5)
+      self.rim:Show(); self.rim:SetVertexColor(0, 0, 0, 0.85)
+      self.dot:SetVertexColor(1, 1, 1, 1)
       self:SetAlpha(1)
       if self.SetMouseMotionEnabled then pcall(self.SetMouseMotionEnabled, self, false) end
     else
       local c = p[5] and RING.find or RING[P.Kind(p[3]) or "ore"]
-      self:SetSize(mode == "target" and 14 or 7, mode == "target" and 14 or 7)
+      self:SetSize(mode == "target" and 16 or 7, mode == "target" and 16 or 7)
       self.rim:Show()
       if mode == "target" then self.rim:SetVertexColor(1, 1, 1, 1) else self.rim:SetVertexColor(0, 0, 0, 0.7) end
       self.dot:SetVertexColor(c[1], c[2], c[3], 1)
@@ -493,7 +494,7 @@ P.UseProvider = useProvider
 
 -- The running loop's marks for a zone map: a dot every DASH yards along its legs (two in
 -- three, so it reads as dashes) and its current target. { {p = {x, y, name}, mode}, ... }
-local DASH = 9
+local DASH = 6 -- yards between marks: close enough to read as dashes
 function P.LoopMarks(map)
   local st = ns.Loop and ns.Loop.State()
   if not (st and st.map == map and #st.pts > 1) then return {} end
