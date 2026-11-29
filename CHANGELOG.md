@@ -29,8 +29,9 @@
   maps.
 - **Skip a spot:** Shift-right-click the loop arrow to go on to the next spot (blocked,
   already taken, a mob camp).
-- **Loops follow walking routes** where the zone's terrain is known (Durotar so far, from the
-  game's own height data): no leg crosses rocks, cliffs or deep water, and the loop arrow
+- **Loops follow walking routes** in 42 zones (from the game's own height data; the three
+  capital cities, mostly buildings, keep straight lines): no leg crosses rocks or cliffs,
+  deep water is swum (Stranglekelp loops go underwater), and the loop arrow
   leads you round the corners of each path ("around the rocks") on the way to the next
   spot; "17 of 45" still counts spots. Spots a minute are now worked out from the real
   walking distance. Elsewhere, loops avoid terrain reported as impassable. Loops also take
