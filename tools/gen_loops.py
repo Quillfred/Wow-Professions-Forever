@@ -9,8 +9,9 @@ A loop has no fixed start: the addon starts it at the spot nearest you.
 How: spots of the set merged within 15 yards (as the map pins), then for the densest
 places in the zone (most spots within 250 yards), the most nearby spots whose shortest
 loop fits 10 minutes (nearest neighbour + 2-opt). The best of those, by spots per minute,
-is the zone's loop; if every spot fits, the zone's whole set is. Rare nodes ("when you see
-them") are never loop stops.
+is the zone's loop; if every spot fits, the zone's whole set is. Then stops that cost more
+than twice an average leg to reach are dropped (a lone spot far off the loop). Rare nodes
+("when you see them") are never loop stops.
 
 Zone sizes in yards from the game's UiMapAssignment table (wago.tools cache).
 Usage: python3 -I tools/gen_loops.py WAGO_CACHE_DIR BUILD [--empty]
@@ -28,6 +29,7 @@ MERGE_YARDS = 15          # spots this close are one (as the map pins)
 MIN_SPOTS = 6             # fewer: no loop for this zone
 DENSITY_YARDS = 250       # "densest places": most spots within this
 CENTRES = 16              # how many dense places to try per zone
+DETOUR = 2.0              # a stop costing more than this many average legs to reach is dropped
 
 
 def lua_str(s):
@@ -70,6 +72,22 @@ def tour(P):
                     a, b = P[t[i]], P[t[i + 1]]
                     dab = math.dist(a, b)
     return t, sum(math.dist(P[t[i]], P[t[(i + 1) % n]]) for i in range(n))
+
+
+def prune(loop):
+    """Drop stops that cost more than DETOUR average legs to reach (prev -> stop -> next,
+    against prev -> next), worst first, keeping at least MIN_SPOTS. Returns loop, length."""
+    loop = list(loop)
+    length = lambda L: sum(math.dist(L[i], L[(i + 1) % len(L)]) for i in range(len(L)))
+    while len(loop) > MIN_SPOTS:
+        avg = length(loop) / len(loop)
+        det = [math.dist(loop[i - 1], loop[i]) + math.dist(loop[i], loop[(i + 1) % len(loop)])
+               - math.dist(loop[i - 1], loop[(i + 1) % len(loop)]) for i in range(len(loop))]
+        i = max(range(len(loop)), key=lambda k: det[k])
+        if det[i] <= DETOUR * avg:
+            break
+        loop.pop(i)
+    return loop, length(loop)
 
 
 def best_loop(P):
@@ -142,7 +160,7 @@ def main():
                             P.append(p)
                 if len(P) < MIN_SPOTS:
                     continue
-                loop, L = best_loop(P)
+                loop, L = prune(best_loop(P)[0])  # the zone's loop, then its costly detours dropped
                 packed = "".join(f"{min(999, round(px / w * 1000)):03d}{min(999, round(py / h * 1000)):03d}" for px, py in loop)
                 spm = len(loop) / (L / RUN / 60)
                 entries.append(f"[{m}]={{{lua_str(packed)},{spm:.1f}}}")

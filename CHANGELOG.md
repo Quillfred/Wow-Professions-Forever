@@ -15,11 +15,13 @@
 - **Gathering loops.** On a Mining or Herbalism step, **Follow loop** (on the mini panel
   and the on-screen next step) sends you round an 8-10 minute loop through the densest
   spots of that step's nodes in your zone, about twice as many spots a minute as wandering
-  the whole zone (Durotar Copper: 59 spots, about 6 a minute). Nodes take about that long
+  the whole zone (Durotar Copper: about 6.4 spots a minute). Nodes take about that long
   to come back, so the start has refilled when you're round again. It starts at the spot
   nearest you, moves on as you reach each spot (or gather one further on), and goes round
   until you press **Stop loop**. One profession at a time; it follows your route onto the
   next step's nodes as you level. No loop in your zone: the best one on your continent.
+  Loops skip a lone spot that would cost more than twice an average leg to reach
+  (Durotar Copper: 56 spots in 8.7 minutes, about 6.4 a minute).
 - The loop has its **own arrow**, apart from the NPC arrow: both can show at once, each
   can be dragged anywhere and keeps its place after a reload. Right-click the loop arrow
   to stop the loop; clearing the NPC arrow leaves the loop going.
