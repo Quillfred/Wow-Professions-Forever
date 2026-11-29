@@ -25,6 +25,10 @@
 - The loop has its **own arrow**, apart from the NPC arrow: both can show at once, each
   can be dragged anywhere and keeps its place after a reload. Right-click the loop arrow
   to stop the loop; clearing the NPC arrow leaves the loop going.
+- **Skip a spot:** Shift-right-click the loop arrow to go on to the next spot (blocked,
+  already taken, a mob camp).
+- Loops avoid terrain you've reported as impassable: the Durotar herb loop no longer sends
+  you over the ridge north of the Valley of Trials.
 - While a loop runs, the world map shows its path as a dashed line, and the spot the loop
   arrow points at now as a bigger dot with a white ring; it moves on with the arrow.
 - **Tracking reminder:** on a Mining or Herbalism step, if the minimap isn't tracking Find

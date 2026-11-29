@@ -31,6 +31,31 @@ DENSITY_YARDS = 250       # "densest places": most spots within this
 CENTRES = 16              # how many dense places to try per zone
 DETOUR = 2.0              # a stop costing more than this many average legs to reach is dropped
 
+# Walls: terrain a straight leg can't cross (a ridge, a cliff), per zone map, as lines in map
+# coordinates (0-100). Loops never use a leg that crosses one. Found in play: add one per report.
+WALLS = {
+    1411: [((42.0, 51.6), (45.0, 51.6))],  # Durotar: the ridge just north of the Valley of Trials
+}
+WALL_COST = 1e6  # yards: a leg through a wall is never worth it
+
+
+def crosses(a, b, walls):
+    """Does the leg a-b (yards) cross any wall (yards)?"""
+    def side(p, q, r):
+        return (q[0] - p[0]) * (r[1] - p[1]) - (q[1] - p[1]) * (r[0] - p[0])
+    for c, d in walls:
+        if side(a, b, c) * side(a, b, d) < 0 and side(c, d, a) * side(c, d, b) < 0:
+            return True
+    return False
+
+
+_walls = []  # the zone being built, in yards (set per zone in main)
+
+
+def cost(a, b):
+    d = math.dist(a, b)
+    return d + WALL_COST if _walls and crosses(a, b, _walls) else d
+
 
 def lua_str(s):
     return '"' + s.replace("\\", "\\\\").replace('"', '\\"') + '"'
@@ -51,11 +76,11 @@ def tour(P):
     """Shortest loop through P (indices), nearest neighbour then 2-opt. Returns order, length."""
     n = len(P)
     if n < 3:
-        return list(range(n)), sum(math.dist(P[i], P[(i + 1) % n]) for i in range(n))
+        return list(range(n)), sum(cost(P[i], P[(i + 1) % n]) for i in range(n))
     left, t = set(range(1, n)), [0]
     while left:
         last = P[t[-1]]
-        j = min(left, key=lambda k: math.dist(last, P[k]))
+        j = min(left, key=lambda k: cost(last, P[k]))
         t.append(j)
         left.remove(j)
     improved = True
@@ -63,26 +88,26 @@ def tour(P):
         improved = False
         for i in range(n - 1):
             a, b = P[t[i]], P[t[i + 1]]
-            dab = math.dist(a, b)
+            dab = cost(a, b)
             for k in range(i + 2, n if i > 0 else n - 1):
                 c, d = P[t[k]], P[t[(k + 1) % n]]
-                if math.dist(a, c) + math.dist(b, d) < dab + math.dist(c, d) - 1e-6:
+                if cost(a, c) + cost(b, d) < dab + cost(c, d) - 1e-6:
                     t[i + 1:k + 1] = reversed(t[i + 1:k + 1])
                     improved = True
                     a, b = P[t[i]], P[t[i + 1]]
-                    dab = math.dist(a, b)
-    return t, sum(math.dist(P[t[i]], P[t[(i + 1) % n]]) for i in range(n))
+                    dab = cost(a, b)
+    return t, sum(cost(P[t[i]], P[t[(i + 1) % n]]) for i in range(n))
 
 
 def prune(loop):
     """Drop stops that cost more than DETOUR average legs to reach (prev -> stop -> next,
     against prev -> next), worst first, keeping at least MIN_SPOTS. Returns loop, length."""
     loop = list(loop)
-    length = lambda L: sum(math.dist(L[i], L[(i + 1) % len(L)]) for i in range(len(L)))
+    length = lambda L: sum(cost(L[i], L[(i + 1) % len(L)]) for i in range(len(L)))
     while len(loop) > MIN_SPOTS:
         avg = length(loop) / len(loop)
-        det = [math.dist(loop[i - 1], loop[i]) + math.dist(loop[i], loop[(i + 1) % len(loop)])
-               - math.dist(loop[i - 1], loop[(i + 1) % len(loop)]) for i in range(len(loop))]
+        det = [cost(loop[i - 1], loop[i]) + cost(loop[i], loop[(i + 1) % len(loop)])
+               - cost(loop[i - 1], loop[(i + 1) % len(loop)]) for i in range(len(loop))]
         i = max(range(len(loop)), key=lambda k: det[k])
         if det[i] <= DETOUR * avg:
             break
@@ -152,6 +177,8 @@ def main():
                 if m not in yards:
                     continue
                 w, h = yards[m]
+                global _walls
+                _walls = [((x1 / 100 * w, y1 / 100 * h), (x2 / 100 * w, y2 / 100 * h)) for (x1, y1), (x2, y2) in WALLS.get(m, [])]
                 P = []
                 for n in g:
                     for x, y in spots[n].get(m, []):
@@ -161,6 +188,9 @@ def main():
                 if len(P) < MIN_SPOTS:
                     continue
                 loop, L = prune(best_loop(P)[0])  # the zone's loop, then its costly detours dropped
+                L = sum(math.dist(loop[i], loop[(i + 1) % len(loop)]) for i in range(len(loop)))  # real yards
+                if _walls and any(crosses(loop[i], loop[(i + 1) % len(loop)], _walls) for i in range(len(loop))):
+                    print(f"warning: {'|'.join(g)} in {m} still crosses a wall")
                 packed = "".join(f"{min(999, round(px / w * 1000)):03d}{min(999, round(py / h * 1000)):03d}" for px, py in loop)
                 spm = len(loop) / (L / RUN / 60)
                 entries.append(f"[{m}]={{{lua_str(packed)},{spm:.1f}}}")

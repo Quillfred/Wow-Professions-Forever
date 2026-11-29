@@ -3230,6 +3230,31 @@ do
   px, py = spot(8); Lp.Update(); assert(Lp.State().idx == 9, "reached a spot: the next one")
   Lp.State().idx = n; px, py = spot(n); Lp.Update(); assert(Lp.State().idx == 1, "round again after the last")
   Lp.State().idx = 3; px, py = spot(5); Lp.Update(); assert(Lp.State().idx == 6, "gathered ahead: carries on from there")
+  -- walls: no shipped Durotar loop crosses the ridge north of the Valley of Trials (42-45, 51.6)
+  for key, zones in pairs(ns.NodeLoops) do
+    local z = zones[1411]
+    if z then
+      local pts = {}
+      for i = 1, #z[1], 6 do pts[#pts + 1] = { tonumber(z[1]:sub(i, i + 2)) / 10, tonumber(z[1]:sub(i + 3, i + 5)) / 10 } end
+      for i = 1, #pts do
+        local a, b = pts[i], pts[i % #pts + 1]
+        if (a[2] - 51.6) * (b[2] - 51.6) < 0 then
+          local x = a[1] + (b[1] - a[1]) * (51.6 - a[2]) / (b[2] - a[2])
+          assert(x < 42.0 or x > 45.0, ("%s: leg %d crosses the ridge at %.1f"):format(key, i, x))
+        end
+      end
+    end
+  end
+  -- Shift-right-click skips this spot; plain right-click stops the loop
+  do
+    local la = Lp._frame()
+    local before = Lp.State().idx
+    local realShift = _G.IsShiftKeyDown
+    _G.IsShiftKeyDown = function() return true end
+    la.OnClick(la, "RightButton")
+    assert(Lp.Active(186) and Lp.State().idx == before % #Lp.State().pts + 1, "skipped to the next spot")
+    _G.IsShiftKeyDown = realShift
+  end
   -- two arrows: an NPC waypoint doesn't touch the loop, and clearing it leaves the loop
   assert(ns.Arrow.Set(1411, 0.52, 0.43, "Krunn") and ns.Arrow.Target() and Lp.Active(186), "both arrows at once")
   ns.Arrow.Clear()

@@ -119,12 +119,15 @@ local function build()
     local x, y = self:GetCenter()
     if x and y then S().loopArrowPos = { math.floor(x), math.floor(y) } end
   end)
-  frame:SetScript("OnClick", function(_, button) if button == "RightButton" then L.Stop() end end)
+  frame:SetScript("OnClick", function(_, button)
+    if button ~= "RightButton" then return end
+    if IsShiftKeyDown and IsShiftKeyDown() then L.Skip() else L.Stop() end
+  end)
   frame:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
     GameTooltip:SetText("SkillRoute gathering loop")
     if state then GameTooltip:AddLine(("%s, %s: %d spots, round and round"):format(state.nodeName, state.zoneName, #state.pts), 1, 1, 1, true) end
-    GameTooltip:AddLine("Drag to move. Right-click to stop the loop.", 0.6, 0.6, 0.6)
+    GameTooltip:AddLine("Drag to move. Shift-right-click: skip this spot. Right-click: stop the loop.", 0.6, 0.6, 0.6, true)
     GameTooltip:Show()
   end)
   frame:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -223,6 +226,14 @@ function L.Start(line)
   L.Update()
   notify()
   return true
+end
+
+-- on to the next spot without reaching this one (blocked, taken, a mob camp)
+function L.Skip()
+  if not state then return end
+  state.idx = state.idx % #state.pts + 1
+  worldMap()
+  L.Update()
 end
 
 function L.Stop()
