@@ -2,8 +2,9 @@
 local helper from the WoW Forever client: walk_guess.png + meta.json in .external/terrain/<map>/,
 git-ignored: Blizzard's assets are worked from, never committed).
 
-walk_guess.png: one cell per ~4.17 yards; green walkable, red too steep, blue deep water,
-magenta a hole in the terrain (cave, building opening), black no terrain. Buildings, bridges,
+walk_guess.png: one cell per ~4.17 yards; green walkable, red too steep, blue deep water
+(swimmable: it costs half again as much as land), magenta a hole in the terrain (cave,
+building opening; open sky round a floating island), black no terrain. Buildings, bridges,
 trees and other placed objects aren't in it: those still need reports.
 
 Zone(map).dist(points): walking yards between map points (0-1), inf where there's no way.
@@ -21,6 +22,8 @@ ROOT = os.path.join(HERE, "..", ".external", "terrain")
 SNAP_CELLS = 6       # a spot on a steep or wet cell: the nearest walkable cell within this
 LIMIT_YARDS = 1500.0  # no leg is longer than this
 WALKABLE = (90, 170, 90)
+WATER = (40, 90, 200)
+SWIM_COST = 1.5     # deep water: you can swim, but slower (and underwater herbs grow there)
 
 
 def available(map_id):
@@ -33,7 +36,10 @@ class Zone:
         d = os.path.join(ROOT, str(map_id))
         meta = json.load(open(os.path.join(d, "meta.json"), encoding="utf-8"))
         rgb = np.asarray(Image.open(os.path.join(d, "walk_guess.png")).convert("RGB"))
-        self.walk = np.all(rgb == WALKABLE, axis=2)  # rows south, columns east
+        land = np.all(rgb == WALKABLE, axis=2)  # rows south, columns east
+        water = np.all(rgb == WATER, axis=2)
+        self.walk = land | water  # where you can be: on foot or swimming
+        self.weight = np.where(water, SWIM_COST, 1.0)
         self.rows, self.cols = self.walk.shape
         z, h = meta["zoneRect"], meta["height"]
         self.xTop, self.xBottom, self.yLeft, self.yRight = z["xTop"], z["xBottom"], z["yLeft"], z["yRight"]
@@ -56,6 +62,7 @@ class Zone:
         R, C, w = self.rows, self.cols, self.walk
         idx = np.arange(R * C).reshape(R, C)
         src, dst, wt = [], [], []
+        wgt = self.weight
         for dr, dc, cost in ((0, 1, 1.0), (1, 0, 1.0), (1, 1, math.sqrt(2)), (1, -1, math.sqrt(2))):
             r0, r1 = 0, R - dr
             c0, c1 = max(0, -dc), C - max(0, dc)
@@ -64,7 +71,8 @@ class Zone:
             ok = w[r0:r1, c0:c1] & w[r0 + dr:r1 + dr, c0 + dc:c1 + dc]
             if dr and dc:  # a diagonal step mustn't cut a corner of a blocked cell
                 ok &= w[r0 + dr:r1 + dr, c0:c1] & w[r0:r1, c0 + dc:c1 + dc]
-            src.append(a[ok]); dst.append(b[ok]); wt.append(np.full(ok.sum(), cost * self.cs))
+            step = (wgt[r0:r1, c0:c1] + wgt[r0 + dr:r1 + dr, c0 + dc:c1 + dc]) / 2 * cost * self.cs  # swimming costs more
+            src.append(a[ok]); dst.append(b[ok]); wt.append(step[ok])
         s, t, v = np.concatenate(src), np.concatenate(dst), np.concatenate(wt)
         self.g = csr_matrix((np.concatenate([v, v]), (np.concatenate([s, t]), np.concatenate([t, s]))), shape=(R * C, R * C))
 

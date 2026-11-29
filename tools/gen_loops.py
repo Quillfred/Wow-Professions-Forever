@@ -244,7 +244,11 @@ def main():
                     _walk = {"index": {p: i for i, p in enumerate(P)}, "D": D[np.ix_(keep, keep)], "nodes": [Z.nodes[i] for i in keep]}
                 if len(P) < MIN_SPOTS:
                     continue
-                loop, L = prune(best_loop(P)[0])  # the zone's loop, then its costly detours dropped
+                found = best_loop(P)
+                if not found:  # no loop of these spots fits on foot (spread out, or cut off by terrain)
+                    print(f"no loop: {'|'.join(g)} in {m} ({len(P)} spots)")
+                    continue
+                loop, L = prune(found[0])  # the zone's loop, then its costly detours dropped
                 L = sum(cost(loop[i], loop[(i + 1) % len(loop)]) for i in range(len(loop)))  # walking yards
                 if any(blocked(loop[i], loop[(i + 1) % len(loop)]) for i in range(len(loop))):
                     print(f"warning: {'|'.join(g)} in {m} still has a leg with no way through")
