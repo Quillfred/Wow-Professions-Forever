@@ -15,9 +15,11 @@ Leveling guides written for Classic don't match Forever: many recipes have diffe
 
 ## Gathering, mapped
 
-- **Spots on the world map and minimap** for the nodes your route needs now, plus the rare ones worth grabbing on the way. They line up with the game's own tracking blips.
-- **Mining that counts smelting.** Smelt as you go and you need about a third of the veins (skill 1-65: about 80 veins down to 25). It reminds you when it's time to find a forge.
-- **Spots you find** that the map doesn't have are saved for all your characters.
+- **Follow a loop.** Press **Follow loop** on a Mining or Herbalism step and a second arrow takes you round an 8-10 minute loop through the densest spots of that step's nodes, starting at the one nearest you. Loops follow walking routes around rocks, cliffs and water, worked out from the game's own terrain, so nodes have respawned by the time you're back.
+- **Every node on your minimap:** a ring if gathering it can still raise your skill, a red X if it can't. A tracking blip with no mark is a spot the map doesn't know yet, and spots you find are saved for all your characters.
+- **Farming mode** marks every node you can gather, not just the ones that still give skill-ups, for when you're out for materials.
+- **Your route on the world map:** the step's nodes, the rare ones worth grabbing, and the loop's path and next stop.
+- **Mining that counts smelting.** Smelt as you go and you need about a third of the veins (skill 1-65: about 80 veins down to 25). It reminds you when it's time to find a forge, and when your minimap isn't tracking the right resource.
 - **The right tool first:** a Mining Pick, Skinning Knife or Fishing Pole, with the nearest vendor.
 - **Skinning and Fishing:** the beast levels to skin and where, and the waters where no fish get away.
 
