@@ -324,20 +324,11 @@ local function newMiniPin(parent)
     else t:SetPoint("TOPRIGHT"); t:SetPoint("BOTTOMRIGHT"); t:SetWidth(2) end
     f.edges[i] = t
   end
-  -- a red X, corner to corner, for a node that can't raise your skill (two lines; the game's
-  -- red "not ready" X where the client has no lines)
-  local okL, l1 = pcall(f.CreateLine, f, nil, "OVERLAY")
-  local okL2, l2 = pcall(f.CreateLine, f, nil, "OVERLAY")
-  if okL and okL2 and l1 and l2 and l1.SetStartPoint then
-    l1:SetStartPoint("TOPLEFT", f, 1, -1); l1:SetEndPoint("BOTTOMRIGHT", f, -1, 1)
-    l2:SetStartPoint("TOPRIGHT", f, -1, -1); l2:SetEndPoint("BOTTOMLEFT", f, 1, 1)
-    for _, l in ipairs({ l1, l2 }) do l:SetThickness(2.5); l:SetColorTexture(RING.no[1], RING.no[2], RING.no[3], 1) end
-    f.cross = { l1, l2 }
-  else
-    local t = f:CreateTexture(nil, "OVERLAY")
-    t:SetAllPoints(); t:SetTexture("Interface\\RaidFrame\\ReadyCheck-NotReady")
-    f.cross = { t }
-  end
+  -- a red X for a node that can't raise your skill: the game's own ready-check "not ready"
+  -- X, one image, the same on every client (two drawn lines showed only one stroke)
+  local t = f:CreateTexture(nil, "OVERLAY")
+  t:SetAllPoints(); t:SetTexture("Interface\\RaidFrame\\ReadyCheck-NotReady")
+  f.cross = { t }
   f:SetScript("OnEnter", pinTip)
   f:SetScript("OnLeave", function() GameTooltip:Hide() end)
   if f.SetMouseClickEnabled then pcall(f.SetMouseClickEnabled, f, false) end -- clicks go to the minimap
