@@ -1,5 +1,7 @@
 # Changelog
 
+## 0.38.10 (not released yet)
+
 ## 0.38.9
 
 - Working Overtime: the code that reads your rank from the Legacy Tree is rewritten from
