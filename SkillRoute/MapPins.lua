@@ -433,7 +433,7 @@ local function makeMixin() -- once the map's own pin mixin exists (the map can l
     self.pin, self.also = p, p.also
     if mode == "dash" then
       -- white with a dark edge: it reads on the pale yellow and orange of the map art
-      self:SetSize(5, 5)
+      self:SetSize(4, 4)
       self.rim:Show(); self.rim:SetVertexColor(0, 0, 0, 0.85)
       self.dot:SetVertexColor(1, 1, 1, 1)
       self:SetAlpha(1)
@@ -492,8 +492,8 @@ local function useProvider()
 end
 P.UseProvider = useProvider
 
--- The running loop's marks for a zone map: a dot every DASH yards along its legs (two in
--- three, so it reads as dashes) and its current target. { {p = {x, y, name}, mode}, ... }
+-- The running loop's marks for a zone map: a dot every DASH yards along its legs (two, then
+-- a gap of two, so it reads as dashes) and its current target. { {p = {x, y, name}, mode}, ... }
 local DASH = 6 -- yards between marks: close enough to read as dashes
 function P.LoopMarks(map)
   local st = ns.Loop and ns.Loop.State()
@@ -507,7 +507,7 @@ function P.LoopMarks(map)
     local steps = math.floor(len / DASH)
     for j = 1, steps - 1 do
       k = k + 1
-      if k % 3 ~= 0 then
+      if k % 4 == 1 or k % 4 == 2 then -- two marks, then a gap of two: dashes
         local t = j / steps
         out[#out + 1] = { p = { a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t, st.nodeName }, mode = "dash" }
       end
