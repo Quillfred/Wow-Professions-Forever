@@ -29,10 +29,12 @@
   maps.
 - **Skip a spot:** Shift-right-click the loop arrow to go on to the next spot (blocked,
   already taken, a mob camp).
-- Loops avoid terrain you've reported as impassable: in Durotar they stay inside the Valley
-  of Trials' rock rims (north and east), leaving by the open south side, instead of cutting
-  over the rocks. Loops also take at least 8 minutes where the zone allows, so nodes have
-  time to come back.
+- **Loops follow walking routes** where the zone's terrain is known (Durotar so far, from the
+  game's own height data): no leg crosses rocks, cliffs or deep water, and the loop arrow
+  leads you round the corners of each path ("around the rocks") on the way to the next
+  spot; "17 of 45" still counts spots. Spots a minute are now worked out from the real
+  walking distance. Elsewhere, loops avoid terrain reported as impassable. Loops also take
+  at least 8 minutes where the zone allows, so nodes have time to come back.
 - While a loop runs, the world map shows its path as a dashed line, and the spot the loop
   arrow points at now as a bigger dot with a white ring; it moves on with the arrow.
 - **Tracking reminder:** on a Mining or Herbalism step, if the minimap isn't tracking Find

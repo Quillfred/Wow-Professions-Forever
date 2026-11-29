@@ -513,7 +513,7 @@ function P.LoopMarks(map)
       end
     end
   end
-  local cur = st.pts[st.idx]
+  local cur = st.pts[ns.Loop.NextStopIndex() or st.idx] -- the spot the arrow leads to
   out[#out + 1] = { p = { cur[1], cur[2], st.nodeName }, mode = "target" }
   return out
 end

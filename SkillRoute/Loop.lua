@@ -7,11 +7,14 @@ local Core = ns.Core
 local L = {}
 ns.Loop = L
 
-local REACHED = 20  -- yards: at this spot, on to the next
-local LOOKAHEAD = 3 -- gathered a spot or two further on: carry on from there
+local REACHED = 20      -- yards: at this spot, on to the next
+local BEND_REACHED = 15 -- yards: at a corner of the walking path, on to the next point
+local LOOKAHEAD = 3     -- gathered a spot or two further on: carry on from there
 local INTERVAL = 0.1
 
-local state -- { line, key, map, zoneName, pts = { {x, y, cont, wx, wy} }, idx, nodeName }
+-- state: { line, key, map, zoneName, nodeName, idx (the point the arrow points at), nstops,
+--   pts = { {x, y, cont, wx, wy, stop = n (a spot) or nil (a corner of the walking path)} } }
+local state
 local frame, acc = nil, 0
 local listeners = {}
 
@@ -126,7 +129,7 @@ local function build()
   frame:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
     GameTooltip:SetText("SkillRoute gathering loop")
-    if state then GameTooltip:AddLine(("%s, %s: %d spots, round and round"):format(state.nodeName, state.zoneName, #state.pts), 1, 1, 1, true) end
+    if state then GameTooltip:AddLine(("%s, %s: %d spots, round and round"):format(state.nodeName, state.zoneName, state.nstops), 1, 1, 1, true) end
     GameTooltip:AddLine("Drag to move. Shift-right-click: skip this spot. Right-click: stop the loop.", 0.6, 0.6, 0.6, true)
     GameTooltip:Show()
   end)
@@ -153,11 +156,11 @@ local function build()
   frame:Hide()
 end
 
--- the spot you're nearest to, by world distance (nil: can't tell where you are)
+-- the spot (not a path corner) you're nearest to (nil: can't tell where you are)
 local function nearest(pc, px, py)
   local best, bestD
   for i, p in ipairs(state.pts) do
-    if p.cont == pc then
+    if p.stop and p.cont == pc then
       local d = (p.wx - px) ^ 2 + (p.wy - py) ^ 2
       if not bestD or d < bestD then best, bestD = i, d end
     end
@@ -178,18 +181,22 @@ function L.Update()
     frame.dist:SetText("|cff999999No position here|r")
     return
   end
-  -- at this spot, or one of the next few (you gathered ahead): on to the one after
-  for k = 0, LOOKAHEAD do
+  -- at this point, or a spot a few further on (you gathered ahead): on to the one after
+  local spots, k = 0, 0
+  while k < n and spots <= LOOKAHEAD do
     local i = (state.idx - 1 + k) % n + 1
     local p = state.pts[i]
-    if p.cont == pc and (p.wx - px) ^ 2 + (p.wy - py) ^ 2 <= REACHED * REACHED then
+    local r = p.stop and REACHED or BEND_REACHED
+    if (k == 0 or p.stop) and p.cont == pc and (p.wx - px) ^ 2 + (p.wy - py) ^ 2 <= r * r then
       state.idx = i % n + 1
       worldMap()
       break
     end
+    if p.stop then spots = spots + 1 end
+    k = k + 1
   end
   local p = state.pts[state.idx]
-  frame.title:SetText(("%s loop  |cffffffff%d of %d|r"):format(state.nodeName, state.idx, n))
+  frame.title:SetText(("%s loop  |cffffffff%d of %d|r"):format(state.nodeName, L.NextStop(), state.nstops))
   local angle, dist = ns.Arrow.Bearing(pc, px, py, facing, p.cont, p.wx, p.wy, ax)
   if not angle then
     frame.arrow:Hide()
@@ -198,7 +205,7 @@ function L.Update()
   end
   frame.arrow:Show()
   frame.arrow:SetRotation(angle)
-  frame.dist:SetText(("%d yd%s"):format(math.floor(dist + 0.5),
+  frame.dist:SetText(("%d yd%s%s"):format(math.floor(dist + 0.5), p.stop and "" or "  |cff999999around the rocks|r",
     (map ~= state.map and state.zoneName) and ("  |cff999999to " .. state.zoneName .. "|r") or ""))
 end
 
@@ -213,13 +220,24 @@ function L.Start(line)
   local pc, px, py = playerWorld()
   local m = L.PickZone(loops, here, pc)
   if not m then return false, "no loop for this step on this continent" end
-  local pts = {}
-  for _, xy in ipairs(decode(loops[m][1])) do
+  -- the spots in order, each followed by the corners of the walking path to the next one
+  -- (where the zone's terrain is known)
+  local legs = {}
+  for leg in ((loops[m][3] or "") .. ","):gmatch("([^,]*),") do legs[#legs + 1] = leg end
+  local pts, nstops = {}, 0
+  for i, xy in ipairs(decode(loops[m][1])) do
     local cont, wx, wy = ns.Arrow._worldOf(m, xy[1], xy[2])
-    if cont then pts[#pts + 1] = { xy[1], xy[2], cont = cont, wx = wx, wy = wy } end
+    if cont then
+      nstops = nstops + 1
+      pts[#pts + 1] = { xy[1], xy[2], cont = cont, wx = wx, wy = wy, stop = nstops }
+      for _, b in ipairs(decode(legs[i] or "")) do
+        local bc, bx, by = ns.Arrow._worldOf(m, b[1], b[2])
+        if bc then pts[#pts + 1] = { b[1], b[2], cont = bc, wx = bx, wy = by } end
+      end
+    end
   end
-  if #pts == 0 then return false, "the game gave no positions for this zone" end
-  state = { line = line, key = key, map = m, zoneName = mapName(m), pts = pts, idx = 1, nodeName = st.name }
+  if nstops == 0 then return false, "the game gave no positions for this zone" end
+  state = { line = line, key = key, map = m, zoneName = mapName(m), pts = pts, idx = 1, nodeName = st.name, nstops = nstops }
   state.idx = (pc and nearest(pc, px, py)) or 1
   if not frame then build() end
   -- the arrow in its resource's colour, as on the maps: green for herbs, light blue for ore
@@ -230,10 +248,26 @@ function L.Start(line)
   return true
 end
 
--- on to the next spot without reaching this one (blocked, taken, a mob camp)
+-- the point index of the next spot (the arrow's point, or the spot its path corners lead to)
+function L.NextStopIndex()
+  if not state then return nil end
+  local n = #state.pts
+  for k = 0, n - 1 do
+    local i = (state.idx - 1 + k) % n + 1
+    if state.pts[i].stop then return i end
+  end
+end
+function L.NextStop() local i = L.NextStopIndex(); return i and state.pts[i].stop end
+-- point the arrow at spot number n (or its path from the one before)
+function L.GoToStop(n)
+  for i, p in ipairs(state.pts) do if p.stop == n then state.idx = i; return end end
+end
+
+-- on past the next spot without reaching it (blocked, taken, a mob camp)
 function L.Skip()
   if not state then return end
-  state.idx = state.idx % #state.pts + 1
+  local i = L.NextStopIndex()
+  state.idx = i % #state.pts + 1
   worldMap()
   L.Update()
 end

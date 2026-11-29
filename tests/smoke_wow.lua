@@ -3224,12 +3224,23 @@ do
   local function spot(i) local k = (i - 1) * 6; return tonumber(loop[1]:sub(k + 1, k + 3)) / 1000, tonumber(loop[1]:sub(k + 4, k + 6)) / 1000 end
   -- start: at the spot nearest you (spot 7 here, 3 yards off it: you're at it, so the next)
   px, py = spot(7); px = px + 3 / 5287
-  assert(Lp.Start(186) and Lp.State().idx == 8 and Lp.State().map == 1411, "starts from the nearest spot: " .. tostring(Lp.State() and Lp.State().idx))
+  assert(Lp.Start(186) and Lp.NextStop() == 8 and Lp.State().map == 1411, "starts from the nearest spot: " .. tostring(Lp.NextStop()))
   assert(Lp.ButtonText(186) == "Stop loop" and Lp.ButtonText(182) == "Follow loop", "the button says Stop loop")
   -- at spot 7: on to 8; at the last spot: back to 1; gathered two ahead: carry on after it
-  px, py = spot(8); Lp.Update(); assert(Lp.State().idx == 9, "reached a spot: the next one")
-  Lp.State().idx = n; px, py = spot(n); Lp.Update(); assert(Lp.State().idx == 1, "round again after the last")
-  Lp.State().idx = 3; px, py = spot(5); Lp.Update(); assert(Lp.State().idx == 6, "gathered ahead: carries on from there")
+  px, py = spot(8); Lp.Update(); assert(Lp.NextStop() == 9, "reached a spot: the next one")
+  Lp.GoToStop(n); px, py = spot(n); Lp.Update(); assert(Lp.NextStop() == 1, "round again after the last")
+  Lp.GoToStop(3); px, py = spot(5); Lp.Update(); assert(Lp.NextStop() == 6, "gathered ahead: carries on from there")
+  -- the walking path's corners: the arrow points at each on the way, and counts only spots
+  do
+    local st, corner = Lp.State(), nil
+    for i, q in ipairs(st.pts) do if not q.stop then corner = i; break end end
+    assert(corner and st.nstops == n and #st.pts > n, "Durotar's loop has path corners: " .. (#st.pts - n))
+    st.idx = corner
+    local nextSpot = Lp.NextStop()
+    px, py = st.pts[corner][1], st.pts[corner][2]; Lp.Update()
+    assert(st.idx == corner % #st.pts + 1 and Lp.NextStop() == nextSpot, "a corner reached: on along the path, same spot ahead")
+    Lp.GoToStop(1)
+  end
   -- walls: no shipped Durotar loop crosses the ridge north of the Valley of Trials (42-45, 51.6)
   for key, zones in pairs(ns.NodeLoops) do
     local z = zones[1411]
@@ -3248,11 +3259,12 @@ do
   -- Shift-right-click skips this spot; plain right-click stops the loop
   do
     local la = Lp._frame()
-    local before = Lp.State().idx
+    px, py = 0.01, 0.01 -- standing nowhere near the loop
+    local before = Lp.NextStop()
     local realShift = _G.IsShiftKeyDown
     _G.IsShiftKeyDown = function() return true end
     la.OnClick(la, "RightButton")
-    assert(Lp.Active(186) and Lp.State().idx == before % #Lp.State().pts + 1, "skipped to the next spot")
+    assert(Lp.Active(186) and Lp.NextStop() == before % Lp.State().nstops + 1, "skipped to the next spot")
     _G.IsShiftKeyDown = realShift
   end
   -- two arrows: an NPC waypoint doesn't touch the loop, and clearing it leaves the loop
@@ -3284,8 +3296,8 @@ do
     local dashes, target = 0, nil
     for _, mk in ipairs(marks) do if mk.mode == "dash" then dashes = dashes + 1 elseif mk.mode == "target" then target = mk end end
     local st = Lp.State()
-    assert(dashes > 100 and target and target.p[1] == st.pts[st.idx][1] and target.p[2] == st.pts[st.idx][2],
-      "dashed path and the target: " .. dashes)
+    local ns_ = st.pts[Lp.NextStopIndex()] -- the target ring: the next spot, not a path corner
+    assert(dashes > 100 and target and target.p[1] == ns_[1] and target.p[2] == ns_[2], "dashed path and the target: " .. dashes)
     assert(#P2.LoopMarks(1413) == 0, "no marks in another zone")
   end
   -- tracking: off -> a warning on the loop arrow (and above the Follow loop button)
