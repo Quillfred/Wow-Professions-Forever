@@ -2105,6 +2105,7 @@ do
     StartCommoditiesPurchase = function(item, qty) calls[#calls + 1] = "start " .. item .. " " .. qty end,
     ConfirmCommoditiesPurchase = function(item, qty) calls[#calls + 1] = "confirm " .. item .. " " .. qty end,
     CancelCommoditiesPurchase = function() calls[#calls + 1] = "cancel" end,
+    SendBrowseQuery = function() end, -- the AH window can be searched
   }
   local clock, gold = 100, 1000000
   _G.GetTime = function() return clock end
@@ -2115,8 +2116,12 @@ do
   assert(BP.CanUse())
   BP.Open({ { item = 4338, name = "Mageweave Cloth", qty = 111, expect = 407 }, { item = 9999, name = "Odd Thing", qty = 1 } }, "test")
   local it = BP.Items()
+  local searched, savedSearch, savedOpen = {}, Core.SearchAH, Core.ahOpen
+  Core.SearchAH = function(name) searched[#searched + 1] = name; return true end
+  Core.ahOpen = true
   BP._click(1)
   assert(calls[1] == "start 4338 111" and it[1].state == "quoting", "asked for a quote")
+  assert(searched[1] == "Mageweave Cloth", "Price also searches the AH window for it: " .. tostring(searched[1]))
   ev("COMMODITY_PRICE_UPDATED", 407, 45177)
   assert(it[1].state == "quoted" and it[1].total == 45177, "quote shown")
   BP._click(1)
@@ -2129,6 +2134,8 @@ do
   clock = clock + 1
   BP._click(1)
   assert(calls[2] == "confirm 4338 111" and it[1].state == "buying", "bought at the quote shown")
+  assert(#searched == 1, "Buy doesn't search again")
+  Core.SearchAH, Core.ahOpen = savedSearch, savedOpen
   ev("COMMODITY_PURCHASE_SUCCEEDED")
   assert(it[1].state == "bought", "done")
   -- more than 10 materials: pages reach them all

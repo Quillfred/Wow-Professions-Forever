@@ -2,6 +2,8 @@
 
 ## 0.38.10 (not released yet)
 
+- Buy panel: **Price** also shows that material in the auction house's own window, so
+  you can see its listings while SkillRoute gets the exact price. Buying is unchanged.
 - The addon list's description no longer names another addon.
 
 ## 0.38.9

@@ -208,7 +208,12 @@ local function click(i)
   if not x then return end
   if x.state == "quoted" then buy(i)
   elseif x.state == "search" then Core.SearchAH(x.name)
-  elseif x.state ~= "bought" and x.state ~= "buying" and x.state ~= "quoting" then quote(i) end
+  elseif x.state ~= "bought" and x.state ~= "buying" and x.state ~= "quoting" then
+    -- Price: show this material in the auction house's own window too, then ask for the
+    -- quote (searching first, so the window's own switch to its Buy view comes before it)
+    if Core.ahOpen and Core.CanSearchAH() then Core.SearchAH(x.name) end
+    quote(i)
+  end
 end
 BP._click = click
 
