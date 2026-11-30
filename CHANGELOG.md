@@ -2,6 +2,10 @@
 
 ## 0.38.10 (not released yet)
 
+- A pattern the route buys on the AH is on that step's **Buy** list (first), so Price finds
+  it for you. Where the pattern's name isn't the recipe's (the game cooks "Mithril Headed
+  Trout" from "Recipe: Mithril Head Trout"), the route says the pattern's own name to
+  search for.
 - Buy panel: **Price** also shows that material in the auction house's own window, so
   you can see its listings while SkillRoute gets the exact price. Buying is unchanged.
 - The addon list's description no longer names another addon.

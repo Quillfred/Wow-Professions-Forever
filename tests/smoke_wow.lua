@@ -3339,6 +3339,25 @@ do
     local k = 0; for _ in pairs(ns.NodeLoops) do k = k + 1 end; return k end)(), n, loop[2]))
 end
 
+-- a pattern bought on the AH: on the step's buy list, by the name the AH knows it by; the
+-- route names it when that isn't the recipe's ("Mithril Headed Trout" is cooked from
+-- "Recipe: Mithril Head Trout")
+do
+  local plan = { line = 185, shopping = { buy = {}, craft = {} } }
+  local st = { spell = 20916, name = "Mithril Headed Trout", crafts = 5, var = 0, from = 175, to = 180,
+               learn = "pattern", learnCost = 2000, unlock = { via = "ah", item = 17062 } }
+  local savedOwned = Core.Owned
+  Core.Owned = function() return 0 end
+  local list = Core.StepShopping(plan, st)
+  assert(list[1] and list[1].item == 17062 and list[1].name == "Recipe: Mithril Head Trout" and list[1].qty == 1,
+    "the pattern first on the step's buy list: " .. tostring(list[1] and list[1].name))
+  Core.Owned = function(it) return it == 17062 and 1 or 0 end
+  for _, x in ipairs(Core.StepShopping(plan, st)) do assert(x.item ~= 17062, "you have it: not bought again") end
+  Core.Owned = savedOwned
+  local _, _, _, learnText = UI.StepTip(plan, st)
+  assert(learnText:find('Buy "Recipe: Mithril Head Trout" on the AH', 1, true), "named on the route: " .. learnText)
+end
+
 do
   local BANNED = { "wowhead", "auctionator", "tsm", "tradeskillmaster", "syndicator", "datastore", "tomtom",
                    "gathermate", "allthethings", "cmangos", "wago" }

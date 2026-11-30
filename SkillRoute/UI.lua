@@ -337,7 +337,11 @@ local function stepTip(plan, st)
     if st.unlock and st.unlock.via == "owned" then
       learn = "  |cffffd100Learn from your " .. itemName(st.unlock.item) .. " (" .. st.unlock.owned .. ")|r"
     elseif st.unlock and st.unlock.via == "ah" then
-      learn = "  |cffffd100Buy pattern on the AH (last seen " .. money(st.learnCost, YELLOW) .. ")|r"
+      -- the pattern's own name when it isn't the recipe's (search the AH by this one)
+      local pname = itemName(st.unlock.item)
+      local named = pname and pname ~= "" and not pname:find(st.name, 1, true)
+      learn = "  |cffffd100Buy " .. (named and ('"' .. pname .. '"') or "pattern") .. " on the AH (last seen "
+              .. money(st.learnCost, YELLOW) .. ")|r"
               .. ahWhy(st.unlock.item)
     elseif st.unlock and st.unlock.via == "favor" then
       local v = Core.NearestVendor(st.unlock.item)

@@ -1965,6 +1965,14 @@ function Core.StepShopping(plan, st)
     end
   end
   table.sort(out, function(a, b) return a.name < b.name end)
+  -- the pattern too, when the route buys it on the AH and you don't have it: first, under the
+  -- name the AH lists it by ("Recipe: Mithril Head Trout", not the recipe's "Mithril Headed Trout")
+  local u = st.learn == "pattern" and st.unlock
+  if u and u.via == "ah" and u.item and (Core.Owned(u.item) or 0) == 0 then
+    local it = Data.items[u.item]
+    table.insert(out, 1, { item = u.item, qty = 1, pattern = true,
+      name = (GetItemInfo and GetItemInfo(u.item)) or (it and it[1]) or ("item " .. u.item) })
+  end
   return out
 end
 
