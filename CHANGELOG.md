@@ -2,6 +2,14 @@
 
 ## 0.38.10 (not released yet)
 
+- **List or sell?** Item tooltips for anything else the AH takes (cloth, meat, reagents
+  you're done with, gear that won't disenchant) say whether listing it or selling it to a
+  vendor pays more, at SkillRoute's AH prices after the AH's cut, with crowded markets
+  counted as for crafted items. Only for items the AH can take (not soulbound,
+  bind-on-pickup or quest items) and that SkillRoute's prices have seen recently. Its own
+  option: "List or sell advice in item tooltips".
+- Tooltips use the vendor price the game shows: Forever changed some (Raptor Flesh sells
+  for 9s 57c, not Classic's 87c).
 - Mini panel and next step on screen: the step's buy line is shorter and fits on one line
   beside the Buy button ("Buy 146 for ~2g 72s (90% sure)"; estimates of a gold or more
   in gold and silver).

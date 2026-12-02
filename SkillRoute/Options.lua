@@ -366,6 +366,9 @@ local function build()
   y = check(pg, y, "Disenchanting in item tooltips",
     "What a weapon or piece of armour disenchants into, what that's worth at today's AH prices, and whether to disenchant, list it or sell it to a vendor.",
     function() return S().deTooltip ~= false end, function(v) Options.Set("deTooltip", v) end)
+  y = check(pg, y, "List or sell advice in item tooltips",
+    "For anything else the AH takes (cloth, meat, reagents you're done with): whether listing it or selling it to a vendor pays more, at SkillRoute's AH prices after the AH's cut.",
+    function() return S().sellTooltip ~= false end, function(v) Options.Set("sellTooltip", v) end)
   y = check(pg, y, "Mark materials my routes need in item tooltips",
     "\"Keep it\" on anything one of your routes still uses (and how many), so you don't sell it by accident.",
     function() return S().needTooltip ~= false end, function(v) Options.Set("needTooltip", v) end)

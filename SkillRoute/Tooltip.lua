@@ -13,6 +13,7 @@ local MARK = "SkillRouteDE" -- set on a tooltip once our lines are in (until it'
 
 local function enabled() return (SkillRouteDB.settings or {}).deTooltip ~= false end
 local function needsEnabled() return (SkillRouteDB.settings or {}).needTooltip ~= false end
+local function sellEnabled() return (SkillRouteDB.settings or {}).sellTooltip ~= false end
 
 -- "Keep it": one of your routes still uses this item. nil if none does.
 function TT.NeedLine(item)
@@ -141,6 +142,30 @@ function TT.Lines(item, bound, vendorPrice)
   return lines
 end
 
+-- Anything else you could list on the AH (cloth, meat, reagents you're done with, gear that
+-- won't disenchant): list it or sell it to a vendor, whichever pays more. Only for items the
+-- AH can take - not soulbound, not bind-on-pickup or quest items - and that SkillRoute's AH
+-- prices have seen recently; nil otherwise.
+local BIND_ON_PICKUP, BIND_QUEST = 1, 4
+function TT.SellLines(item, bound, vendorPrice)
+  if bound then return nil end
+  local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local bindType = info and select(14, info(item))
+  if bindType == BIND_ON_PICKUP or bindType == BIND_QUEST then return nil end
+  if not (Core.AHPrice(item) and Core.AHFresh(item)) then return nil end
+  local a = Core.ItemAdvice(item, nil, 1, nil, { vendor = vendorPrice })
+  if not a.ah then return nil end
+  local lines = {
+    { "|cff33ccffSkillRoute:|r |cffffd100" .. (a.best == "ah" and "list it on the AH" or "sell it to a vendor") .. ", "
+      .. UI.Money(a.bestValue) .. "|r", "" },
+  }
+  local compared = UI.Compared(a, item, true)
+  if compared ~= "" then
+    lines[#lines + 1] = { "|cff999999compared: " .. compared .. (a.best == "ah" and " (after the AH cut)" or "") .. "|r", "", wrap = true }
+  end
+  return lines
+end
+
 -- A Waylaid Crate: the cheapest way to fill it at today's prices, what you already have,
 -- what it pays in Merchant's Favor and where to hand it in. nil if it isn't a crate.
 function TT.CrateLines(item)
@@ -196,7 +221,7 @@ end
 -- link: from the setter's own arguments when known (some Forever tooltips don't fill in
 -- GetItem on those paths); else asked from the tooltip.
 local function addLines(tt, link)
-  if tt[MARK] or fromSkillRoute(tt) or not (enabled() or needsEnabled()) then return end
+  if tt[MARK] or fromSkillRoute(tt) or not (enabled() or needsEnabled() or sellEnabled()) then return end
   if not link then
     local ok, _, l = pcall(tt.GetItem, tt)
     link = ok and l or nil
@@ -208,11 +233,12 @@ local function addLines(tt, link)
   local need = needsEnabled() and TT.NeedLine(item) or nil
   local crate = TT.CrateLines(item)
   local lines
-  if enabled() then
-    local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
-    local vendor = info and select(11, info(item)) or nil
-    lines = TT.Lines(item, isSoulbound(tt), vendor)
-  end
+  local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local vendor = info and select(11, info(item)) or nil
+  local bound = isSoulbound(tt)
+  if enabled() then lines = TT.Lines(item, bound, vendor) end
+  -- not something to disenchant: list it or sell it to a vendor?
+  if not lines and sellEnabled() and not Core.DisenchantOf(item) then lines = TT.SellLines(item, bound, vendor) end
   if not (lines or need or crate) then return end
   tt[MARK] = true
   if need then tt:AddLine(need, 1, 1, 1, true) end

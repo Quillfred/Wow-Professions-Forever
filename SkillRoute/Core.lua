@@ -2127,7 +2127,9 @@ end
 function Core.ItemAdvice(item, enchantSkill, n, needs, opts)
   n = math.max(1, n or 1)
   local it = Data.items[item]
-  local a = { vendor = (it and it[2]) or (opts and opts.vendor) or 0, bound = opts and opts.bound or nil }
+  -- the game's own sell price when it's given (Forever changed some: Raptor Flesh 87c -> 9s 57c)
+  local live = opts and opts.vendor
+  local a = { vendor = (live and live > 0 and live) or (it and it[2]) or live or 0, bound = opts and opts.bound or nil }
   local p = not (opts and opts.bound) and freshAH(item) or nil -- soulbound: no AH
   if p then a.ah = math.floor(p * 0.95) end
   -- how many are already listed (SkillRoute's scan): a crowded market means undercutting

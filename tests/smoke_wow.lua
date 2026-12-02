@@ -3358,6 +3358,30 @@ do
   assert(learnText:find('Buy "Recipe: Mithril Head Trout" on the AH', 1, true), "named on the route: " .. learnText)
 end
 
+-- list or sell, for anything the AH takes that won't disenchant (Raptor Flesh, cloth...)
+do
+  local TT = ns.Tooltip
+  local savedAH, savedFresh, savedListed, savedInfo = Core.AHPrice, Core.AHFresh, ns.Prices.Listed, _G.GetItemInfo
+  local ahp, bind = 325, 0
+  Core.AHPrice = function() return ahp end
+  Core.AHFresh = function() return true end
+  ns.Prices.Listed = function() return 3 end
+  _G.GetItemInfo = function() return "Raptor Flesh", nil, 1, nil, nil, nil, nil, nil, nil, nil, 957, nil, nil, bind end
+  local plain = function(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+  local l = TT.SellLines(12184, false, 957)
+  assert(l and plain(l[1][1]):find("sell it to a vendor, 9s 57c", 1, true), "vendor pays more: " .. tostring(l and plain(l[1][1])))
+  assert(plain(l[2][1]):find("AH 3s 8c", 1, true), "compared with the AH after the cut: " .. plain(l[2][1]))
+  ahp = 5000
+  l = TT.SellLines(12184, false, 957)
+  assert(plain(l[1][1]):find("list it on the AH, 47s 50c", 1, true) and plain(l[2][1]):find("vendor 9s 57c", 1, true), plain(l[1][1]))
+  assert(TT.SellLines(12184, true, 957) == nil, "soulbound: nothing")
+  bind = 1; assert(TT.SellLines(12184, false, 957) == nil, "bind on pickup: nothing"); bind = 4
+  assert(TT.SellLines(12184, false, 957) == nil, "quest item: nothing"); bind = 0
+  Core.AHFresh = function() return false end
+  assert(TT.SellLines(12184, false, 957) == nil, "no recent AH price: nothing (can't tell)")
+  Core.AHPrice, Core.AHFresh, ns.Prices.Listed, _G.GetItemInfo = savedAH, savedFresh, savedListed, savedInfo
+end
+
 -- the step's buy line fits beside the Buy button: from a gold up, gold and silver only
 do
   local plain = function(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
