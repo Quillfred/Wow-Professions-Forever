@@ -2,6 +2,10 @@
 
 ## 0.38.10 (not released yet)
 
+- **Expert Fishing, First Aid and Cooking books from skill 125:** the books need only skill
+  125 (and level 20), so the route says "buy from skill 125" on the book's row and in the
+  mini panel, and chat reminds you when you reach 125, so you can buy it on the way instead
+  of stopping at the 150 cap.
 - **Prices follow your own AH lookups:** searching an item, or opening it on the AH's Buy
   or Sell tab, updates SkillRoute's price for it (lowest listing, and how many are listed)
   until the next full scan. Tooltips and routes use it straight away.

@@ -572,6 +572,7 @@ local function routeRows(plan)
         add({ icon = "Interface\\Icons\\INV_Misc_Book_09", item = book.item,
               text = ("|cffffd100%s %s|r"):format(book.owned and "Read" or "Buy", book.name),
               sub = ("Teaches %s, needed past %d"):format(rank, trained)
+                    .. ((book.skill and book.skill < trained and not book.owned) and (", buy from skill %d"):format(book.skill) or "")
                     .. (bl and ("  -  from %s, %s"):format(bl.npc, Core.Where(bl) or "?") or ("  -  " .. (book.where or "in your bags")))
                     .. lvlWarn,
               range = tostring(trained), right = (not book.owned and book.price) and money(book.price) or nil,

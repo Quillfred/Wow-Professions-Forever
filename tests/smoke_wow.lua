@@ -3364,6 +3364,20 @@ do
   assert(learnText:find('Buy "Recipe: Mithril Head Trout" on the AH', 1, true), "named on the route: " .. learnText)
 end
 
+-- Expert books can be bought at their own requirement (125), before the 150 cap
+do
+  assert(SkillRouteData.rankBookSkill[16083] == 125 and SkillRouteData.rankBookSkill[16072] == 125, "Expert Fishing/Cooking books: 125")
+  local H, savedHow, savedSkills = ns.Helpers, Core.RankHow, Core.Skills
+  Core.RankHow = function() return { book = { item = 16083, name = "Expert Fishing - The Bass and You", skill = 125, owned = false } } end
+  Core.Char().targets[356] = 300
+  assert(not H.RankMessage(356, { rank = 124, max = 150 }), "before 125: nothing yet")
+  local msg = H.RankMessage(356, { rank = 125, max = 150 })
+  assert(msg and msg:find("can learn Expert now, before the 150 cap: buy Expert Fishing", 1, true), tostring(msg))
+  Core.RankHow = function() return { book = { item = 16083, name = "Expert Fishing - The Bass and You", skill = 125, owned = true } } end
+  assert(not H.RankMessage(356, { rank = 130, max = 150 }), "already have it: wait for the cap as before")
+  Core.RankHow, Core.Skills = savedHow, savedSkills
+end
+
 -- your own AH lookups update the price (newer than the last scan), and a new scan replaces them
 do
   local P = ns.Prices

@@ -6457,6 +6457,12 @@ SkillRouteData = {
     [185]={[3]={16072}},
     [356]={[3]={16083}},
   },
+  -- rank-up books' own skill requirement: [itemID] = skill
+  rankBookSkill = {
+    [16084]=125,
+    [16072]=125,
+    [16083]=125,
+  },
   -- rank-up quests: [skillLine] = {[rank] = {{questID, title, skill needed, {giver npcs}}}}
   rankQuests = {
     [129]={[4]={{6622,"Triage",225,{-129202}},{6624,"Triage",225,{-129391}}}},

@@ -19,9 +19,12 @@ local reminded = {}
 function H.RankMessage(line, s)
   local step = NEXT_STEP[s.max]
   local target = Core.Char().targets[line] or 300
-  if not (step and s.rank >= s.max and target > s.max) then return nil end
+  if not (step and target > s.max) then return nil end
   local rank, prof = RANK[step], Data.professions[line].name
   local rh = Core.RankHow(line, step) or {}
+  -- a book you can buy before the cap (Expert Fishing from 125): say so when you get there
+  local early = rh.book and not rh.book.owned and rh.book.skill and rh.book.skill < s.max and s.rank >= rh.book.skill
+  if not (s.rank >= s.max or early) then return nil end
   local what, loc
   if rh.book then
     what, loc = (rh.book.owned and "read your " or "buy ") .. rh.book.name, rh.book.loc
@@ -33,8 +36,8 @@ function H.RankMessage(line, s)
   local where = loc and Core.Where(loc)
   local travel = loc and Core.TravelText(loc)
   local need, mine = Core.RankLevelShort(line, step)
-  local msg = ("%s is capped at %d: %s%s%s."):format(prof, s.max, what,
-    where and (", " .. where) or "", travel and (" (" .. travel .. ")") or "")
+  local msg = (s.rank >= s.max and ("%s is capped at %d: %s%s%s.") or ("%s can learn " .. rank .. " now, before the %d cap: %s%s%s."))
+    :format(prof, s.max, what, where and (", " .. where) or "", travel and (" (" .. travel .. ")") or "")
   if need then msg = msg .. (" Needs character level %d (you're %d)."):format(need, mine) end
   return msg, ("%s %d/%d: time to %s"):format(prof, s.rank, s.max, what)
 end

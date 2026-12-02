@@ -813,7 +813,8 @@ function Core.RankBook(line, rankStep)
     local loc = not owned and Core.NearestVendor(item) or nil
     if owned or loc then
       return { item = item, name = it and it[1] or ("item " .. item), price = it and it[3], owned = owned, loc = loc,
-               where = owned and (inBags > 0 and "in your bags" or "in your bank") or nil }
+               where = owned and (inBags > 0 and "in your bags" or "in your bank") or nil,
+               skill = Data.rankBookSkill and Data.rankBookSkill[item] } -- usable from this skill (before the cap)
     end
   end
 end

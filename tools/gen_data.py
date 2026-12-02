@@ -679,6 +679,15 @@ def main():
                 parts.append(f"[{st}]={{{','.join(map(str, ok))}}}")
         if parts:
             lines.append(f"    [{line}]={{{','.join(parts)}}},")
+    # the skill each book itself asks for (the game's own requirement: Expert Fishing's book
+    # can be bought and read at 125, before the 150 cap)
+    lines += ["  },", "  -- rank-up books' own skill requirement: [itemID] = skill", "  rankBookSkill = {"]
+    for (l, st), its in sorted(rank_books.items()):
+        if l not in PROFESSIONS and l not in GATHER_LINES:
+            continue
+        for i in sorted(its):
+            if i in used_items and i in items and int(items[i]["RequiredSkillRank"] or 0) > 0:
+                lines.append(f"    [{i}]={int(items[i]['RequiredSkillRank'])},")
     lines += ["  },", "  -- rank-up quests: [skillLine] = {[rank] = {{questID, title, skill needed, {giver npcs}}}}",
               "  rankQuests = {"]
     # ATT's quests (exact givers) first; Classic quest data for ranks ATT has none for

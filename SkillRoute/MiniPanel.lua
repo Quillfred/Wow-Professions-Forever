@@ -28,7 +28,10 @@ function Mini.Entries(plan)
       local rh = Core.RankHow(plan.line, RANK_STEP[rank]) or {}
       local need, mine = Core.RankLevelShort(plan.line, RANK_STEP[rank])
       local text, loc
-      if rh.book then text, loc = (rh.book.owned and "Read " or "Buy ") .. rh.book.name .. " (" .. rank .. ")", rh.book.loc
+      if rh.book then
+        local early = rh.book.skill and rh.book.skill < trained and not rh.book.owned
+        text, loc = (rh.book.owned and "Read " or "Buy ") .. rh.book.name .. " (" .. rank
+                    .. (early and (", from " .. rh.book.skill) or "") .. ")", rh.book.loc
       elseif rh.quest then text, loc = ('Quest "%s" for %s'):format(rh.quest.title, rank), rh.quest.loc
       else text, loc = "Train " .. rank .. (rh.loc and (" at " .. rh.loc.npc) or ""), rh.loc end
       out[#out + 1] = { kind = "rank", text = text, at = trained, loc = loc,
