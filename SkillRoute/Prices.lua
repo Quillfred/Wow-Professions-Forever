@@ -41,16 +41,27 @@ function Prices.Paid() return root("paid") end
 -- Our own price: copper, age in whole days, time of the scan.
 -- Our own price: copper, age in whole days, time of the scan. For materials the second
 -- pass priced, the average cost of the amount your routes need (not the cheapest one).
+-- An item you looked up yourself since the last scan (the AH's search, its Sell tab): its
+-- lowest price and how many are listed then. Newer than the scan, so it wins.
+local function seen(item)
+  local b = Prices.Book()
+  local x = b.seen and b.seen[item]
+  if x and x.t and x.t > (b.t or 0) then return x end
+end
 function Prices.Own(item)
   local b = Prices.Book()
+  local x = seen(item)
+  if x then return x.p, math.floor((now() - x.t) / 86400), x.t end
   local p = b.items and b.items[item]
   if not p then return nil end
   local d = b.depth and b.depth[item]
   return d and d.p or p, math.floor((now() - (b.t or 0)) / 86400), b.t
 end
 
--- How many of an item are listed, from a scan of today or yesterday (nil if unknown).
+-- How many of an item are listed, from a scan (or your own look) of today or yesterday.
 function Prices.Listed(item)
+  local x = seen(item)
+  if x and now() - x.t <= 2 * 86400 then return x.listed end
   local b = Prices.Book()
   if not (b.listed and b.t) or now() - b.t > 2 * 86400 then return nil end
   return b.listed[item]
@@ -58,9 +69,27 @@ end
 
 -- For tooltips: the cheapest listing and, if priced, the amount and its average.
 function Prices.Detail(item)
+  local x = seen(item)
+  if x then return x.p, nil end
   local b = Prices.Book()
   return b.items and b.items[item], b.depth and b.depth[item]
 end
+
+-- Note what a search of your own showed: tiers = { {unit price, quantity}, ... }.
+function Prices.Saw(item, tiers)
+  if not (item and tiers and #tiers > 0) then return end
+  local low, q = nil, 0
+  for _, t in ipairs(tiers) do
+    if t[1] and t[1] > 0 and (not low or t[1] < low) then low = t[1] end
+    q = q + (t[2] or 0)
+  end
+  if not low then return end
+  local b = Prices.Book()
+  b.seen = b.seen or {}
+  b.seen[item] = { p = math.floor(low + 0.5), listed = q, t = now() }
+end
+-- after a search's results are noted: re-plan once, as after a scan
+local function sawSome() Core.InvalidatePatterns(); Core.Changed() end
 
 -- When Auctionator last scanned (its saved state, or the last update it told us of).
 local aucUpdated = 0
@@ -197,7 +226,7 @@ local function store()
     local b = Prices.Book()
     local count = 0
     for _ in pairs(items) do count = count + 1 end
-    b.items, b.t, b.count, b.depth, b.listed = items, now(), count, {}, listed
+    b.items, b.t, b.count, b.depth, b.listed, b.seen = items, now(), count, {}, listed, nil
     scan.count, scan.readTime = count, GetTime() - scan.started
     Core.InvalidatePatterns()
     Core.Changed()
@@ -600,7 +629,14 @@ f:SetScript("OnEvent", function(_, ev, a, b)
     elseif scan then stop("auction house closed; scan cancelled, nothing saved.") end
     pending = nil
   elseif ev == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" or ev == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" then
-    nextPage()
+    if scan then nextPage()
+    elseif AH.GetBrowseResults then -- a search of your own: each item it lists, at today's price
+      for _, r in ipairs(AH.GetBrowseResults() or {}) do
+        local id = r.itemKey and r.itemKey.itemID
+        if id and r.minPrice and r.minPrice > 0 then Prices.Saw(id, { { r.minPrice, r.totalQuantity or 0 } }) end
+      end
+      sawSome()
+    end
   elseif ev == "AUCTION_HOUSE_THROTTLED_SYSTEM_READY" then
     fire()
   elseif ev == "AUCTION_HOUSE_THROTTLED_MESSAGE_DROPPED" then
@@ -618,11 +654,13 @@ f:SetScript("OnEvent", function(_, ev, a, b)
     end
   elseif ev == "COMMODITY_SEARCH_RESULTS_UPDATED" then
     local item = a
-    if scan and scan.current and scan.current.item == item then Prices.DepthResult(item, readCommodity(item) or {}) end
+    if scan and scan.current and scan.current.item == item then Prices.DepthResult(item, readCommodity(item) or {})
+    elseif item then Prices.Saw(item, readCommodity(item)); sawSome() end -- your own look at its listings
   elseif ev == "ITEM_SEARCH_RESULTS_UPDATED" then
     local key = a
     local item = type(key) == "table" and key.itemID
-    if item and scan and scan.current and scan.current.item == item then Prices.DepthResult(item, readItems(key) or {}) end
+    if item and scan and scan.current and scan.current.item == item then Prices.DepthResult(item, readItems(key) or {})
+    elseif item then Prices.Saw(item, readItems(key)); sawSome() end
   elseif ev == "AUCTION_HOUSE_BROWSE_FAILURE" then
     if scan and scan.phase == "read" then stop("the auction house refused the scan; nothing saved. Try again in a moment.") end
   elseif ev == "COMMODITY_PRICE_UPDATED" then

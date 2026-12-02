@@ -2,6 +2,9 @@
 
 ## 0.38.10 (not released yet)
 
+- **Prices follow your own AH lookups:** searching an item, or opening it on the AH's Buy
+  or Sell tab, updates SkillRoute's price for it (lowest listing, and how many are listed)
+  until the next full scan. Tooltips and routes use it straight away.
 - Money everywhere in SkillRoute is shown with the game's gold, silver and copper coin
   icons instead of the letters g, s and c.
 - **List or sell?** Item tooltips for anything else the AH takes (cloth, meat, reagents

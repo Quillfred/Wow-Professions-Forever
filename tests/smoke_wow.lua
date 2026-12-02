@@ -3364,6 +3364,21 @@ do
   assert(learnText:find('Buy "Recipe: Mithril Head Trout" on the AH', 1, true), "named on the route: " .. learnText)
 end
 
+-- your own AH lookups update the price (newer than the last scan), and a new scan replaces them
+do
+  local P = ns.Prices
+  local b = P.Book()
+  local savedItems, savedT, savedSeen, savedListed = b.items, b.t, b.seen, b.listed
+  b.items, b.t, b.listed, b.seen = { [12184] = 308 }, os.time() - 3600, { [12184] = 900 }, nil
+  assert(P.Own(12184) == 308 and P.Listed(12184) == 900, "from the scan")
+  P.Saw(12184, { { 250, 21 }, { 298, 52 }, { 300, 60 } }) -- the Sell tab's list: 2s 50c is the lowest
+  local p, age = P.Own(12184)
+  assert(p == 250 and age == 0 and P.Listed(12184) == 133, "your look wins: " .. tostring(p))
+  b.t = os.time() + 5 -- a newer scan: it wins again
+  assert(P.Own(12184) == 308, "a newer scan beats your earlier look")
+  b.items, b.t, b.seen, b.listed = savedItems, savedT, savedSeen, savedListed
+end
+
 -- list or sell, for anything the AH takes that won't disenchant (Raptor Flesh, cloth...)
 do
   local TT = ns.Tooltip
