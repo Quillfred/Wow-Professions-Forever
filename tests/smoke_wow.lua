@@ -3363,23 +3363,31 @@ do
   local TT = ns.Tooltip
   local savedAH, savedFresh, savedListed, savedInfo = Core.AHPrice, Core.AHFresh, ns.Prices.Listed, _G.GetItemInfo
   local ahp, bind = 325, 0
+  local savedBags = Core.InBags
+  Core.InBags = function() return 11 end
   Core.AHPrice = function() return ahp end
   Core.AHFresh = function() return true end
   ns.Prices.Listed = function() return 3 end
-  _G.GetItemInfo = function() return "Raptor Flesh", nil, 1, nil, nil, nil, nil, nil, nil, nil, 957, nil, nil, bind end
+  _G.GetItemInfo = function() return "Raptor Flesh", nil, 1, nil, nil, nil, nil, nil, nil, nil, 87, nil, nil, bind end
   local plain = function(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
-  local l = TT.SellLines(12184, false, 957)
-  assert(l and plain(l[1][1]):find("sell it to a vendor, 9s 57c", 1, true), "vendor pays more: " .. tostring(l and plain(l[1][1])))
-  assert(plain(l[2][1]):find("AH 3s 8c", 1, true), "compared with the AH after the cut: " .. plain(l[2][1]))
-  ahp = 5000
-  l = TT.SellLines(12184, false, 957)
-  assert(plain(l[1][1]):find("list it on the AH, 47s 50c", 1, true) and plain(l[2][1]):find("vendor 9s 57c", 1, true), plain(l[1][1]))
-  assert(TT.SellLines(12184, true, 957) == nil, "soulbound: nothing")
-  bind = 1; assert(TT.SellLines(12184, false, 957) == nil, "bind on pickup: nothing"); bind = 4
-  assert(TT.SellLines(12184, false, 957) == nil, "quest item: nothing"); bind = 0
+  -- 87c each at a vendor, 3s 25c on the AH (3s 8c after the cut); 11 in your bags
+  local l = TT.SellLines(12184, false, 87)
+  assert(l and plain(l[1][1]) == "SkillRoute: list it on the AH, 3s 8c each after the AH cut", tostring(l and plain(l[1][1])))
+  assert(plain(l[2][1]) == "your 11: 33s 88c", "the total for what you have: " .. plain(l[2][1]))
+  assert(plain(l[3][1]):find("compared (each): vendor 87c", 1, true), plain(l[3][1]))
+  ahp = 60 -- 57c after the cut: the vendor pays more
+  l = TT.SellLines(12184, false, 87)
+  assert(plain(l[1][1]) == "SkillRoute: sell it to a vendor, 87c each" and plain(l[2][1]) == "your 11: 9s 57c", plain(l[1][1]))
+  Core.InBags = function() return 1 end
+  l = TT.SellLines(12184, false, 87)
+  assert(not plain(l[2][1]):find("your", 1, true), "just one: no total line")
+  Core.InBags = function() return 11 end
+  assert(TT.SellLines(12184, true, 87) == nil, "soulbound: nothing")
+  bind = 1; assert(TT.SellLines(12184, false, 87) == nil, "bind on pickup: nothing"); bind = 4
+  assert(TT.SellLines(12184, false, 87) == nil, "quest item: nothing"); bind = 0
   Core.AHFresh = function() return false end
-  assert(TT.SellLines(12184, false, 957) == nil, "no recent AH price: nothing (can't tell)")
-  Core.AHPrice, Core.AHFresh, ns.Prices.Listed, _G.GetItemInfo = savedAH, savedFresh, savedListed, savedInfo
+  assert(TT.SellLines(12184, false, 87) == nil, "no recent AH price: nothing (can't tell)")
+  Core.AHPrice, Core.AHFresh, ns.Prices.Listed, _G.GetItemInfo, Core.InBags = savedAH, savedFresh, savedListed, savedInfo, savedBags
 end
 
 -- the step's buy line fits beside the Buy button: from a gold up, gold and silver only

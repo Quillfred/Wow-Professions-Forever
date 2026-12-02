@@ -2127,7 +2127,7 @@ end
 function Core.ItemAdvice(item, enchantSkill, n, needs, opts)
   n = math.max(1, n or 1)
   local it = Data.items[item]
-  -- the game's own sell price when it's given (Forever changed some: Raptor Flesh 87c -> 9s 57c)
+  -- the game's own sell price (each) when it's given, else the data's
   local live = opts and opts.vendor
   local a = { vendor = (live and live > 0 and live) or (it and it[2]) or live or 0, bound = opts and opts.bound or nil }
   local p = not (opts and opts.bound) and freshAH(item) or nil -- soulbound: no AH

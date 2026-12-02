@@ -153,16 +153,20 @@ function TT.SellLines(item, bound, vendorPrice)
   local bindType = info and select(14, info(item))
   if bindType == BIND_ON_PICKUP or bindType == BIND_QUEST then return nil end
   if not (Core.AHPrice(item) and Core.AHFresh(item)) then return nil end
-  local a = Core.ItemAdvice(item, nil, 1, nil, { vendor = vendorPrice })
+  -- prices are each; how many you have in your bags is what you'd sell or list (and what a
+  -- crowded market is measured against)
+  local have = math.max(1, Core.InBags and Core.InBags(item) or 1)
+  local a = Core.ItemAdvice(item, nil, have, nil, { vendor = vendorPrice })
   if not a.ah then return nil end
+  local each = UI.Money(a.bestValue) .. " each" .. (a.best == "ah" and " after the AH cut" or "")
   local lines = {
-    { "|cff33ccffSkillRoute:|r |cffffd100" .. (a.best == "ah" and "list it on the AH" or "sell it to a vendor") .. ", "
-      .. UI.Money(a.bestValue) .. "|r", "" },
+    { "|cff33ccffSkillRoute:|r |cffffd100" .. (a.best == "ah" and "list it on the AH" or "sell it to a vendor") .. ", " .. each .. "|r", "" },
   }
-  local compared = UI.Compared(a, item, true)
-  if compared ~= "" then
-    lines[#lines + 1] = { "|cff999999compared: " .. compared .. (a.best == "ah" and " (after the AH cut)" or "") .. "|r", "", wrap = true }
+  if have > 1 then
+    lines[#lines + 1] = { ("|cffffd100your %d: %s|r"):format(have, UI.Money(a.bestValue * have)), "" }
   end
+  local compared = UI.Compared(a, item, true)
+  if compared ~= "" then lines[#lines + 1] = { "|cff999999compared (each): " .. compared .. "|r", "", wrap = true } end
   return lines
 end
 
