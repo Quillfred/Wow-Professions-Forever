@@ -447,6 +447,19 @@ do
   for _, t in ipairs(texts) do local v = rawget(t, "text"); if type(v) == "string" and v:find("Train Expert", 1, true) then row = v end end
   assert(row and row:find("at Hgarth", 1, true), "train row names the trainer: " .. tostring(row))
   print("train row: " .. row:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+  -- its tooltip: Trainer / Location / Travel / Requires, no explanation paragraph
+  local tipRow
+  for _, f in ipairs(frames) do if rawget(f, "tipTitle") == "Train Expert" and rawget(f, "tip") then tipRow = f end end
+  assert(tipRow, "train row has a tooltip")
+  local out, savedTT = {}, _G.GameTooltip
+  _G.GameTooltip = { AddLine = function(_, t) out[#out + 1] = t end,
+                     AddDoubleLine = function(_, a, b) out[#out + 1] = a .. " | " .. b end }
+  UI.AddTipLines(tipRow.tip)
+  _G.GameTooltip = savedTT
+  local txt = table.concat(out, "\n"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+  assert(txt:find("Trainer | Hgarth", 1, true) and txt:find("Location | ", 1, true) and txt:find("Requires | Skill 125, level 20", 1, true)
+         and not txt:find("Forever trainers", 1, true), txt)
+  print("train tip:\n" .. txt)
   UI.Toggle()
   GetProfessions, GetProfessionInfo = saved[1], saved[2]
 end

@@ -2,6 +2,9 @@
 
 ## 0.38.10 (not released yet)
 
+- Training, rank book and rank quest tooltips are tidier: Trainer (or Vendor, Quest giver),
+  Location, Travel and Requires on their own lines, without the paragraph explaining how
+  trainers work.
 - Skinning step tooltips are tidier: the title says what to do ("Skin level 7-10 beasts"),
   then when you get a skill-up, which beast levels you can skin over the step, and the best
   zones with how many beasts of those levels each has.

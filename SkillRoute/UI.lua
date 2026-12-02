@@ -548,15 +548,22 @@ local function routeRows(plan)
       local needLvl, myLvl = Core.RankLevelShort(plan.line, RANK_STEP[rank])
       local lvlWarn = needLvl and ("  |cffff4040needs character level %d (you're %d)|r"):format(needLvl, myLvl) or ""
       local gateSkill = ({ Journeyman = 50, Expert = 125, Artisan = 200 })[rank]
-      local reqLine = ("skill %d, character level %d"):format(gateSkill, (Data.rankLevel and Data.rankLevel[RANK_STEP[rank]]) or 0)
-      local function rankTip(howRow, howVal, from, extra, waypointLoc)
-        local t = { { header = "SkillRoute" }, { howRow, howVal } }
+      local reqLine = ("Skill %d, level %d"):format(gateSkill, (Data.rankLevel and Data.rankLevel[RANK_STEP[rank]]) or 0)
+      -- howRow/howVal: what gets you the rank (Trainer, Book, Quest); from: the NPC, as fromRow
+      local function rankTip(howRow, howVal, from, extra, waypointLoc, fromRow)
+        local t = { { header = "SkillRoute" } }
+        if howVal then t[#t + 1] = { howRow, howVal } end
         if from then
-          t[#t + 1] = { "from", from.npc .. ", " .. (Core.Where(from) or "?"), sub = true }
+          if fromRow then t[#t + 1] = { fromRow, from.npc } end
+          t[#t + 1] = { "Location", Core.Where(from) or "?" }
           local tr = travelOf(from)
-          if tr then t[#t + 1] = { "travel", tr, sub = true } end
+          if tr then
+            local time, hint = tr:match("^(.-) %- (.+)$")
+            t[#t + 1] = { "Travel", time or tr }
+            if hint then t[#t + 1] = { "", "|cff9d9d9d" .. hint .. "|r", sub = true } end
+          end
         end
-        t[#t + 1] = { "Needs", reqLine .. (needLvl and (" |cffff4040(you're level %d)|r"):format(myLvl) or "") }
+        t[#t + 1] = { "Requires", reqLine .. (needLvl and (" |cffff4040(you're level %d)|r"):format(myLvl) or "") }
         if rank == "Artisan" and howRow == "Train" then t[#t + 1] = { "", "some guides say skill 225: try at 200", sub = true } end
         for _, e in ipairs(extra or {}) do t[#t + 1] = e end
         if waypointLoc then t[#t + 1] = { gap = true }; t[#t + 1] = { note = "Click: waypoint" } end
@@ -567,8 +574,8 @@ local function routeRows(plan)
       local book, quest = rh.book, rh.quest
       if book then
         local bl = book.loc
-        local tip = rankTip("Book", book.owned and ("your " .. book.name .. ", " .. (book.where or "in your bags")) or book.name,
-          bl, { { note = book.owned and ("Use it to learn " .. rank .. ".") or ("No trainer teaches " .. rank .. ": it's this book.") } }, bl)
+        local tip = rankTip("Book", book.owned and (book.name .. " |cff9d9d9d(" .. (book.where or "in your bags") .. ")|r") or book.name,
+          bl, book.owned and { { note = "Use it to learn " .. rank .. "." } } or nil, bl, "Vendor")
         add({ icon = "Interface\\Icons\\INV_Misc_Book_09", item = book.item,
               text = ("|cffffd100%s %s|r"):format(book.owned and "Read" or "Buy", book.name),
               sub = ("Teaches %s, needed past %d"):format(rank, trained)
@@ -579,23 +586,21 @@ local function routeRows(plan)
               tipTitle = book.name, tip = tip, waypoint = bl })
       elseif quest then
         local ql = quest.loc
-        local tip = rankTip("Quest", '"' .. quest.title .. '"', ql,
-          { { "", ("needs skill %d"):format(quest.skill), sub = true }, { note = "No trainer teaches " .. rank .. ": it's this quest's reward." } }, ql)
+        local tip = rankTip("Quest", quest.title .. (" |cff9d9d9d(skill %d)|r"):format(quest.skill), ql, nil, ql, "Quest giver")
         add({ icon = "Interface\\Icons\\INV_Misc_Note_01",
               text = ("|cffffd100Quest \"%s\"|r for %s"):format(quest.title, rank),
               sub = ("Needs skill %d  -  from %s, %s"):format(quest.skill, ql.npc, Core.Where(ql) or "?") .. lvlWarn,
               range = tostring(trained), tipTitle = quest.title, tip = tip, waypoint = ql })
       else
         local extra = {}
-        if p then
-          extra[#extra + 1] = { "", ("you talked to them here%s"):format(n > 1 and (", %d trainers known"):format(n) or ""), sub = true }
-        elseif loc then
-          extra[#extra + 1] = { note = ("Forever trainers teach only the rank below their own title, and nothing until your skill reaches it.") }
-        else
+        if not (p or loc) then
           extra[#extra + 1] = { note = "No trainer known. Talk to one once and SkillRoute remembers where they are." }
         end
-        local tip = rankTip("Train", loc and loc.npc or "at your trainer", (not p) and loc or nil, extra, loc)
-        if p then table.insert(tip, 3, { "where", where, sub = true }) end
+        local tip = rankTip("Trainer", loc and loc.npc or "any trainer", (not p) and loc or nil, extra, loc)
+        if p then
+          table.insert(tip, 3, { "Location", where })
+          table.insert(tip, 4, { "", ("|cff9d9d9dyou've visited them%s|r"):format(n > 1 and (", %d trainers known"):format(n) or ""), sub = true })
+        end
         add({ icon = "Interface\\Icons\\INV_Misc_Book_09",
               text = ("|cffffd100Train %s|r"):format(rank) .. (loc and (" at " .. loc.npc) or " at your trainer"),
               sub = ("Needed to go past %d"):format(trained)
