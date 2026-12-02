@@ -2,6 +2,7 @@
 
 ## 0.38.10 (not released yet)
 
+- Gathering step tooltips no longer end with the paragraph explaining how nodes are counted.
 - **Expert Fishing, First Aid and Cooking books from skill 125:** the books need only skill
   125 (and level 20), so the route says "buy from skill 125" on the book's row and in the
   mini panel, and chat reminds you when you reach 125, so you can buy it on the way instead
