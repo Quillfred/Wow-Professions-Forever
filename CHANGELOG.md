@@ -2,6 +2,9 @@
 
 ## 0.38.10 (not released yet)
 
+- Mini panel and next step on screen: the step's buy line is shorter and fits on one line
+  beside the Buy button ("Buy 146 for ~2g 72s (90% sure)"; estimates of a gold or more
+  in gold and silver).
 - A pattern the route buys on the AH is on that step's **Buy** list (first), so Price finds
   it for you. Where the pattern's name isn't the recipe's (the game cooks "Mithril Headed
   Trout" from "Recipe: Mithril Head Trout"), the route says the pattern's own name to

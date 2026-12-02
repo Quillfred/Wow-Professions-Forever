@@ -34,6 +34,14 @@ local function money(c, resume)
   out[#out + 1] = unit(cp, COPPER, "c")
   return table.concat(out, " ")
 end
+-- An estimate, shorter: from a gold up, gold and silver only (rounded to the silver).
+local function moneyShort(c)
+  if not c then return money(c) end
+  if c < 10000 then return money(c) end
+  c = math.floor(c / 100 + 0.5) * 100
+  local g, s = math.floor(c / 10000), math.floor(c / 100) % 100
+  return g .. "|cff" .. GOLD .. "g|r " .. s .. "|cff" .. SILVER .. "s|r"
+end
 local YELLOW = "ffd100"
 
 local function icon(item, spell)
@@ -51,7 +59,7 @@ local function itemName(item)
   return n or (Data.items[item] and Data.items[item][1]) or ("item " .. item)
 end
 
-UI.Money, UI.Icon, UI.ItemName = money, icon, itemName -- shared with the mini panel
+UI.Money, UI.MoneyShort, UI.Icon, UI.ItemName = money, moneyShort, icon, itemName -- shared with the mini panel
 
 -- The last skill at which a recipe is orange, yellow and green, in those colours (green
 -- from the midpoint of yellow and grey, as Planner.Color). One place for both panels.

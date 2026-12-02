@@ -312,20 +312,20 @@ do
   for _, t in ipairs(texts) do
     local v = rawget(t, "text")
     if type(v) == "string" and v:find("Afterwards:", 1, true) then after = v end
-    if type(v) == "string" and v:find("This step: buy", 1, true) then short = v end
+    if type(v) == "string" and v:find("Buy %d+|r for ~") then short = v end
   end
   assert(after or e[1].kind ~= "craft", "Afterwards line on a craft step")
   -- the test data's first step is a craft you're short for: this must run, not skip
-  assert(e[1].kind == "craft" and short and short:find("This step: buy %d"), "buy line on the step: " .. tostring(short))
+  assert(e[1].kind == "craft" and short and short:find("Buy %d+|r for ~"), "buy line on the step: " .. tostring(short))
   do
     local list = Core.StepShopping(Core.Plan(197, 300), e[1].st)
-    local n = tonumber(short:match("This step: buy (%d+)"))
+    local n = tonumber(short:match("Buy (%d+)|r for"))
     assert(#list == 1 and list[1].qty == n, "the panel's amount is what Buy sends: " .. n .. " vs " .. tostring(list[1] and list[1].qty))
     -- moving the safety margin slider changes it straight away
     ns.Options.Set("margin", 50)
     M.Refresh()
     local n50
-    for _, t in ipairs(texts) do local v = rawget(t, "text"); if type(v) == "string" and v:find("This step: buy %d+") and v:find("50%% sure") then n50 = tonumber(v:match("This step: buy (%d+)")) end end
+    for _, t in ipairs(texts) do local v = rawget(t, "text"); if type(v) == "string" and v:find("Buy %d+|r for") and v:find("50%% sure") then n50 = tonumber(v:match("Buy (%d+)|r for")) end end
     assert(n50 and n50 < n, "50% sure buys less: " .. tostring(n50) .. " < " .. n)
     ns.Options.Set("margin", nil)
     print(("safety margin: 90%% sure -> buy %d, 50%% sure -> buy %d"):format(n, n50))
@@ -341,7 +341,7 @@ do
       M.Refresh()
       for _, t in ipairs(texts) do
         local v = rawget(t, "text")
-        if type(v) == "string" and v:find("This step:", 1, true) then multi = v; if atAH then fsAH = rawget(t, "width") else fsAway = rawget(t, "width") end end
+        if type(v) == "string" and v:find("Buy|r for ~", 1, true) then multi = v; if atAH then fsAH = rawget(t, "width") else fsAway = rawget(t, "width") end end
       end
     end
     Core.CanBuyHere = savedCBH
@@ -349,7 +349,7 @@ do
     assert(fsAway == 246 and fsAH == 180, "width: " .. tostring(fsAway) .. " away, " .. tostring(fsAH) .. " at the AH")
     Core.StepShopping = savedSS
     M.Refresh()
-    assert(multi and multi:find("This step:|r ~", 1, true) and multi:find("on the AH (90% sure)", 1, true)
+    assert(multi and multi:find("Buy|r for ~", 1, true) and multi:find("(90% sure)", 1, true)
       and not multi:find("buy|r", 1, true), "multi-item line: " .. tostring(multi))
   end
   -- vendor or AH: a vendor item the AH sells cheaper is bought there, and its row says so
@@ -3356,6 +3356,19 @@ do
   Core.Owned = savedOwned
   local _, _, _, learnText = UI.StepTip(plan, st)
   assert(learnText:find('Buy "Recipe: Mithril Head Trout" on the AH', 1, true), "named on the route: " .. learnText)
+end
+
+-- the step's buy line fits beside the Buy button: from a gold up, gold and silver only
+do
+  local plain = function(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+  assert(plain(UI.MoneyShort(27156)) == "2g 72s", plain(UI.MoneyShort(27156)))
+  assert(plain(UI.MoneyShort(4053)) == "40s 53c", "under a gold: as before")
+  local savedSS, savedPrice = Core.StepShopping, Core.Price
+  Core.StepShopping = function() return { { item = 4305, qty = 146, name = "Bolt of Silk Cloth" } } end
+  Core.Price = function() return 186 end
+  local line = plain(ns.Mini.BuyText({}, {}))
+  assert(line == "Buy 146 for ~2g 72s (90% sure)", line)
+  Core.StepShopping, Core.Price = savedSS, savedPrice
 end
 
 do

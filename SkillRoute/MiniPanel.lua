@@ -114,8 +114,10 @@ function Mini.BuyText(plan, buyStep)
     if p then cost = cost + p * x.qty else missing = true end
   end
   local sure = (SkillRouteDB.settings or {}).margin or 90
-  return (#list == 1 and ("|cffff6060This step: buy %d|r (%d%% sure): ~%s on the AH%s"):format(qty, sure, UI.Money(cost), missing and " (unpriced)" or "")
-          or ("|cffff6060This step:|r ~%s on the AH (%d%% sure)%s"):format(UI.Money(cost), sure, missing and " (some unpriced)" or "")), #list
+  -- one line beside the Buy button: an estimate, so whole silver once it's a gold or more
+  local est = UI.MoneyShort(cost)
+  return (#list == 1 and ("|cffff6060Buy %d|r for ~%s (%d%% sure)%s"):format(qty, est, sure, missing and " (unpriced)" or "")
+          or ("|cffff6060Buy|r for ~%s (%d%% sure)%s"):format(est, sure, missing and " (some unpriced)" or "")), #list
 end
 
 local function font(tmpl, parent) return (parent or panel):CreateFontString(nil, "OVERLAY", tmpl) end
