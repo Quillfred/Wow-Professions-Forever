@@ -687,7 +687,7 @@ local function routeRows(plan)
                       .. ((st.also and #st.also == 1 and #st.also[1] <= 18) and ("  |cff40bf40+ " .. st.also[1] .. " when you see it|r")
                           or (st.also and #st.also > 0) and ("  |cff40bf40+ %d more when you see them|r"):format(#st.also) or "")),
             range = ("%d-%d"):format(st.from, st.to),
-            tipTitle = st.name,
+            tipTitle = st.skinning and ("Skin " .. st.name) or st.name,
             tip = st.fishing and (function()
                     local t = { { header = "SkillRoute" },
                       { "Skill-up", st.from < 75 and "every catch below 75"
@@ -700,11 +700,19 @@ local function routeRows(plan)
                     t[#t + 1] = { note = "Below a zone's fishing level you hook nothing; until 95 above it some fish get away." }
                     return t
                   end)()
-                  or st.skinning and {
-                    { header = "SkillRoute" },
-                    { "Skin", "the highest-level beasts you can" },
-                    { "", "beasts of level 21+ need 5 x their level in skill", sub = true },
-                    { note = "Zones: most skinnable beasts of these levels (Classic spawn data), your faction's first." } }
+                  or st.skinning and (function()
+                    local lv = ns.Planner.SkinLevel
+                    local t = { { header = "SkillRoute" },
+                      { "Skill-up", "every skin on the highest level you can" },
+                      { "You can skin", lv(st.from) == lv(st.to) and ("up to level %d"):format(lv(st.from))
+                                        or ("up to level %d, %d at skill %d"):format(lv(st.from), lv(st.to), st.to) } }
+                    local zl = UI.GatherZones(st, 4)
+                    if #zl > 0 then
+                      t[#t + 1] = { "Zones", "most beasts of these levels" }
+                      for _, z in ipairs(zl) do t[#t + 1] = { "", z, sub = true } end
+                    end
+                    return t
+                  end)()
                   or (function()
                     local t = { { header = "SkillRoute" },
                       { "Zones", "most spots of this node" } }

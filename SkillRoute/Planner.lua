@@ -880,6 +880,7 @@ local function skinLevel(s)
   if s >= 10 then return math.floor(s / 10) + 10 end
   return 10
 end
+Planner.SkinLevel = skinLevel -- the highest beast level skill s can skin
 
 -- Fishing (server rule, cMaNGOS): a catch gives a point always below 75, else with
 -- chance 25 / (skill - 50); you hook nothing below a zone's level and lose fish until

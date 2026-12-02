@@ -2,6 +2,9 @@
 
 ## 0.38.10 (not released yet)
 
+- Skinning step tooltips are tidier: the title says what to do ("Skin level 7-10 beasts"),
+  then when you get a skill-up, which beast levels you can skin over the step, and the best
+  zones with how many beasts of those levels each has.
 - Gathering step tooltips no longer end with the paragraph explaining how nodes are counted.
 - **Expert Fishing, First Aid and Cooking books from skill 125:** the books need only skill
   125 (and level 20), so the route says "buy from skill 125" on the book's row and in the
