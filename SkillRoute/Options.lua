@@ -244,12 +244,13 @@ function Options.OvertimeText()
     :format(o.rank, o.max, o.per * 100)
 end
 
--- Silver amount as text: 44 -> "44s", 138 -> "1g 38s".
+-- Silver amount as text, with the coin icons: 44 -> 44 silver, 138 -> 1 gold 38 silver.
 local function silver(n)
   n = math.floor(n + 0.5)
   local g, s = math.floor(n / 100), n % 100
-  if g == 0 then return s .. "s" end
-  return s == 0 and (g .. "g") or (g .. "g " .. s .. "s")
+  local C = UI.Coin
+  if g == 0 then return s .. C.s end
+  return s == 0 and (g .. C.g) or (g .. C.g .. " " .. s .. C.s)
 end
 
 local WIN = "|cff40bf40wins|r"
@@ -312,6 +313,12 @@ function Options.CrowdedExample(pct)
     return ("At %d%%: 47 listed at 24s count as %s, still more than a vendor's 20s, so list it."):format(pct, shown)
   end
   return ("At %d%%: 47 listed at 24s count as %s, less than a vendor's 20s, so sell it to the vendor."):format(pct, shown)
+end
+
+-- the examples' written amounts ("a 30s craft") with the coin icons, like every other price
+for _, name in ipairs({ "ResaleExample", "FewerExample", "CrowdedExample" }) do
+  local f = Options[name]
+  if f then Options[name] = function(...) return UI.Coined(f(...)) end end
 end
 
 local function build()

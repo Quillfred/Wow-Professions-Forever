@@ -159,15 +159,11 @@ function TT.SellLines(item, bound, vendorPrice)
   local a = Core.ItemAdvice(item, nil, have, nil, { vendor = vendorPrice })
   if not a.ah then return nil end
   local each = UI.Money(a.bestValue) .. " each" .. (a.best == "ah" and " after the AH cut" or "")
-  local lines = {
+  -- then what all you have brings, laid out like the game's own "Sell Price:" line above it
+  return {
     { "|cff33ccffSkillRoute:|r |cffffd100" .. (a.best == "ah" and "list it on the AH" or "sell it to a vendor") .. ", " .. each .. "|r", "" },
+    { "Sell Price: " .. UI.Money(a.bestValue * have), "" },
   }
-  if have > 1 then
-    lines[#lines + 1] = { ("|cffffd100your %d: %s|r"):format(have, UI.Money(a.bestValue * have)), "" }
-  end
-  local compared = UI.Compared(a, item, true)
-  if compared ~= "" then lines[#lines + 1] = { "|cff999999compared (each): " .. compared .. "|r", "", wrap = true } end
-  return lines
 end
 
 -- A Waylaid Crate: the cheapest way to fill it at today's prices, what you already have,

@@ -2,12 +2,15 @@
 
 ## 0.38.10 (not released yet)
 
+- Money everywhere in SkillRoute is shown with the game's gold, silver and copper coin
+  icons instead of the letters g, s and c.
 - **List or sell?** Item tooltips for anything else the AH takes (cloth, meat, reagents
   you're done with, gear that won't disenchant) say whether listing it or selling it to a
   vendor pays more, at SkillRoute's AH prices after the AH's cut, with crowded markets
   counted as for crafted items. Only for items the AH can take (not soulbound,
-  bind-on-pickup or quest items) and that SkillRoute's prices have seen recently. Prices
-  are each, with the total for how many you have ("your 11: 33s 88c"). Its own option:
+  bind-on-pickup or quest items) and that SkillRoute's prices have seen recently. The
+  first line is the price each; the second, "Sell Price:", is what all you have brings,
+  laid out like the game's own line so the two compare at a glance. Its own option:
   "List or sell advice in item tooltips".
 - Mini panel and next step on screen: the step's buy line is shorter and fits on one line
   beside the Buy button ("Buy 146 for ~2g 72s (90% sure)"; estimates of a gold or more

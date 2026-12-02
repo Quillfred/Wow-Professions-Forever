@@ -18,29 +18,33 @@ local RANK_STEP = { Journeyman = 2, Expert = 3, Artisan = 4 }
 local RANK_NAMES = { [3] = "Neutral", [4] = "Friendly", [5] = "Honored", [6] = "Revered", [7] = "Exalted" }
 local COLORS = { orange = "ff8040", yellow = "ffff00", green = "40bf40", grey = "808080" }
 
--- Money like the game's money display: numbers in the text colour, with "g", "s"
--- and "c" in gold, silver and copper. resume = colour of the text around it, so a
--- cost inside yellow text stays yellow after each coloured letter.
-local GOLD, SILVER, COPPER = "ffd700", "c7c7cf", "eda55f"
+-- Money like the game's own money display: each amount followed by the game's gold, silver
+-- and copper coin icons. resume: kept for callers (the numbers take the text's own colour).
+local COIN = {
+  g = "|TInterface\\MoneyFrame\\UI-GoldIcon:0:0:2:0|t",
+  s = "|TInterface\\MoneyFrame\\UI-SilverIcon:0:0:2:0|t",
+  c = "|TInterface\\MoneyFrame\\UI-CopperIcon:0:0:2:0|t",
+}
+UI.Coin = COIN
+-- Written amounts in a text ("a 30s craft", "1g of effort") with the coin icons instead.
+function UI.Coined(text)
+  return (text:gsub("(%d)([gsc])%f[%W]", function(d, l) return d .. COIN[l] end))
+end
 local function money(c, resume)
   if not c then return "|cff808080no price|r" .. (resume and ("|cff" .. resume) or "") end
   c = math.floor(c + 0.5)
-  local after = resume and ("|cff" .. resume) or ""
-  local function unit(n, col, letter) return n .. "|cff" .. col .. letter .. "|r" .. after end
   local g, s, cp = math.floor(c / 10000), math.floor(c / 100) % 100, c % 100
   local out = {}
-  if g > 0 then out[#out + 1] = unit(g, GOLD, "g") end
-  if g > 0 or s > 0 then out[#out + 1] = unit(s, SILVER, "s") end
-  out[#out + 1] = unit(cp, COPPER, "c")
+  if g > 0 then out[#out + 1] = g .. COIN.g end
+  if g > 0 or s > 0 then out[#out + 1] = s .. COIN.s end
+  out[#out + 1] = cp .. COIN.c
   return table.concat(out, " ")
 end
 -- An estimate, shorter: from a gold up, gold and silver only (rounded to the silver).
 local function moneyShort(c)
-  if not c then return money(c) end
-  if c < 10000 then return money(c) end
+  if not c or c < 10000 then return money(c) end
   c = math.floor(c / 100 + 0.5) * 100
-  local g, s = math.floor(c / 10000), math.floor(c / 100) % 100
-  return g .. "|cff" .. GOLD .. "g|r " .. s .. "|cff" .. SILVER .. "s|r"
+  return math.floor(c / 10000) .. COIN.g .. " " .. (math.floor(c / 100) % 100) .. COIN.s
 end
 local YELLOW = "ffd100"
 
@@ -416,7 +420,7 @@ local function stepTip(plan, st)
     sub("from", ql.npc .. ", " .. (Core.Where(ql) or "?"))
     sub("travel", travel(ql))
     if questLoc.skill > 0 then sub("needs", ("skill %d"):format(questLoc.skill)) end
-    note("A quest counts as 1g of effort when choosing recipes (time, sometimes materials); not added to what you spend.")
+    note(UI.Coined("A quest counts as 1g of effort when choosing recipes (time, sometimes materials); not added to what you spend."))
   elseif st.learn == "trainer" and specName then
     row("Recipe", ("Learn at your %s trainer%s"):format(specName, st.learnCost and (", " .. money(st.learnCost)) or ""))
   elseif st.learn == "trainer" then

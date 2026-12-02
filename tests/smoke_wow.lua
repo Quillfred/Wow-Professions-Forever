@@ -1,6 +1,12 @@
 -- Loads the whole addon against a fake WoW API and drives the main paths, to catch
 -- nil/typo errors outside the game. Run from the repo root: lua5.1 tests/smoke_wow.lua
 local texts = {}
+-- money text as words for comparing: colours stripped, the coin icons back to g / s / c
+local function coins(t)
+  t = t:gsub("|TInterface\\MoneyFrame\\UI%-GoldIcon[^|]*|t", "g"):gsub("|TInterface\\MoneyFrame\\UI%-SilverIcon[^|]*|t", "s")
+       :gsub("|TInterface\\MoneyFrame\\UI%-CopperIcon[^|]*|t", "c")
+  return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+end
 local function stubObj()
   local o = { shown = false, text = "" }
   return setmetatable(o, { __index = function(t, k)
@@ -411,11 +417,11 @@ SlashCmdList.SKILLROUTE("auto off")
 fire("TRADE_SKILL_SHOW"); assert(not UI.IsShown(), "auto off respected")
 SlashCmdList.SKILLROUTE("auto on")
 SkillRouteDB.settings.mini = nil
--- money is drawn like the game's: coloured g/s/c, surrounding colour resumed
+-- money is drawn like the game's: amounts with the game's coin icons
 do
   local foot
   for _, t in ipairs(texts) do local v = rawget(t, "text"); if type(v) == "string" and v:find("^Buy for") then foot = v end end
-  assert(foot and foot:find("|cffffd700g|r", 1, true) or foot:find("|cffeda55fc|r", 1, true), "footer uses coloured coin letters")
+  assert(foot and (foot:find("UI-GoldIcon", 1, true) or foot:find("UI-CopperIcon", 1, true)), "footer uses the coin icons")
   print("footer: " .. foot)
 end
 -- intermediate steps (bolts) show "counted later", not a near-zero cost
@@ -1321,20 +1327,20 @@ do
   SlashCmdList.SKILLROUTE("minimap off"); assert(not b:IsShown())
   SlashCmdList.SKILLROUTE("minimap on"); assert(b:IsShown())
   -- the two reworded sliders: their blue examples follow the slider and flip where the planner does
-  assert(O.FewerExample(0):find("^Off"), O.FewerExample(0))
-  assert(O.FewerExample(5):find("still") and O.FewerExample(5):find("10s to you"), O.FewerExample(5))
-  assert(O.FewerExample(10):find("about even"), O.FewerExample(10))
-  assert(O.FewerExample(44):find("orange 50s recipe") and O.FewerExample(44):find("88s to you"), O.FewerExample(44))
-  assert(O.FewerExample(100):find("2g to you"), O.FewerExample(100))
+  assert(coins(O.FewerExample(0)):find("^Off"), coins(O.FewerExample(0)))
+  assert(coins(O.FewerExample(5)):find("still") and coins(O.FewerExample(5)):find("10s to you"), coins(O.FewerExample(5)))
+  assert(coins(O.FewerExample(10)):find("about even"), coins(O.FewerExample(10)))
+  assert(coins(O.FewerExample(44)):find("orange 50s recipe") and coins(O.FewerExample(44)):find("88s to you"), coins(O.FewerExample(44)))
+  assert(coins(O.FewerExample(100)):find("2g to you"), coins(O.FewerExample(100)))
   -- safety margin example: the same mean + z x sd the shopping list buys (20 crafts, sd sqrt 20)
   assert(O.MarginExample(50):find("enough for 20, the expected amount%. Runs short about half the time"), O.MarginExample(50))
   assert(O.MarginExample(75):find("enough for 24%. Runs short about 1 time in 4"), O.MarginExample(75))
   assert(O.MarginExample(90):find("enough for 26%. Runs short about 1 time in 10"), O.MarginExample(90))
   assert(O.MarginExample(99):find("enough for 31%. Runs short about 1 time in 100"), O.MarginExample(99))
   assert(O.MarginExample(93):find("7 times in 100"), O.MarginExample(93))
-  assert(O.ResaleExample(0) == "Off: only what you spend counts.")
-  assert(O.ResaleExample(45):find("counts as 13s %(30s minus 17s back%)"), O.ResaleExample(45))
-  assert(O.ResaleExample(80):find("pays for itself"), O.ResaleExample(80))
+  assert(coins(O.ResaleExample(0)) == "Off: only what you spend counts.")
+  assert(coins(O.ResaleExample(45)):find("counts as 13s %(30s minus 17s back%)"), coins(O.ResaleExample(45)))
+  assert(coins(O.ResaleExample(80)):find("pays for itself"), coins(O.ResaleExample(80)))
   local moved = 0
   for _, f in ipairs(frames) do
     local h = rawget(f, "OnValueChanged")
@@ -1357,8 +1363,8 @@ do
   assert(SkillRouteDB.settings.crowded == 45, "the crowded slider sets its setting (44 -> step 45): " .. tostring(SkillRouteDB.settings.crowded))
   local seen88, seenOrange
   for _, fs in ipairs(texts) do
-    if type(fs.text) == "string" and fs.text:find("88s to you") then seen88 = true end
-    if fs.text == "up to 44s" then seenOrange = true end
+    if type(fs.text) == "string" and coins(fs.text):find("88s to you") then seen88 = true end
+    if type(fs.text) == "string" and coins(fs.text) == "up to 44s" then seenOrange = true end
   end
   assert(seen88 and seenOrange, "dragging Prefer fewer crafts to 44s rewrites its value and example")
   SkillRouteDB.settings.craftValue, SkillRouteDB.settings.resale, SkillRouteDB.settings.crowded = nil, nil, nil
@@ -2369,11 +2375,11 @@ do
     assert(cmp50:find("(50%))", 1, true), cmp50)
     ns.Options.Set("crowded", nil)
     -- the slider's live example follows the same rule
-    assert(ns.Options.CrowdedExample(70):find("count as 17s, less than a vendor's 20s", 1, true), ns.Options.CrowdedExample(70))
-    assert(ns.Options.CrowdedExample(90):find("still more than a vendor's 20s", 1, true), ns.Options.CrowdedExample(90))
-    assert(ns.Options.CrowdedExample(100):find("crowding is ignored", 1, true))
+    assert(coins(ns.Options.CrowdedExample(70)):find("count as 17s, less than a vendor's 20s", 1, true), coins(ns.Options.CrowdedExample(70)))
+    assert(coins(ns.Options.CrowdedExample(90)):find("still more than a vendor's 20s", 1, true), coins(ns.Options.CrowdedExample(90)))
+    assert(coins(ns.Options.CrowdedExample(100)):find("crowding is ignored", 1, true))
     print("crowded: " .. cmp:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
-    print("crowded slider: " .. ns.Options.CrowdedExample(70))
+    print("crowded slider: " .. coins(ns.Options.CrowdedExample(70)))
     ns.Prices.Listed, prices[900001] = savedListed, savedP
   end
   -- soulbound: no AH option, and it says so
@@ -3369,18 +3375,19 @@ do
   Core.AHFresh = function() return true end
   ns.Prices.Listed = function() return 3 end
   _G.GetItemInfo = function() return "Raptor Flesh", nil, 1, nil, nil, nil, nil, nil, nil, nil, 87, nil, nil, bind end
-  local plain = function(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+  local plain = coins
   -- 87c each at a vendor, 3s 25c on the AH (3s 8c after the cut); 11 in your bags
   local l = TT.SellLines(12184, false, 87)
   assert(l and plain(l[1][1]) == "SkillRoute: list it on the AH, 3s 8c each after the AH cut", tostring(l and plain(l[1][1])))
-  assert(plain(l[2][1]) == "your 11: 33s 88c", "the total for what you have: " .. plain(l[2][1]))
-  assert(plain(l[3][1]):find("compared (each): vendor 87c", 1, true), plain(l[3][1]))
+  assert(plain(l[2][1]) == "Sell Price: 33s 88c", "the total for what you have: " .. plain(l[2][1]))
+  assert(#l == 2, "just those two lines")
   ahp = 60 -- 57c after the cut: the vendor pays more
   l = TT.SellLines(12184, false, 87)
-  assert(plain(l[1][1]) == "SkillRoute: sell it to a vendor, 87c each" and plain(l[2][1]) == "your 11: 9s 57c", plain(l[1][1]))
+  assert(plain(l[1][1]) == "SkillRoute: sell it to a vendor, 87c each" and plain(l[2][1]) == "Sell Price: 9s 57c",
+    "the game's own figure for your 11: " .. plain(l[2][1]))
   Core.InBags = function() return 1 end
   l = TT.SellLines(12184, false, 87)
-  assert(not plain(l[2][1]):find("your", 1, true), "just one: no total line")
+  assert(plain(l[2][1]) == "Sell Price: 87c", "just one: its own price")
   Core.InBags = function() return 11 end
   assert(TT.SellLines(12184, true, 87) == nil, "soulbound: nothing")
   bind = 1; assert(TT.SellLines(12184, false, 87) == nil, "bind on pickup: nothing"); bind = 4
@@ -3392,7 +3399,7 @@ end
 
 -- the step's buy line fits beside the Buy button: from a gold up, gold and silver only
 do
-  local plain = function(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+  local plain = coins
   assert(plain(UI.MoneyShort(27156)) == "2g 72s", plain(UI.MoneyShort(27156)))
   assert(plain(UI.MoneyShort(4053)) == "40s 53c", "under a gold: as before")
   local savedSS, savedPrice = Core.StepShopping, Core.Price
