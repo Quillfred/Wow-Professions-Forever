@@ -567,23 +567,30 @@ function P.MinimapOffset(dxYd, dyYd, radiusYd, radiusPx, facing)
   if x * x + y * y > radiusYd * radiusYd then return nil end
   return x / radiusYd * radiusPx, y / radiusYd * radiusPx
 end
+-- 5 times a second: redrawn only when something it shows changed (you moved or turned,
+-- zoomed, the spots or the transparency changed); standing still costs one comparison
+local last = {}
+local function hideAll() for _, f in ipairs(miniPool) do f:Hide() end; last = {} end
 function P.RefreshMinimap()
-  for _, f in ipairs(miniPool) do f:Hide() end
   local sk = Core.Skills()
-  if not (P.MiniOn() and Minimap and Minimap.IsShown and Minimap:IsShown()) or not (sk[186] or sk[182]) then return 0 end
+  if not (P.MiniOn() and Minimap and Minimap.IsShown and Minimap:IsShown()) or not (sk[186] or sk[182]) then hideAll(); return 0 end
   local map, px, py = P.PlayerZone()
-  if not map then return 0 end
+  if not map then hideAll(); return 0 end
   local w, h = P.MapYards(map)
-  if not w then return 0 end
+  if not w then hideAll(); return 0 end
   local zoom = Minimap.GetZoom and Minimap:GetZoom() or 0
   local indoors = IsIndoors and IsIndoors()
   local radiusYd = ((indoors and MINI_IN or MINI_OUT)[zoom] or 466.67) / 2
   local radiusPx = (Minimap:GetWidth() or 140) / 2
   local rotate = GetCVar and GetCVar("rotateMinimap") == "1"
   local facing = rotate and GetPlayerFacing and GetPlayerFacing() or nil
-  local n, alpha = 0, P.Alpha()
+  local list, alpha = P.MiniPinsFor(map), P.Alpha()
+  if last.list == list and last.map == map and last.px == px and last.py == py and last.yd == radiusYd
+     and last.pxr == radiusPx and last.facing == facing and last.alpha == alpha then return last.n end
+  for _, f in ipairs(miniPool) do f:Hide() end
+  local n = 0
   local MERGE = 8 -- px (squares are 14): spots of the same kind closer than this share one square
-  for _, p in ipairs(P.MiniPinsFor(map)) do
+  for _, p in ipairs(list) do
     local ox, oy = P.MinimapOffset((p[1] - px) * w, (p[2] - py) * h, radiusYd, radiusPx, facing)
     if ox then
       local kind, near = P.Kind(p[3]) or "ore", nil
@@ -609,6 +616,7 @@ function P.RefreshMinimap()
       end
     end
   end
+  last = { list = list, map = map, px = px, py = py, yd = radiusYd, pxr = radiusPx, facing = facing, alpha = alpha, n = n }
   return n
 end
 

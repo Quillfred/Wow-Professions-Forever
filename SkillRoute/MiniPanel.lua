@@ -198,7 +198,7 @@ local function build(parent)
       GameTooltip:AddLine(Core.Where(ui.loc) or "", 1, 1, 1, true)
       local tr = Core.TravelText(ui.loc)
       if tr then GameTooltip:AddLine(tr, 0.7, 0.7, 0.7, true) end
-      GameTooltip:AddLine("Click: waypoint", 0.6, 0.6, 0.6)
+      ns.UI.Hint("Click for a waypoint")
       GameTooltip:Show()
       return
     end
@@ -234,7 +234,7 @@ local function build(parent)
     GameTooltip:SetText(ui.loc.npc or "Waypoint")
     local tr = Core.TravelText(ui.loc)
     if tr then GameTooltip:AddLine(tr, 0.7, 0.7, 0.7, true) end
-    GameTooltip:AddLine("Click: waypoint", 0.6, 0.6, 0.6)
+    ns.UI.Hint("Click for a waypoint")
     GameTooltip:Show()
   end)
   ui.noteHit:SetScript("OnLeave", function() GameTooltip:Hide() end)

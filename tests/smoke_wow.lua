@@ -458,8 +458,24 @@ do
   _G.GameTooltip = savedTT
   local txt = table.concat(out, "\n"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
   assert(txt:find("Trainer | Hgarth", 1, true) and txt:find("Location | ", 1, true) and txt:find("Requires | Skill 125, level 20", 1, true)
-         and not txt:find("Forever trainers", 1, true), txt)
+         and not txt:find("Forever trainers", 1, true) and txt:find("Click for a waypoint", 1, true), txt)
   print("train tip:\n" .. txt)
+  -- a crafting step's tooltip: capitalised labels, click hints one per line, no explanation paragraphs
+  local stepRow
+  for _, f in ipairs(frames) do
+    local tp = rawget(f, "tip")
+    if rawget(f, "skipSpell") and tp then stepRow = stepRow or f end
+  end
+  assert(stepRow, "a crafting step row")
+  out = {}
+  _G.GameTooltip = { AddLine = function(_, t) out[#out + 1] = t end,
+                     AddDoubleLine = function(_, a, b) out[#out + 1] = a .. " | " .. b end }
+  UI.AddTipLines(stepRow.tip)
+  _G.GameTooltip = savedTT
+  txt = table.concat(out, "\n"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+  assert(txt:find("Right-click to skip this recipe", 1, true) and not txt:find("Click:", 1, true)
+         and not txt:find("\n  %l") and not txt:find("last skill-up at each colour", 1, true), txt)
+  print("step tip:\n" .. txt:gsub("|T[^|]+|t", ""))
   UI.Toggle()
   GetProfessions, GetProfessionInfo = saved[1], saved[2]
 end
@@ -1099,6 +1115,24 @@ do
   Core.EnchantingNeeds()
   print(("enchanting needs: %.1f ms after a pattern change, %.1f ms after a price/bag change, 0 when cached"):format(
     (t1 - t0) * 1000, (os.clock() - t1) * 1000))
+  -- a bag change while you hover: the tooltip gets the last answer at once, the re-plan
+  -- runs a second later (once, however many hovers)
+  do
+    local queued, savedAfter = {}, C_Timer.After
+    C_Timer.After = function(d, f) queued[#queued + 1] = { d, f } end
+    local before = Core.EnchantingNeeds()
+    Core.Changed()
+    local th = os.clock()
+    assert(Core.EnchantingNeeds() == before and Core.EnchantingNeeds() == before, "hover after a bag change: last answer, no re-plan")
+    local hoverMs = (os.clock() - th) * 1000
+    local n = 0
+    for _, q in ipairs(queued) do if q[1] == 1 then n = n + 1 end end
+    assert(n == 1, "one re-plan queued, a second later: " .. n)
+    C_Timer.After = savedAfter
+    for _, q in ipairs(queued) do if q[1] == 1 then q[2]() end end
+    assert(Core.EnchantingNeeds() ~= before, "re-planned after the second")
+    print(("enchanting needs on hover after a bag change: %.2f ms (re-plan moved off the tooltip)"):format(hoverMs))
+  end
   local list = Core.CraftedAdvice(Core.Plan(197, 150))
   assert(list[1] and list[1].item == pick and list[1].count == 3 and list[1].advice.best == "de", "crafted item advice from the bags")
   UI.Toggle(197); UI.SetMode("shopping")
@@ -3154,8 +3188,22 @@ do
   assert(#mmLines == 1 and mmLines[1] == "Tin Vein, Silver Vein", "minimap tooltip: just the nodes: " .. tostring(mmLines[1]))
   P.MiniPinsFor = realPins
   local t0 = os.clock()
-  for _ = 1, 200 do P.RefreshMinimap() end
-  print(("minimap pins: %.3f ms per update (%d spots in the zone, 5 updates a second)"):format((os.clock() - t0) / 200 * 1000, #P.PinsFor(1413)))
+  for k = 1, 200 do P.PlayerZone = function() return 1413, sp[1] + k / 1e6, sp[2] end; P.RefreshMinimap() end
+  local moving = (os.clock() - t0) / 200 * 1000
+  local shownMoving = P.RefreshMinimap()
+  t0 = os.clock()
+  for _ = 1, 200 do assert(P.RefreshMinimap() == shownMoving, "standing still: same marks") end
+  print(("minimap pins: %.3f ms per update while moving, %.4f ms standing still (%d spots in the zone, 5 updates a second)"):format(
+    moving, (os.clock() - t0) / 200 * 1000, #P.PinsFor(1413)))
+  -- standing still, but the transparency changes: redrawn
+  local savedAlpha = P.Alpha
+  P.Alpha = function() return 0.9 end
+  local redrawn = false
+  local savedNew = P.MinimapOffset
+  P.MinimapOffset = function(...) redrawn = true; return savedNew(...) end
+  P.RefreshMinimap()
+  P.Alpha, P.MinimapOffset = savedAlpha, savedNew
+  assert(redrawn, "a setting change redraws even standing still")
   t0 = os.clock()
   for _ = 1, 20 do P.Invalidate(); P.PinsFor(1413) end
   print(("zone spots, merged: %.2f ms to build (only when your skill or route changes)"):format((os.clock() - t0) / 20 * 1000))

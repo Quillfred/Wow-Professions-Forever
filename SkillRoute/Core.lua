@@ -2066,9 +2066,25 @@ local function freshAH(item)
 end
 -- What your Enchanting route still has to buy: { [item] = units }. One Enchanting plan
 -- (to your Enchanting target) per change of prices, bags or recipes, not per tooltip.
+-- Re-planned once things settle, not inside a tooltip: every loot or craft is a bag
+-- change, and a re-plan takes 50-170 ms. Until then tooltips use the last answer (advice
+-- only; nothing is bought from it). The first ever call plans straight away.
+local needsPending = false
+local planNeeds
 function Core.EnchantingNeeds()
   if not Core.Skills()[333] then return nil end
   if needsCache and needsCache.version == needsVersion then return needsCache.needs end
+  if not needsCache then return planNeeds() end
+  if not needsPending then
+    needsPending = true
+    C_Timer.After(1, function()
+      needsPending = false
+      if Core.Skills()[333] and needsCache.version ~= needsVersion then planNeeds() end
+    end)
+  end
+  return needsCache.needs
+end
+planNeeds = function()
   local c = Core.Char()
   local ok, plan = pcall(Core.Plan, 333, (c.targets and c.targets[333]) or 300)
   local needs = {}

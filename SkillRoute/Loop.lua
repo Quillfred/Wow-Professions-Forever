@@ -130,7 +130,7 @@ local function build()
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
     GameTooltip:SetText("SkillRoute gathering loop")
     if state then GameTooltip:AddLine(("%s, %s: %d spots, round and round"):format(state.nodeName, state.zoneName, state.nstops), 1, 1, 1, true) end
-    GameTooltip:AddLine("Drag to move. Shift-right-click: skip this spot. Right-click: stop the loop.", 0.6, 0.6, 0.6, true)
+    ns.UI.Hint("Shift-right-click to skip this spot"); ns.UI.Hint("Right-click to stop the loop"); ns.UI.Hint("Drag to move")
     GameTooltip:Show()
   end)
   frame:SetScript("OnLeave", function() GameTooltip:Hide() end)

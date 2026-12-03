@@ -239,7 +239,12 @@ end
 
 -- Tooltip lines: a string (wrapped white text), { header = "SkillRoute" }, { "Label", "value" }
 -- (two columns), { "label", "value", sub = true } (grey, under the line above),
--- { note = "..." } (grey, wrapped), { gap = true } (blank line, never doubled or last).
+-- { note = "..." } (grey, wrapped), { hint = "Click for a waypoint" } (green, as the game
+-- shows what a click does), { gap = true } (blank line, never doubled or last).
+-- Labels start with a capital ("Location", "Travel") whoever wrote them.
+local HINT = { 0.1, 1, 0.1 }
+function UI.Hint(text) GameTooltip:AddLine(text, HINT[1], HINT[2], HINT[3]) end
+local function cap(s) return (s:gsub("^%l", string.upper)) end
 function UI.AddTipLines(lines)
   local gapNext = false
   for _, l in ipairs(lines or {}) do
@@ -250,8 +255,9 @@ function UI.AddTipLines(lines)
       if type(l) == "string" then GameTooltip:AddLine(l, 1, 1, 1, true)
       elseif l.header then GameTooltip:AddLine(" "); GameTooltip:AddLine(l.header, 0.2, 0.8, 1)
       elseif l.note then GameTooltip:AddLine(l.note, 0.62, 0.62, 0.62, true)
-      elseif l.sub then GameTooltip:AddDoubleLine("  " .. (l[1] or ""), l[2] or "", 0.62, 0.62, 0.62, 0.62, 0.62, 0.62)
-      else GameTooltip:AddDoubleLine(l[1] or "", l[2] or "", 1, 0.82, 0, 1, 1, 1) end
+      elseif l.hint then UI.Hint(l.hint)
+      elseif l.sub then GameTooltip:AddDoubleLine("  " .. cap(l[1] or ""), l[2] or "", 0.62, 0.62, 0.62, 0.62, 0.62, 0.62)
+      else GameTooltip:AddDoubleLine(cap(l[1] or ""), l[2] or "", 1, 0.82, 0, 1, 1, 1) end
     end
   end
 end
@@ -283,8 +289,8 @@ local function setRow(i, opts)
       GameTooltip:SetText(auc and "Add to your AH shopping list" or "Search the auction house")
       GameTooltip:AddLine("This step's reagents x the crafts it still needs (with your safety margin),"
         .. " minus what you have; vendor items left out.", 1, 1, 1, true)
-      GameTooltip:AddLine(auc and "Right-click: take them back out."
-        or "Searches one material per click; chat says how many you need.", 1, 1, 1, true)
+      if auc then UI.Hint("Right-click to take them back out")
+      else GameTooltip:AddLine("Searches one material per click; chat says how many you need.", 1, 1, 1, true) end
       GameTooltip:Show()
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
@@ -383,7 +389,6 @@ local function stepTip(plan, st)
   -- the last skill at which the recipe is each colour (Planner.Color: green from the
   -- midpoint of yellow and grey)
   row("Skill-ups through", UI.Bands(r, " · "))
-  sub("", ("last skill-up at each colour; no more from %d"):format(r.g))
   local sv = st.learn == "pattern" and st.unlock and st.unlock.savesShown
   local w = st.why
   local points = st.to - st.from
@@ -417,18 +422,18 @@ local function stepTip(plan, st)
     local ql = questLoc.loc
     waypoint = ql
     row("Recipe", ('Quest "%s"'):format(questLoc.title))
-    sub("from", ql.npc .. ", " .. (Core.Where(ql) or "?"))
-    sub("travel", travel(ql))
-    if questLoc.skill > 0 then sub("needs", ("skill %d"):format(questLoc.skill)) end
-    note(UI.Coined("A quest counts as 1g of effort when choosing recipes (time, sometimes materials); not added to what you spend."))
+    sub("Quest giver", ql.npc)
+    sub("Location", Core.Where(ql) or "?")
+    sub("Travel", travel(ql))
+    if questLoc.skill > 0 then sub("Requires", ("Skill %d"):format(questLoc.skill)) end
   elseif st.learn == "trainer" and specName then
     row("Recipe", ("Learn at your %s trainer%s"):format(specName, st.learnCost and (", " .. money(st.learnCost)) or ""))
   elseif st.learn == "trainer" then
     row("Recipe", ("Learn at %s%s"):format(trainerLoc and trainerLoc.npc or "your trainer",
       st.learnCost and (", " .. money(st.learnCost)) or ""))
     if trainerLoc then
-      sub("where", Core.Where(trainerLoc))
-      sub("travel", travel(trainerLoc))
+      sub("Location", Core.Where(trainerLoc))
+      sub("Travel", travel(trainerLoc))
       if not exact then sub("", "tier estimated from the skill level") end
     end
   elseif st.learn == "trainer?" then
@@ -446,10 +451,9 @@ local function stepTip(plan, st)
     elseif st.unlock.via == "favor" then
       local v = p or near
       row("Recipe", ("%s, %d Merchant's Favor"):format(v and v.npc or "the Favor vendor", st.unlock.favor))
-      if v then sub("where", Core.Where(v)); sub("travel", travel(v)) end
-      sub("you have", ("%d Favor"):format(Core.FavorBalance()))
-      if (st.unlock.rank or 0) > 0 then sub("needs", Core.RankName(st.unlock.rank) .. " with your trade faction") end
-      note("Favor patterns cost no gold. Earn Favor by filling Waylaid Crates and handing them in.")
+      if v then sub("Location", Core.Where(v)); sub("Travel", travel(v)) end
+      sub("You have", ("%d Favor"):format(Core.FavorBalance()))
+      if (st.unlock.rank or 0) > 0 then sub("Requires", Core.RankName(st.unlock.rank) .. " with your trade faction") end
     elseif st.unlock.via == "ah" then
       row("Recipe", "AH, last seen " .. money(st.learnCost))
       local why = ahWhy(st.unlock.item, true):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("^ %(", ""):gsub("%)$", "")
@@ -459,15 +463,15 @@ local function stepTip(plan, st)
       row("Recipe", ("%s, %s"):format(v and v.npc or (st.unlock.vendorNames and st.unlock.vendorNames:match("^[^,]+")) or "a vendor",
         money(st.learnCost)))
       if p then
-        sub("where", Core.FormatPlace(p, true):gsub("^[^,]+, ", "") .. (p.limited and " (limited stock)" or ""))
+        sub("Location", Core.FormatPlace(p, true):gsub("^[^,]+, ", "") .. (p.limited and " (limited stock)" or ""))
         if n > 1 then sub("", ("%d vendors known"):format(n)) end
       elseif near then
-        sub("where", Core.Where(near))
-        sub("travel", travel(near))
+        sub("Location", Core.Where(near))
+        sub("Travel", travel(near))
       elseif st.unlock.vendorNames then
         sub("sold by", st.unlock.vendorNames)
       elseif r.where then
-        sub("where", r.where)
+        sub("Location", r.where)
       end
       if not p and st.unlock.unverified then
         note("|cffff8040New in Forever: no vendor data yet, so it's not certain a vendor of your faction sells it.|r")
@@ -501,20 +505,21 @@ local function stepTip(plan, st)
   gap()
   local hints = {}
   if Core.IsRecipeKnown(plan.line, st.spell) then
-    hints[#hints + 1] = "Click: open recipe"
-    if waypoint then hints[#hints + 1] = "Shift-click: waypoint" end
+    hints[#hints + 1] = "Click to open the recipe"
+    if waypoint then hints[#hints + 1] = "Shift-click for a waypoint" end
   elseif waypoint then
-    hints[#hints + 1] = "Click: waypoint"
+    hints[#hints + 1] = "Click for a waypoint"
   end
-  hints[#hints + 1] = "Right-click: skip recipe"
+  hints[#hints + 1] = "Right-click to skip this recipe"
   if st.tools then
     local names = {}
     for _, u in ipairs(st.tools) do names[#names + 1] = u.name end
     learn = learn .. "  |cffff8040needs " .. table.concat(names, ", ") .. "|r"
   end
   local ahStep = Core.CanBuyHere() and st or nil
-  if ahStep then hints[#hints + 1] = Core.CanExportToAuctionator() and "Buy: add reagents to your AH shopping list" or "Buy: search the AH for them" end
-  tip[#tip + 1] = { note = table.concat(hints, " · ") }
+  if ahStep then hints[#hints + 1] = Core.CanExportToAuctionator() and "Buy button: add the reagents to your AH shopping list"
+                                     or "Buy button: search the AH for the reagents" end
+  for _, h in ipairs(hints) do tip[#tip + 1] = { hint = h } end
   return r, tip, waypoint, learn, ahStep
 end
 UI.StepTip = stepTip
@@ -536,8 +541,7 @@ local function routeRows(plan)
               text = ("|cffff4040After character level %d|r (you're %d)"):format(stopNeed, stopMine),
               sub = ("You can level to %d now. The faded steps below are for later."):format(stopCap),
               tip = { { header = "SkillRoute" }, { "Character level", ("%d needed past %d"):format(stopNeed, stopCap) },
-                      { "you", ("level %d"):format(stopMine), sub = true },
-                      { note = "The route below is planned already, so you can see what it will cost. \"Buy for\" counts it separately." } } })
+                      { "you", ("level %d"):format(stopMine), sub = true } } })
         later = true
       end
       local rh = Core.RankHow(plan.line, RANK_STEP[rank]) -- visited trainer / ATT book or quest / nearest
@@ -566,7 +570,7 @@ local function routeRows(plan)
         t[#t + 1] = { "Requires", reqLine .. (needLvl and (" |cffff4040(you're level %d)|r"):format(myLvl) or "") }
         if rank == "Artisan" and howRow == "Train" then t[#t + 1] = { "", "some guides say skill 225: try at 200", sub = true } end
         for _, e in ipairs(extra or {}) do t[#t + 1] = e end
-        if waypointLoc then t[#t + 1] = { gap = true }; t[#t + 1] = { note = "Click: waypoint" } end
+        if waypointLoc then t[#t + 1] = { gap = true }; t[#t + 1] = { hint = "Click for a waypoint" } end
         return t
       end
       -- no trainer teaches it: a book (Expert First Aid) or a quest (Artisan: "Triage").
@@ -638,11 +642,11 @@ local function routeRows(plan)
                                   or "keep it in your bags (not the bank)", sub = true } }
           if v then
             tip[#tip + 1] = { "Buy from", v.npc }
-            tip[#tip + 1] = { "where", Core.Where(v) or "?", sub = true }
+            tip[#tip + 1] = { "Location", Core.Where(v) or "?", sub = true }
             local tr = shortTravel(v)
-            if tr then tip[#tip + 1] = { "travel", tr, sub = true } end
+            if tr then tip[#tip + 1] = { "Travel", tr, sub = true } end
             tip[#tip + 1] = { gap = true }
-            tip[#tip + 1] = { note = "Click: waypoint" }
+            tip[#tip + 1] = { hint = "Click for a waypoint" }
           end
           add({ item = u.item,
                 text = ("|cffff8040Buy 1 x %s|r (tool)"):format(itemName(u.item)),
@@ -665,10 +669,11 @@ local function routeRows(plan)
                   and { { header = "SkillRoute" }, { "Smelt", ("%d x Bronze: a Copper Bar and a Tin Bar each"):format(st.crafts) },
                         { "", "smelt Copper and Tin Ore into bars first (no skill-up)", sub = true },
                         { "Skill-ups through", UI.Bands(r, " · ") },
-                        { note = "For the Bronze Bars your other route uses. Needs a forge (most towns)." } }
+                        { "For", "the Bronze Bars your other route uses" },
+                        { "Requires", "a forge" } }
                   or { { header = "SkillRoute" }, { "Smelt", ("%d x %s in your bags"):format(st.crafts, st.ore) },
                        { "Skill-ups through", UI.Bands(r, " · ") },
-                       { note = "Smelting gives Mining skill until its recipe turns grey. Needs a forge (most towns)." } } })
+                       { "Requires", "a forge" } } })
     elseif st.gather then
       local zones = UI.GatherZones(st)
       add({ icon = st.skinning and "Interface\\Icons\\INV_Misc_Pelt_Wolf_01"
@@ -686,7 +691,7 @@ local function routeRows(plan)
             sub = st.fishing and (#zones > 0 and ("No fish get away in: " .. table.concat(zones, ", "))
                                   or "Fish in your starting zone's waters")
                   or st.skinning and (#zones > 0 and ("Best zones: " .. table.concat(zones, ", "))
-                                      or "Skin the highest-level beasts you can: always a skill point.")
+                                      or "Skin the highest-level beasts you can")
                   or ((#zones > 0 and ("Best zones: " .. table.concat(zones, ", ")) or "")
                       -- kept short (one line): the names are in the tooltip
                       .. ((st.also and #st.also == 1 and #st.also[1] <= 18) and ("  |cff40bf40+ " .. st.also[1] .. " when you see it|r")
@@ -703,7 +708,6 @@ local function routeRows(plan)
                         t[#t + 1] = { i == 1 and "Catches" or "", ("%d-%d: ~%d"):format(part.from, part.to, math.ceil(part.crafts - 1e-9)) }
                       end
                     end
-                    t[#t + 1] = { note = "Below a zone's fishing level you hook nothing; until 95 above it some fish get away." }
                     return t
                   end)()
                   or st.skinning and (function()
@@ -832,7 +836,6 @@ local function craftedRows(plan, add)
       for i = 1, #a.deLoot, 4 do
         tip[#tip + 1] = { i == 1 and "Disenchants into" or "", ("%d%%  %d-%d %s"):format(a.deLoot[i + 1], a.deLoot[i + 2], a.deLoot[i + 3], itemName(a.deLoot[i])) }
       end
-      tip[#tip + 1] = { note = "Classic loot tables, checked against Forever." }
     end
     if a.best == "ah" then
       tip[#tip + 1] = { note = "Listing costs a deposit, lost if it doesn't sell; the price is today's lowest listing." }
@@ -878,11 +881,11 @@ local function shoppingRows(plan)
     local tip
     if loc then
       tip = { { header = "SkillRoute" }, { "Buy from", loc.npc .. (p and " |cff9d9d9d(you visited them)|r" or "") },
-              { "where", p and (Core.FormatPlace(p, true):gsub("^[^,]+, ", "")) or (Core.Where(near) or "?"), sub = true } }
+              { "Location", p and (Core.FormatPlace(p, true):gsub("^[^,]+, ", "")) or (Core.Where(near) or "?"), sub = true } }
       local tr = shortTravel(loc)
-      if tr then tip[#tip + 1] = { "travel", tr, sub = true } end
+      if tr then tip[#tip + 1] = { "Travel", tr, sub = true } end
       tip[#tip + 1] = { gap = true }
-      tip[#tip + 1] = { note = "Click: waypoint" }
+      tip[#tip + 1] = { hint = "Click for a waypoint" }
     end
     if b.est then tags[#tags + 1] = "|cffff8040estimated price|r" end
     do -- essences: the other form can be cheaper (3 lesser = 1 greater)

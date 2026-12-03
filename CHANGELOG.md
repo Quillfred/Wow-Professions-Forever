@@ -2,6 +2,14 @@
 
 ## 0.38.10 (not released yet)
 
+- **No more stutter hovering items as an enchanter:** after every loot or craft, the first
+  item tooltip used to re-plan your whole Enchanting route (a tenth of a second or more).
+  It's now re-planned a second after your bags settle, outside the tooltip.
+- The minimap marks are only redrawn when you move, turn or zoom, not five times a second
+  while you stand still.
+- All tooltips use the same layout: labels start with a capital (Location, Travel,
+  Requires), what a click does is shown in green on its own line ("Click for a waypoint",
+  "Right-click to skip this recipe"), and the remaining explanation paragraphs are gone.
 - Mining and Herbalism step tooltips match: the title says what to do ("Mine Mithril
   Deposit", "Gather Silverleaf"), then Best zones, "Or mine" / "Or gather" for nodes that
   count the same, and "Also mine" / "Also gather" for the ones worth grabbing on the way.
