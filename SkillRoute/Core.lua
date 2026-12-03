@@ -2116,6 +2116,11 @@ local noDE = {} -- items whose game tooltip said "Cannot be disenchanted" (this 
 function Core.NoDisenchant(item)
   if item and not noDE[item] then noDE[item] = true; deCache[item] = nil; return true end
 end
+-- gear the game won't disenchant (its item flag, or its tooltip said so this session)
+function Core.NeverDisenchant(item)
+  local D = Data.disenchant
+  return item and (noDE[item] or (D and D.never and D.never[item])) and true or false
+end
 function Core.DisenchantOf(item)
   local D = Data.disenchant
   if not (D and item) then return nil end

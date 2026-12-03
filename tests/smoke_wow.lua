@@ -3663,6 +3663,17 @@ do
   assert(TT.SellLines(12184, false, 87) == nil, "quest item: nothing"); bind = 0
   Core.AHFresh = function() return false end
   assert(TT.SellLines(12184, false, 87) == nil, "no recent AH price: nothing (can't tell)")
+  -- gear the game won't disenchant (Greater Mystic Wand): the vendor, even soulbound
+  Core.InBags = function() return 1 end
+  l = TT.SellLines(217287, true, 600)
+  assert(l and #l == 1 and plain(l[1][1]) == "SkillRoute: sell it to a vendor, 6s 0c each", "soulbound wand: " .. tostring(l and plain(l[1][1])))
+  l = TT.SellLines(217287, false, 600)
+  assert(l and plain(l[1][1]) == "SkillRoute: sell it to a vendor, 6s 0c each (no recent AH price)", "unbound, no AH price")
+  Core.AHFresh = function() return true end; ahp = 3000
+  l = TT.SellLines(217287, false, 600)
+  assert(l and plain(l[1][1]):find("list it on the AH", 1, true), "an AH price: the usual comparison")
+  assert(TT.SellLines(217287, true, 0) == nil, "no vendor price either: nothing")
+  print("can't disenchant: " .. plain(TT.SellLines(217287, true, 600)[1][1]))
   Core.AHPrice, Core.AHFresh, ns.Prices.Listed, _G.GetItemInfo, Core.InBags = savedAH, savedFresh, savedListed, savedInfo, savedBags
 end
 

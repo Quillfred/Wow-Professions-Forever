@@ -148,14 +148,23 @@ end
 -- prices have seen recently; nil otherwise.
 local BIND_ON_PICKUP, BIND_QUEST = 1, 4
 function TT.SellLines(item, bound, vendorPrice)
-  if bound then return nil end
+  -- gear the game won't disenchant still gets advice (other gear gets the disenchant
+  -- comparison instead): the vendor when it's soulbound or has no AH price
+  local noDE = Core.NeverDisenchant(item)
   local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
   local bindType = info and select(14, info(item))
-  if bindType == BIND_ON_PICKUP or bindType == BIND_QUEST then return nil end
-  if not (Core.AHPrice(item) and Core.AHFresh(item)) then return nil end
+  if bindType == BIND_ON_PICKUP or bindType == BIND_QUEST then bound = true end
+  local fresh = not bound and Core.AHPrice(item) and Core.AHFresh(item)
+  local have = math.max(1, Core.InBags and Core.InBags(item) or 1)
+  if not fresh then
+    if not (noDE and vendorPrice and vendorPrice > 0) then return nil end
+    local t = { { "|cff33ccffSkillRoute:|r |cffffd100sell it to a vendor, " .. UI.Money(vendorPrice) .. " each|r"
+                  .. (bound and "" or " |cff9d9d9d(no recent AH price)|r"), "" } }
+    if have > 1 then t[2] = { "Sell Price: " .. UI.Money(vendorPrice * have), "" } end
+    return t
+  end
   -- prices are each; how many you have in your bags is what you'd sell or list (and what a
   -- crowded market is measured against)
-  local have = math.max(1, Core.InBags and Core.InBags(item) or 1)
   local a = Core.ItemAdvice(item, nil, have, nil, { vendor = vendorPrice })
   if not a.ah then return nil end
   local each = UI.Money(a.bestValue) .. " each" .. (a.best == "ah" and " after the AH cut" or "")

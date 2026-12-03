@@ -1127,8 +1127,9 @@ local function refresh()
   state.line, c.lastLine = line, line
   profText:SetText(Data.professions[line].name)
   local target = c.targets[line] or 300
-  ns.Look.Card(head, line)
-  ns.Look.HeaderArt(head.art, line, (head:GetWidth() or 588) - 6, 96)
+  ns.Look.Card(head, line, frame)
+  -- fixed size: the header's width reads 0 until the game has laid it out once
+  ns.Look.HeaderArt(head.art, line, 600 - 12 - 6, 102 - 6)
   portrait:Set(ns.Look.ICON[line])
   if not targetBox:HasFocus() then targetBox:SetText(tostring(target)) end
 
@@ -1327,14 +1328,12 @@ local function build()
   local L = ns.Look
   head = CreateFrame("Frame", nil, frame)
   head:SetPoint("TOPLEFT", 6, -24); head:SetPoint("TOPRIGHT", -6, -24); head:SetHeight(102)
-  if head.SetFrameLevel and frame.GetFrameLevel then head:SetFrameLevel(frame:GetFrameLevel() or 1) end
-  head.art = head:CreateTexture(nil, "BACKGROUND", nil, -6)
-  head.art:SetPoint("TOPLEFT", 3, -3); head.art:SetPoint("BOTTOMRIGHT", -3, 3)
+  -- (head is only an anchor: the window draws the card, under its own text)
+  head.art = frame:CreateTexture(nil, "BORDER", nil, -1)
+  head.art:SetPoint("TOPLEFT", head, "TOPLEFT", 3, -3); head.art:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", -3, 3)
   if head.art.SetAlpha then head.art:SetAlpha(0.9) end
   portrait = L.Portrait(frame)
-  listBg = frame:CreateTexture(nil, "BACKGROUND", nil, -7) -- the list's brown, not black
-  listBg:SetPoint("TOPLEFT", 4, -128); listBg:SetPoint("BOTTOMRIGHT", -4, 4)
-  listBg:SetColorTexture(0.17, 0.125, 0.08, 1)
+  listBg = L.Inset(frame)
 
   local prev = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   prev:SetSize(24, 22); prev:SetPoint("TOPLEFT", 12, -30); prev:SetText("<")

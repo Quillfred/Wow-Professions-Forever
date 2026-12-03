@@ -57,26 +57,30 @@ end
 -- A card: the overview card's gold-brown frame drawn round any size, plain inside.
 -- edge: how much of the art (fraction of its height) is the frame
 local partsOf = setmetatable({}, { __mode = "k" }) -- frame -> its card textures
-local function card(frame, line)
+-- owner: whose textures they are (default the frame itself). A window's own text sits on
+-- the window, so its cards are drawn by the window too, round a plain anchor frame:
+-- a child frame's textures would cover the window's text.
+local function card(frame, line, owner)
+  local o = owner or frame
   local name = "profession-overview-card-" .. (KEY[line] or "tailoring") .. "-c60"
   local a = atlas(name) or atlas("profession-overview-card-tailoring-c60") or atlas("profession-overview-card-c60")
   local P = partsOf[frame]
   if not P then P = {}; partsOf[frame] = P end
   if not P.bg then
-    P.bg = frame:CreateTexture(nil, "BACKGROUND", nil, -7)
-    P.bg:SetPoint("TOPLEFT", 3, -3); P.bg:SetPoint("BOTTOMRIGHT", -3, 3)
+    P.bg = o:CreateTexture(nil, "BORDER", nil, -3) -- over the window's background, under the art
+    P.bg:SetPoint("TOPLEFT", frame, "TOPLEFT", 3, -3); P.bg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -3, 3)
   end
   P.bg:SetColorTexture(CARD_BG[1], CARD_BG[2], CARD_BG[3], 0.96)
   if not a then -- no art: a thin gold-brown line round it
     for _, k in ipairs({ "t", "b", "l", "r" }) do
-      if not P[k] then P[k] = frame:CreateTexture(nil, "BORDER") end
+      if not P[k] then P[k] = o:CreateTexture(nil, "BORDER", nil, 2) end
       P[k]:SetColorTexture(0.54, 0.42, 0.23, 1)
       P[k]:ClearAllPoints()
     end
-    P.t:SetPoint("TOPLEFT"); P.t:SetPoint("TOPRIGHT"); P.t:SetHeight(1)
-    P.b:SetPoint("BOTTOMLEFT"); P.b:SetPoint("BOTTOMRIGHT"); P.b:SetHeight(1)
-    P.l:SetPoint("TOPLEFT"); P.l:SetPoint("BOTTOMLEFT"); P.l:SetWidth(1)
-    P.r:SetPoint("TOPRIGHT"); P.r:SetPoint("BOTTOMRIGHT"); P.r:SetWidth(1)
+    P.t:SetPoint("TOPLEFT", frame); P.t:SetPoint("TOPRIGHT", frame); P.t:SetHeight(1)
+    P.b:SetPoint("BOTTOMLEFT", frame); P.b:SetPoint("BOTTOMRIGHT", frame); P.b:SetHeight(1)
+    P.l:SetPoint("TOPLEFT", frame); P.l:SetPoint("BOTTOMLEFT", frame); P.l:SetWidth(1)
+    P.r:SetPoint("TOPRIGHT", frame); P.r:SetPoint("BOTTOMRIGHT", frame); P.r:SetWidth(1)
     return false
   end
   local E = 12              -- drawn size of the frame's edge
@@ -85,16 +89,16 @@ local function card(frame, line)
     tl = { 0, fx, 0, fy }, tr = { 1 - fx, 1, 0, fy }, bl = { 0, fx, 1 - fy, 1 }, br = { 1 - fx, 1, 1 - fy, 1 },
     t = { fx, 1 - fx, 0, fy }, b = { fx, 1 - fx, 1 - fy, 1 }, l = { 0, fx, fy, 1 - fy }, r = { 1 - fx, 1, fy, 1 - fy } }
   for k, c in pairs(parts) do
-    if not P[k] then P[k] = frame:CreateTexture(nil, "BORDER") end
+    if not P[k] then P[k] = o:CreateTexture(nil, "BORDER", nil, 2) end
     local t = P[k]
     t:ClearAllPoints()
     if t.SetVertexColor then t:SetVertexColor(1, 1, 1, 1) end
     sub(t, a, c[1], c[2], c[3], c[4])
   end
-  P.tl:SetPoint("TOPLEFT"); P.tl:SetSize(E, E)
-  P.tr:SetPoint("TOPRIGHT"); P.tr:SetSize(E, E)
-  P.bl:SetPoint("BOTTOMLEFT"); P.bl:SetSize(E, E)
-  P.br:SetPoint("BOTTOMRIGHT"); P.br:SetSize(E, E)
+  P.tl:SetPoint("TOPLEFT", frame); P.tl:SetSize(E, E)
+  P.tr:SetPoint("TOPRIGHT", frame); P.tr:SetSize(E, E)
+  P.bl:SetPoint("BOTTOMLEFT", frame); P.bl:SetSize(E, E)
+  P.br:SetPoint("BOTTOMRIGHT", frame); P.br:SetSize(E, E)
   P.t:SetPoint("TOPLEFT", P.tl, "TOPRIGHT"); P.t:SetPoint("BOTTOMRIGHT", P.tr, "BOTTOMLEFT")
   P.b:SetPoint("TOPLEFT", P.bl, "TOPRIGHT"); P.b:SetPoint("BOTTOMRIGHT", P.br, "BOTTOMLEFT")
   P.l:SetPoint("TOPLEFT", P.tl, "BOTTOMLEFT"); P.l:SetPoint("BOTTOMRIGHT", P.bl, "TOPRIGHT")
@@ -102,6 +106,27 @@ local function card(frame, line)
   return true
 end
 Look.Card = card
+
+-- show / hide a card drawn with an owner (its textures aren't the anchor's children)
+function Look.ShowCard(frame, shown)
+  for _, t in pairs(partsOf[frame] or {}) do if shown then t:Show() else t:Hide() end end
+end
+
+-- The window's inset in the professions window's brown instead of the template's black
+-- marble (its own texture recoloured, so nothing is layered over the list)
+local INSET = { 0.17, 0.125, 0.08 }
+function Look.Inset(frame)
+  local bg = rawget(frame, "InsetBg") -- the template's marble (parentKey), if it has one
+  local inset = rawget(frame, "Inset")
+  if type(bg) ~= "table" and type(inset) == "table" then bg = rawget(inset, "Bg") end
+  if not (type(bg) == "table" and bg.SetColorTexture) then
+    bg = frame:CreateTexture(nil, "BACKGROUND", nil, 7)
+    bg:SetPoint("TOPLEFT", 4, -24); bg:SetPoint("BOTTOMRIGHT", -4, 4)
+  end
+  if bg.SetHorizTile then bg:SetHorizTile(false); bg:SetVertTile(false) end
+  bg:SetColorTexture(INSET[1], INSET[2], INSET[3], 1)
+  return bg
+end
 
 -- The profession's picture behind a header (the wide card; secondary professions only
 -- have a tall one, cropped)

@@ -2,6 +2,8 @@
 
 ## 0.38.10 (not released yet)
 
+- Gear that can't be disenchanted gets a "sell it to a vendor" line in its tooltip, even
+  when soulbound, or "list it on the AH" when that pays more.
 - **No disenchant advice for items that can't be disenchanted:** the list of such items
   now comes from the game's own item flag (1,609 pieces of gear: enchanters' wands, PvP
   and reputation rewards, novelty and quest gear, the "Restored" set) instead of a short
@@ -12,7 +14,8 @@
   the profession's picture and round icon at the top, the game's skill bar (your skill,
   your rank's cap and your target, with 75 / 150 / 225 marks), the route split into one
   card per rank ("Journeyman 75-150" with what that part costs, or how many nodes), and
-  item icons framed in their quality colour. The mini panel gets the same skill bar.
+  item icons framed in their quality colour. The mini panel matches: the same skill bar,
+  the profession's icon, and cards round the next step and what follows.
   Everything uses the game's built-in art; anything your client lacks falls back to plain
   colours, and `/sr check` lists what was found.
 - **No more cut-off text:** the Buy panel is wider, so the Buy button and its price fit
