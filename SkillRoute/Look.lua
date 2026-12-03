@@ -20,23 +20,87 @@ Look.KEY = KEY
 local CARD_BG = { 0.114, 0.090, 0.075 } -- the cards' own dark brown, under their art
 Look.CARD_BG = CARD_BG
 
--- atlas -> { file, l, r, t, b, w, h } or false (cached)
+-- Where each piece is in the game's files (UiTextureAtlas / UiTextureAtlasMember, client
+-- build 1.60.1.71139): { file ID, file width, height, left, right, top, bottom } in pixels.
+-- The client's atlas lookup doesn't return Forever's newer profession art (the "-c60"
+-- cards), though the files are there: those are drawn from the file itself.
+local FILES = {
+  ["UI-Frame-Portrait"] = { 1723831, 128, 128, 1, 79, 1, 79 },
+  ["profession-ring-frame-c60"] = { 8164391, 512, 128, 94, 158, 51, 115 },
+  ["profession-background-card-alchemy-c60"] = { 8164416, 1024, 1024, 1, 361, 145, 629 },
+  ["profession-background-card-blacksmithing-c60"] = { 8164418, 1024, 1024, 1, 361, 145, 629 },
+  ["profession-background-card-cooking-c60"] = { 8164420, 512, 512, 1, 361, 1, 485 },
+  ["profession-background-card-enchanting-c60"] = { 8164423, 1024, 1024, 1, 361, 145, 629 },
+  ["profession-background-card-engineering-c60"] = { 8164435, 1024, 1024, 1, 361, 145, 629 },
+  ["profession-background-card-firstaid-c60"] = { 8164440, 512, 512, 1, 361, 1, 485 },
+  ["profession-background-card-fishing-c60"] = { 8164442, 512, 512, 1, 361, 1, 485 },
+  ["profession-background-card-herbalism-c60"] = { 8164444, 1024, 1024, 1, 361, 145, 629 },
+  ["profession-background-card-leatherworking-c60"] = { 8164446, 1024, 1024, 1, 361, 145, 629 },
+  ["profession-background-card-mining-c60"] = { 8164451, 1024, 1024, 1, 361, 145, 629 },
+  ["profession-background-card-skinning-c60"] = { 8164463, 1024, 1024, 1, 361, 145, 629 },
+  ["profession-background-card-tailoring-c60"] = { 8164465, 1024, 1024, 1, 361, 145, 629 },
+  ["profession-overview-card-alchemy-c60"] = { 8164416, 1024, 1024, 1, 665, 1, 143 },
+  ["profession-overview-card-blacksmithing-c60"] = { 8164418, 1024, 1024, 1, 665, 1, 143 },
+  ["profession-overview-card-c60"] = { 8164414, 1024, 512, 1, 665, 1, 143 },
+  ["profession-overview-card-enchanting-c60"] = { 8164423, 1024, 1024, 1, 665, 1, 143 },
+  ["profession-overview-card-engineering-c60"] = { 8164435, 1024, 1024, 1, 665, 1, 143 },
+  ["profession-overview-card-generic-cooking-c60"] = { 8164414, 1024, 512, 1, 226, 145, 420 },
+  ["profession-overview-card-generic-firstaid-c60"] = { 8164414, 1024, 512, 228, 453, 145, 420 },
+  ["profession-overview-card-generic-fishing-c60"] = { 8164414, 1024, 512, 455, 680, 145, 420 },
+  ["profession-overview-card-herbalism-c60"] = { 8164444, 1024, 1024, 1, 665, 1, 143 },
+  ["profession-overview-card-leatherworking-c60"] = { 8164446, 1024, 1024, 1, 665, 1, 143 },
+  ["profession-overview-card-mining-c60"] = { 8164451, 1024, 1024, 1, 665, 1, 143 },
+  ["profession-overview-card-skinning-c60"] = { 8164463, 1024, 1024, 1, 665, 1, 143 },
+  ["profession-overview-card-tailoring-c60"] = { 8164465, 1024, 1024, 1, 665, 1, 143 },
+  ["professions-skillbar-bg"] = { 4417031, 2048, 2048, 1360, 1811, 396, 425 },
+  ["professions-skillbar-frame"] = { 4417031, 2048, 2048, 478, 929, 587, 616 },
+  ["professions-slot-frame-blue"] = { 4417031, 2048, 2048, 405, 445, 1643, 1683 },
+  ["professions-slot-frame-epic"] = { 4417031, 2048, 2048, 405, 445, 1685, 1725 },
+  ["professions-slot-frame-green"] = { 4417031, 2048, 2048, 405, 445, 1727, 1767 },
+  ["professions-slot-frame-legendary"] = { 4417031, 2048, 2048, 220, 260, 1983, 2023 },
+  ["skillbar_fill_flipbook_alchemy"] = { 4696956, 2048, 2048, 1, 1713, 1, 1021 },
+  ["skillbar_fill_flipbook_alchemy_c60"] = { 8176600, 2048, 1024, 1, 1713, 1, 1021 },
+  ["skillbar_fill_flipbook_blacksmithing"] = { 4683154, 2048, 2048, 1, 1713, 1, 1021 },
+  ["skillbar_fill_flipbook_cooking"] = { 4872261, 2048, 1024, 1, 1713, 1, 1021 },
+  ["skillbar_fill_flipbook_defaultblue"] = { 4417031, 2048, 2048, 478, 1358, 396, 429 },
+  ["skillbar_fill_flipbook_enchanting"] = { 4693223, 2048, 2048, 1, 1713, 1, 1259 },
+  ["skillbar_fill_flipbook_enchanting_c60"] = { 8176598, 2048, 2048, 1, 1713, 1, 1259 },
+  ["skillbar_fill_flipbook_engineering"] = { 4881558, 2048, 2048, 1, 1713, 1, 1021 },
+  ["skillbar_fill_flipbook_firstaid_c60"] = { 8215428, 2048, 1024, 1, 1713, 1, 1021 },
+  ["skillbar_fill_flipbook_fishing"] = { 4881612, 2048, 1024, 1, 1713, 1, 1021 },
+  ["skillbar_fill_flipbook_herbalism"] = { 4872270, 2048, 2048, 1, 1713, 1, 1021 },
+  ["skillbar_fill_flipbook_leatherworking"] = { 4696971, 2048, 2048, 1, 1713, 1, 1021 },
+  ["skillbar_fill_flipbook_mining"] = { 4872225, 2048, 2048, 1, 1713, 1, 1021 },
+  ["skillbar_fill_flipbook_skinning"] = { 4872267, 2048, 2048, 1, 1713, 1, 1021 },
+  ["skillbar_fill_flipbook_skinning_c60"] = { 8176596, 2048, 1024, 1, 1713, 1, 1021 },
+  ["skillbar_fill_flipbook_tailoring"] = { 4693230, 2048, 2048, 1, 1713, 1, 1021 },
+}
+
+-- atlas -> { file, l, r, t, b, w, h } or false (cached): the game's atlas lookup, else
+-- the file and place above
 local cache = {}
 local function atlas(name)
   if cache[name] ~= nil then return cache[name] end
   local info = C_Texture and C_Texture.GetAtlasInfo and C_Texture.GetAtlasInfo(name)
   local file = info and (info.file or info.filename)
-  cache[name] = (info and file and info.leftTexCoord) and {
-    file = file, l = info.leftTexCoord, r = info.rightTexCoord, t = info.topTexCoord, b = info.bottomTexCoord,
-    w = info.width or 1, h = info.height or 1 } or false
+  local f = FILES[name]
+  if info and file and info.leftTexCoord then
+    cache[name] = { file = file, l = info.leftTexCoord, r = info.rightTexCoord, t = info.topTexCoord,
+                    b = info.bottomTexCoord, w = info.width or 1, h = info.height or 1, how = "atlas" }
+  elseif f then
+    cache[name] = { file = f[1], l = f[4] / f[2], r = f[5] / f[2], t = f[6] / f[3], b = f[7] / f[3],
+                    w = f[5] - f[4], h = f[7] - f[6], how = "file" }
+  else cache[name] = false end
   return cache[name]
 end
 Look.Atlas = atlas
 
 -- part of an atlas: fractions (0-1) of its own box
+-- false if the client hasn't the file (SetTexture says so)
 local function sub(tex, a, x0, x1, y0, y1)
-  tex:SetTexture(a.file)
+  if tex:SetTexture(a.file) == false then return false end
   tex:SetTexCoord(a.l + (a.r - a.l) * x0, a.l + (a.r - a.l) * x1, a.t + (a.b - a.t) * y0, a.t + (a.b - a.t) * y1)
+  return true
 end
 
 -- the whole atlas, cropped (not stretched) to fill w x h
@@ -46,12 +110,10 @@ function Look.Cover(tex, name, w, h)
   local ar, want = a.w / a.h, w / h
   if want > ar then -- wider than the art: crop the top (the drawing sits low)
     local keep = ar / want
-    sub(tex, a, 0, 1, 1 - keep, 1)
-  else
-    local keep = want / ar
-    sub(tex, a, 1 - keep, 1, 0, 1) -- the art sits on the right: keep that side
+    return sub(tex, a, 0, 1, 1 - keep, 1)
   end
-  return true
+  local keep = want / ar
+  return sub(tex, a, 1 - keep, 1, 0, 1) -- the art sits on the right: keep that side
 end
 
 -- A card: the overview card's gold-brown frame drawn round any size, plain inside.
@@ -71,29 +133,32 @@ local function card(frame, line, owner)
     P.bg:SetPoint("TOPLEFT", frame, "TOPLEFT", 3, -3); P.bg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -3, 3)
   end
   P.bg:SetColorTexture(CARD_BG[1], CARD_BG[2], CARD_BG[3], 0.96)
+  local E = 12              -- drawn size of the frame's edge
+  local parts = {}
+  if a then
+    local fx, fy = 13 / a.w, 13 / a.h -- the edge in the art (1x atlas: 13 px)
+    parts = { tl = { 0, fx, 0, fy }, tr = { 1 - fx, 1, 0, fy }, bl = { 0, fx, 1 - fy, 1 }, br = { 1 - fx, 1, 1 - fy, 1 },
+              t = { fx, 1 - fx, 0, fy }, b = { fx, 1 - fx, 1 - fy, 1 }, l = { 0, fx, fy, 1 - fy }, r = { 1 - fx, 1, fy, 1 - fy } }
+    for k, c in pairs(parts) do
+      if not P[k] then P[k] = o:CreateTexture(nil, "BORDER", nil, 2) end
+      local t = P[k]
+      t:ClearAllPoints(); t:Show()
+      if t.SetVertexColor then t:SetVertexColor(1, 1, 1, 1) end
+      if not sub(t, a, c[1], c[2], c[3], c[4]) then a = nil; break end
+    end
+  end
   if not a then -- no art: a thin gold-brown line round it
+    for _, k in ipairs({ "tl", "tr", "bl", "br" }) do if P[k] then P[k]:Hide() end end
     for _, k in ipairs({ "t", "b", "l", "r" }) do
       if not P[k] then P[k] = o:CreateTexture(nil, "BORDER", nil, 2) end
-      P[k]:SetColorTexture(0.54, 0.42, 0.23, 1)
-      P[k]:ClearAllPoints()
+      P[k]:SetTexture(nil); P[k]:SetColorTexture(0.54, 0.42, 0.23, 1)
+      P[k]:ClearAllPoints(); P[k]:Show()
     end
     P.t:SetPoint("TOPLEFT", frame); P.t:SetPoint("TOPRIGHT", frame); P.t:SetHeight(1)
     P.b:SetPoint("BOTTOMLEFT", frame); P.b:SetPoint("BOTTOMRIGHT", frame); P.b:SetHeight(1)
     P.l:SetPoint("TOPLEFT", frame); P.l:SetPoint("BOTTOMLEFT", frame); P.l:SetWidth(1)
     P.r:SetPoint("TOPRIGHT", frame); P.r:SetPoint("BOTTOMRIGHT", frame); P.r:SetWidth(1)
     return false
-  end
-  local E = 12              -- drawn size of the frame's edge
-  local fx, fy = 13 / a.w, 13 / a.h -- the edge in the art (1x atlas: 13 px)
-  local parts = {
-    tl = { 0, fx, 0, fy }, tr = { 1 - fx, 1, 0, fy }, bl = { 0, fx, 1 - fy, 1 }, br = { 1 - fx, 1, 1 - fy, 1 },
-    t = { fx, 1 - fx, 0, fy }, b = { fx, 1 - fx, 1 - fy, 1 }, l = { 0, fx, fy, 1 - fy }, r = { 1 - fx, 1, fy, 1 - fy } }
-  for k, c in pairs(parts) do
-    if not P[k] then P[k] = o:CreateTexture(nil, "BORDER", nil, 2) end
-    local t = P[k]
-    t:ClearAllPoints()
-    if t.SetVertexColor then t:SetVertexColor(1, 1, 1, 1) end
-    sub(t, a, c[1], c[2], c[3], c[4])
   end
   P.tl:SetPoint("TOPLEFT", frame); P.tl:SetSize(E, E)
   P.tr:SetPoint("TOPRIGHT", frame); P.tr:SetSize(E, E)
@@ -239,24 +304,32 @@ function Look.SkillBar(parent, w, h, ticks)
   return f
 end
 
--- Round profession icon in the window's top-left corner, in the game's portrait ring
+-- Round profession icon in the window's top-left corner, in Forever's profession ring
+-- (64 x 64 art: the ring from 4 to 60, its hole from 10 to 54, centred)
+local RING = 62 -- drawn size
 function Look.Portrait(frame)
+  local k = RING / 64
   local p = CreateFrame("Frame", nil, frame)
-  p:SetSize(58, 58)
-  p:SetPoint("TOPLEFT", -14, 14)
+  p:SetSize(RING, RING)
+  p:SetPoint("TOPLEFT", -16, 16)
   if p.SetFrameLevel and frame.GetFrameLevel then p:SetFrameLevel((frame:GetFrameLevel() or 1) + 5) end
+  p.back = p:CreateTexture(nil, "BACKGROUND") -- dark behind the icon's round edge
+  p.back:SetPoint("CENTER"); p.back:SetSize(48 * k, 48 * k)
+  p.back:SetColorTexture(0, 0, 0, 1)
   p.icon = p:CreateTexture(nil, "ARTWORK")
-  p.icon:SetPoint("TOPLEFT", 6, -6); p.icon:SetPoint("BOTTOMRIGHT", -6, 6)
+  p.icon:SetPoint("CENTER"); p.icon:SetSize(46 * k, 46 * k) -- just under the ring's inner edge
   if p.CreateMaskTexture then
-    local m = p:CreateMaskTexture()
-    m:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-    m:SetAllPoints(p.icon)
-    p.icon:AddMaskTexture(m)
+    for _, t in ipairs({ p.back, p.icon }) do
+      local m = p:CreateMaskTexture()
+      m:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
+      m:SetAllPoints(t)
+      t:AddMaskTexture(m)
+    end
   end
   p.ring = p:CreateTexture(nil, "OVERLAY")
-  p.ring:SetPoint("CENTER", 0, 0); p.ring:SetSize(64, 64)
-  local ra = atlas("UI-Frame-Portrait")
-  if ra then sub(p.ring, ra, 0, 1, 0, 1) else p.ring:Hide() end
+  p.ring:SetAllPoints(p)
+  local ra = atlas("profession-ring-frame-c60") or atlas("UI-Frame-Portrait")
+  if not (ra and sub(p.ring, ra, 0, 1, 0, 1)) then p.ring:Hide() end
   function p:Set(icon)
     if icon then self.icon:SetTexture(icon); self:Show() else self:Hide() end
   end
@@ -267,8 +340,12 @@ end
 local QUALITY = { [2] = "professions-slot-frame-green", [3] = "professions-slot-frame-blue", [4] = "professions-slot-frame-epic",
                   [5] = "professions-slot-frame-legendary" }
 function Look.IconFrame(parent, icon)
+  -- the slot art (40 x 40) has its line at 1 and 37 and a shadow below and right: placed
+  -- so its opening (3 to 35) is the icon
   local b = parent:CreateTexture(nil, "OVERLAY")
-  b:SetPoint("TOPLEFT", icon, "TOPLEFT", -3, 3); b:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 3, -3)
+  local k = (icon.GetWidth and icon:GetWidth() or 30) / 32
+  if not k or k <= 0 then k = 30 / 32 end
+  b:SetPoint("TOPLEFT", icon, "TOPLEFT", -3 * k, 3 * k); b:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 5 * k, -5 * k)
   function b:SetItem(item)
     local q = item and ((C_Item and C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(item))
                         or (GetItemInfo and select(3, GetItemInfo(item))))
@@ -291,9 +368,12 @@ end
 function Look.Report()
   local names = { "professions-skillbar-bg", "professions-skillbar-frame", "skillbar_fill_flipbook_tailoring",
                   "skillbar_fill_flipbook_defaultblue", "profession-overview-card-tailoring-c60",
-                  "profession-overview-card-generic-cooking-c60", "UI-Frame-Portrait", "professions-slot-frame-green" }
-  local have = 0
+                  "profession-overview-card-generic-cooking-c60", "profession-ring-frame-c60", "professions-slot-frame-green" }
+  local have, byFile = 0, 0
   local missing = {}
-  for _, n in ipairs(names) do if atlas(n) then have = have + 1 else missing[#missing + 1] = n end end
-  return have, #names, missing
+  for _, n in ipairs(names) do
+    local a = atlas(n)
+    if a then have = have + 1; if a.how == "file" then byFile = byFile + 1 end else missing[#missing + 1] = n end
+  end
+  return have, #names, missing, byFile
 end

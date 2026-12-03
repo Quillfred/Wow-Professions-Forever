@@ -113,8 +113,9 @@ function Core.Check()
   end
 
   if ns.Look then -- the game's profession art the windows use (plain colours where missing)
-    local have, of, miss = ns.Look.Report()
-    line(("%s window art: %d of %d found%s"):format(have == of and OK or WARN, have, of,
+    local have, of, miss, byFile = ns.Look.Report()
+    line(("%s window art: %d of %d found%s%s"):format(have == of and OK or WARN, have, of,
+      byFile > 0 and (" (%d by file: no atlas for them)"):format(byFile) or "",
       #miss > 0 and (" (missing: " .. table.concat(miss, ", ") .. ")") or ""))
   end
 

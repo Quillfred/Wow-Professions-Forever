@@ -594,7 +594,6 @@ UI.AfterCrafting = function(item, n) return afterCrafting(item, n) end
 -- Rank sections: a header per rank the route crosses ("Journeyman  75-150", with what
 -- it costs or how many nodes), drawn as one of the game's cards round its rows.
 local RANK_OF_CAP = { [75] = "Apprentice", [150] = "Journeyman", [225] = "Expert", [300] = "Artisan" }
-local cards = {}
 local function sectionStats(plan, lo, hi)
   local total, nodes = 0, 0
   for _, st in ipairs(plan.steps) do
@@ -608,25 +607,9 @@ local function sectionStats(plan, lo, hi)
   end
   return total > 0 and cost(total) or ""
 end
-local function drawCards(heads, n)
-  for _, c in ipairs(cards) do c:Hide() end
-  for k, first in ipairs(heads) do
-    local last = (heads[k + 1] or (n + 1)) - 1
-    local c = cards[k]
-    if not c then
-      c = CreateFrame("Frame", nil, content)
-      if c.SetFrameLevel and content.GetFrameLevel then c:SetFrameLevel(math.max(0, (content:GetFrameLevel() or 1))) end
-      cards[k] = c
-    end
-    c:ClearAllPoints()
-    c:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(rowTop[first] - 2))
-    c:SetPoint("RIGHT", content, "RIGHT", 0, 0)
-    c:SetHeight((rowTop[last + 1] or rowTop[first]) - rowTop[first] + 4)
-    ns.Look.Card(c, state.line)
-    c:Show()
-  end
-end
-UI._cards = function() return cards end
+-- one card round the whole list (headings, rows and scroll bar): see build()
+local body
+UI._body = function() return body end
 
 local function routeRows(plan)
   local n = 0
@@ -637,7 +620,7 @@ local function routeRows(plan)
   local function header(cap, lo)
     local hi = math.min(cap, plan.target)
     if lo >= hi then return end
-    if #heads > 0 then rowTop[n + 1] = rowTop[n + 1] + 8 end -- room between cards
+    if #heads > 0 then rowTop[n + 1] = rowTop[n + 1] + 10 end -- room between sections
     add({ header = true, text = RANK_OF_CAP[cap] or "", range = ("%d-%d"):format(lo, hi),
           right = "|cffd8c39a" .. sectionStats(plan, lo, hi) .. "|r" })
     heads[#heads + 1] = n
@@ -899,7 +882,6 @@ local function routeRows(plan)
             right = st.credited and "|cff808080counted later|r" or cost(st.cost) })
     end
   end
-  drawCards(heads, n)
   return n
 end
 
@@ -1115,7 +1097,7 @@ local function refresh()
     profText:SetText("No crafting profession")
     info:SetText("Learn a crafting profession first.")
     for _, r in ipairs(rows) do r:Hide() end
-    drawCards({}, 0); skillBar:Hide()
+    body:Hide(); skillBar:Hide()
     footer:SetText("")
     return
   end
@@ -1129,7 +1111,7 @@ local function refresh()
   local target = c.targets[line] or 300
   ns.Look.Card(head, line, frame)
   -- fixed size: the header's width reads 0 until the game has laid it out once
-  ns.Look.HeaderArt(head.art, line, 600 - 12 - 6, 102 - 6, head.glow)
+  ns.Look.HeaderArt(head.art, line, 600 - 12 - 6, 100 - 6, head.glow)
   portrait:Set(ns.Look.ICON[line])
   if not targetBox:HasFocus() then targetBox:SetText(tostring(target)) end
 
@@ -1137,7 +1119,7 @@ local function refresh()
   if not plan then
     info:SetText(why == "maxed" and ("|cff40bf40" .. err .. "|r") or err)
     for _, r in ipairs(rows) do r:Hide() end -- not the last profession's route
-    drawCards({}, 0); skillBar:Hide()
+    body:Hide(); skillBar:Hide()
     footer:SetText("")
     return
   end
@@ -1219,12 +1201,11 @@ local function refresh()
   local fb = Data.favor and Core.FavorBalance() or 0
   if fb > 0 then src = src .. ("   -   %d Favor"):format(fb) end
   skillBar:Set(line, plan.skill, plan.max, plan.target)
-  skillBar:Show()
+  skillBar:Show(); body:Show()
   info:SetText(("Prices: %s%s"):format(src, #warn > 0 and ("\n" .. table.concat(warn, "\n")) or ""))
 
   lastPlan = plan
   UI.UpdateButtons()
-  if state.mode ~= "route" then drawCards({}, 0) end
   local n = state.mode == "route" and routeRows(plan) or shoppingRows(plan)
   for i = n + 1, #rows do rows[i]:Hide() end
   content:SetHeight(math.max(1, (rowTop[n + 1] or n * ROW_H) + ROWS_PAD))
@@ -1327,7 +1308,7 @@ local function build()
   -- the game's look: the profession's card behind the header, its icon in the corner
   local L = ns.Look
   head = CreateFrame("Frame", nil, frame)
-  head:SetPoint("TOPLEFT", 6, -24); head:SetPoint("TOPRIGHT", -6, -24); head:SetHeight(102)
+  head:SetPoint("TOPLEFT", 6, -24); head:SetPoint("TOPRIGHT", -6, -24); head:SetHeight(100)
   -- (head is only an anchor: the window draws the card, under its own text)
   head.art = frame:CreateTexture(nil, "BORDER", nil, -1)
   head.art:SetPoint("TOPLEFT", head, "TOPLEFT", 3, -3); head.art:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", -3, 3)
@@ -1418,6 +1399,13 @@ local function build()
   hCost:SetWidth(COST_W); hCost:SetJustifyH("RIGHT"); hCost:SetText("Cost")
   scroll:SetPoint("BOTTOMRIGHT", -32, 34)
   scroll.bottom = 34
+  -- the list's card, drawn by the window under the list (the scroll frame is above it)
+  body = CreateFrame("Frame", nil, frame)
+  body:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, -127)
+  body:SetPoint("RIGHT", frame, "RIGHT", -6, 0)
+  body:SetPoint("BOTTOM", scroll, "BOTTOM", 0, -5)
+  body.Show = function(self) L.ShowCard(self, true); L.Card(self, state.line, frame) end
+  body.Hide = function(self) L.ShowCard(self, false) end
   content = CreateFrame("Frame", nil, scroll)
   content:SetSize(550, 1)
   scroll:SetScrollChild(content)

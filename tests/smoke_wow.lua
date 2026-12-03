@@ -349,10 +349,8 @@ do
     local s = rawget(t, "text")
     if s == "Expert" or s == "Artisan" or s == "Journeyman" then heads[#heads + 1] = s end
   end
-  local shown = 0
-  for _, c in ipairs(UI._cards()) do if rawget(c, "shown") ~= false then shown = shown + 1 end end
-  assert(heads[1] == "Expert" and shown >= 1, "route has rank sections with cards")
-  print(("rank sections: %s; %d card(s)"):format(table.concat(heads, ", "), shown))
+  assert(heads[1] == "Expert" and UI._body(), "route has rank sections, in the list's card")
+  print(("rank sections: %s"):format(table.concat(heads, ", ")))
   UI.Toggle() -- close
   GetProfessions, GetProfessionInfo = saved[1], saved[2]
 end
