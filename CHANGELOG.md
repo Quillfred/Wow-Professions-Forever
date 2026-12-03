@@ -13,7 +13,8 @@
   its data.
 - **New look for the route window and mini panel**, in the game's own profession style:
   the profession's picture and round icon at the top, the game's skill bar (your skill,
-  your rank's cap and your target, with 75 / 150 / 225 marks), the route split into one
+  faintly on to your rank's cap like rested XP, with 75 / 150 / 225 / 300 under it: your
+  cap in white, your target in gold), the route split into one
   card per rank ("Journeyman 75-150" with what that part costs, or how many nodes), and
   item icons framed in their quality colour. The mini panel matches: the same skill bar,
   the profession's icon, and cards round the next step and what follows.

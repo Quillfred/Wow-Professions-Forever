@@ -1129,7 +1129,7 @@ local function refresh()
   local target = c.targets[line] or 300
   ns.Look.Card(head, line, frame)
   -- fixed size: the header's width reads 0 until the game has laid it out once
-  ns.Look.HeaderArt(head.art, line, 600 - 12 - 6, 102 - 6)
+  ns.Look.HeaderArt(head.art, line, 600 - 12 - 6, 102 - 6, head.glow)
   portrait:Set(ns.Look.ICON[line])
   if not targetBox:HasFocus() then targetBox:SetText(tostring(target)) end
 
@@ -1331,7 +1331,8 @@ local function build()
   -- (head is only an anchor: the window draws the card, under its own text)
   head.art = frame:CreateTexture(nil, "BORDER", nil, -1)
   head.art:SetPoint("TOPLEFT", head, "TOPLEFT", 3, -3); head.art:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", -3, 3)
-  if head.art.SetAlpha then head.art:SetAlpha(0.9) end
+  head.glow = frame:CreateTexture(nil, "BORDER", nil, 0) -- the same art added: brings the drawing out
+  head.glow:SetPoint("TOPLEFT", head.art); head.glow:SetPoint("BOTTOMRIGHT", head.art)
   portrait = L.Portrait(frame)
   listBg = L.Inset(frame)
 

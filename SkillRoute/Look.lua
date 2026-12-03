@@ -44,9 +44,9 @@ function Look.Cover(tex, name, w, h)
   local a = atlas(name)
   if not a or w <= 0 or h <= 0 then return false end
   local ar, want = a.w / a.h, w / h
-  if want > ar then -- wider than the art: crop top and bottom
+  if want > ar then -- wider than the art: crop the top (the drawing sits low)
     local keep = ar / want
-    sub(tex, a, 0, 1, (1 - keep) / 2, (1 + keep) / 2)
+    sub(tex, a, 0, 1, 1 - keep, 1)
   else
     local keep = want / ar
     sub(tex, a, 1 - keep, 1, 0, 1) -- the art sits on the right: keep that side
@@ -129,79 +129,109 @@ function Look.Inset(frame)
 end
 
 -- The profession's picture behind a header (the wide card; secondary professions only
--- have a tall one, cropped)
-function Look.HeaderArt(tex, line, w, h)
+-- have a tall one, cropped). glow: a second texture, the same art added on top, so the
+-- drawing (dark brown on brown in the game's art) shows behind a header's buttons.
+local function headerArt(tex, line, w, h)
   local key = KEY[line]
-  if not key then tex:Hide(); return false end
-  local ok = (not SECONDARY[line] and Look.Cover(tex, "profession-overview-card-" .. key .. "-c60", w, h))
+  local ok = key and ((not SECONDARY[line] and Look.Cover(tex, "profession-overview-card-" .. key .. "-c60", w, h))
              or Look.Cover(tex, "profession-overview-card-generic-" .. key .. "-c60", w, h)
-             or Look.Cover(tex, "profession-background-card-" .. key .. "-c60", w, h)
+             or Look.Cover(tex, "profession-background-card-" .. key .. "-c60", w, h))
   if ok then tex:Show() else tex:Hide() end
+  return ok
+end
+function Look.HeaderArt(tex, line, w, h, glow)
+  local ok = headerArt(tex, line, w, h)
+  if glow then
+    if ok and headerArt(glow, line, w, h) then
+      if glow.SetBlendMode then glow:SetBlendMode("ADD") end
+      glow:SetAlpha(0.7)
+    else glow:Hide() end
+  end
   return ok
 end
 
 -- Skill bar: the professions window's bar, filled with the profession's own art.
--- bar:Set(line, skill, cap, target): fill to skill, gold marks at the cap and the target.
-local RANK_TICKS = { 75, 150, 225 }
+-- bar:Set(line, skill, cap, target). From your skill to your rank's cap the fill shows
+-- faintly (what you can reach before training, like rested XP); the scale under it marks
+-- your cap in white and your target in gold.
+-- The frame art is a thin line inside a 451 x 29 image (with its shadow): the line runs
+-- at x 5 and 445, y 3 and 20, so the art is drawn to put that opening on the bar.
+local RANK_TICKS = { 75, 150, 225, 300 }
+local FR = { w = 451, h = 29, l = 6, r = 445, t = 4, b = 20 } -- the opening, inside the line
 function Look.SkillBar(parent, w, h, ticks)
   local f = CreateFrame("Frame", nil, parent)
   f:SetSize(w, h)
-  f.bg = f:CreateTexture(nil, "BACKGROUND")
-  f.bg:SetAllPoints()
-  local bga = atlas("professions-skillbar-bg")
-  if bga then sub(f.bg, bga, 0, 1, 0, 1) else f.bg:SetColorTexture(0, 0, 0, 0.85) end
-  f.fill = f:CreateTexture(nil, "ARTWORK")
-  f.fill:SetPoint("TOPLEFT", 2, -2); f.fill:SetPoint("BOTTOMLEFT", 2, 2)
-  f.frame = f:CreateTexture(nil, "OVERLAY", nil, 1)
-  f.frame:SetPoint("TOPLEFT", -1, 1); f.frame:SetPoint("BOTTOMRIGHT", 1, -1)
-  local fra = atlas("professions-skillbar-frame")
-  if fra then sub(f.frame, fra, 0, 1, 0, 1) else f.frame:Hide() end
-  f.marks = {}
-  for i = 1, 2 do
-    local m = f:CreateTexture(nil, "OVERLAY", nil, 2)
-    m:SetColorTexture(1, 0.82, 0, 1); m:SetWidth(2)
-    m:SetPoint("TOP", f, "TOPLEFT", 0, 3); m:SetPoint("BOTTOM", f, "BOTTOMLEFT", 0, -3)
-    f.marks[i] = m
+  local sx, sy = w / (FR.r - FR.l), h / (FR.b - FR.t) -- art pixels -> screen
+  local function onOpening(tex) -- the whole art, placed so its opening is the bar
+    tex:SetPoint("TOPLEFT", f, "TOPLEFT", -FR.l * sx, FR.t * sy)
+    tex:SetPoint("BOTTOMRIGHT", f, "BOTTOMRIGHT", (FR.w - FR.r) * sx, -(FR.h - FR.b) * sy)
   end
+  f.bg = f:CreateTexture(nil, "BACKGROUND")
+  local bga = atlas("professions-skillbar-bg")
+  if bga then onOpening(f.bg); sub(f.bg, bga, 0, 1, 0, 1) else f.bg:SetAllPoints(); f.bg:SetColorTexture(0, 0, 0, 0.85) end
+  f.fill = f:CreateTexture(nil, "ARTWORK")
+  f.fill:SetPoint("TOPLEFT"); f.fill:SetPoint("BOTTOMLEFT")
+  f.reach = f:CreateTexture(nil, "ARTWORK", nil, -1) -- skill to cap: the fill, faint
+  f.reach:SetPoint("TOPLEFT", f.fill, "TOPRIGHT"); f.reach:SetPoint("BOTTOMLEFT", f.fill, "BOTTOMRIGHT")
+  f.reach:SetAlpha(0.35)
+  f.frame = f:CreateTexture(nil, "OVERLAY", nil, 1)
+  local fra = atlas("professions-skillbar-frame")
+  if fra then onOpening(f.frame); sub(f.frame, fra, 0, 1, 0, 1) else f.frame:Hide() end
   f.text = f:CreateFontString(nil, "OVERLAY", h >= 18 and "GameFontHighlight" or "GameFontHighlightSmall")
   f.text:SetPoint("CENTER", 0, 0)
   f.text:SetWidth(w - 8); f.text:SetWordWrap(false)
   f.ticks = {}
   if ticks then
-    for i, v in ipairs(RANK_TICKS) do
-      local t = f:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-      t:SetPoint("TOP", f, "BOTTOMLEFT", w * v / 300, -2)
-      t:SetText(tostring(v))
-      f.ticks[i] = t
+    for i = 1, #RANK_TICKS + 1 do -- the ranks, and the target when it isn't one of them
+      f.ticks[i] = f:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     end
   end
   function f:Set(line, skill, cap, target, label)
-    local W = (self.GetWidth and self:GetWidth() or w) - 4
-    if W <= 0 then W = w - 4 end
+    local W = w
     local key = KEY[line]
     local fa = key and atlas("skillbar_fill_flipbook_" .. key) or atlas("skillbar_fill_flipbook_defaultblue")
+    local scale = math.max(300, target or 0, cap or 0)
+    local pct = math.max(0, math.min(1, (skill or 0) / scale))
+    local fw = math.max(1, W * pct)
+    self.fill:SetWidth(fw)
     if fa then
-      -- a flipbook: the first frame (4 across, 34 px high, when it's a sheet)
+      -- a flipbook sheet: its first frame (4 across, 34 px rows); cropped to the filled
+      -- width at the art's own proportions (stretched only when wider than one frame)
       local cols = fa.w > 1000 and math.floor(fa.w / 428 + 0.5) or 1
       local rows = fa.h > 60 and math.floor(fa.h / 34 + 0.5) or 1
-      sub(self.fill, fa, 0, 1 / cols, 0, 1 / rows)
+      local natural = h * (fa.w / cols) / (fa.h / rows)
+      sub(self.fill, fa, 0, (1 / cols) * math.min(1, fw / natural), 0, 1 / rows)
+      sub(self.reach, fa, 0, 1 / cols, 0, 1 / rows)
     else
       self.fill:SetColorTexture(0.25, 0.5, 0.9, 1)
+      self.reach:SetColorTexture(0.25, 0.5, 0.9, 1)
     end
-    local top = math.max(target or 300, cap or 0, 1)
-    local scale = 300
-    if top > 300 then scale = top end
-    local pct = math.max(0, math.min(1, (skill or 0) / scale))
-    self.fill:SetWidth(math.max(1, W * pct))
-    if pct <= 0 then self.fill:Hide() else self.fill:Show() end
-    local marks = { cap, target }
-    for i, m in ipairs(self.marks) do
-      local v = marks[i]
-      if v and v > 0 and v <= scale and not (i == 2 and v == cap) then
-        m:ClearAllPoints()
-        m:SetPoint("TOP", self, "TOPLEFT", 2 + W * v / scale, 3); m:SetPoint("BOTTOM", self, "BOTTOMLEFT", 2 + W * v / scale, -3)
-        m:Show()
-      else m:Hide() end
+    if pct <= 0 then self.fill:SetAlpha(0) else self.fill:SetAlpha(1) end -- (kept: the faint part hangs off it)
+    local rw = W * (math.min(cap or 0, scale) - math.min(skill or 0, scale)) / scale
+    if rw >= 1 then self.reach:SetWidth(rw); self.reach:Show() else self.reach:Hide() end
+    -- the scale: 75 / 150 / 225 / 300 in grey, your cap in white, your target in gold
+    if #self.ticks > 0 then
+      local marks = {}
+      for _, v in ipairs(RANK_TICKS) do marks[#marks + 1] = v end
+      local onRank = false
+      for _, v in ipairs(RANK_TICKS) do if v == target then onRank = true end end
+      if target and not onRank then
+        -- a target between ranks takes the place of a rank label too close to it
+        for k = #marks, 1, -1 do if math.abs(marks[k] - target) < 20 then table.remove(marks, k) end end
+        marks[#marks + 1] = target
+      end
+      for i, t in ipairs(self.ticks) do
+        local v = marks[i]
+        if v and v <= scale then
+          t:ClearAllPoints()
+          local x = W * v / scale
+          if v == scale then t:SetPoint("TOPRIGHT", self, "BOTTOMLEFT", x, -3) else t:SetPoint("TOP", self, "BOTTOMLEFT", x, -3) end
+          t:SetText(tostring(v))
+          if v == target then t:SetTextColor(1, 0.82, 0) elseif v == cap then t:SetTextColor(1, 1, 1)
+          else t:SetTextColor(0.6, 0.6, 0.6) end
+          t:Show()
+        else t:Hide() end
+      end
     end
     self.text:SetText(label or ("%s %d / %d  ·  target %d"):format((SkillRouteData.professions[line] or {}).name or "",
       skill or 0, cap or 0, target or 300))
