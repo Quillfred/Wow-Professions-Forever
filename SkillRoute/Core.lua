@@ -28,7 +28,11 @@ function Core.Char()
   local d = db()
   local k = charKey()
   d.chars[k] = d.chars[k] or { known = {}, targets = {} }
-  return d.chars[k]
+  -- every route goes to 300 (the target box is gone): targets set by older versions are
+  -- dropped, so nothing plans to less
+  local c = d.chars[k]
+  if c.targets == nil or next(c.targets) then c.targets = {} end
+  return c
 end
 
 -- The Legacy Tree's "Working Overtime" talent gives every skill-up roll a second chance:

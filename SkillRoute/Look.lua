@@ -216,9 +216,9 @@ function Look.HeaderArt(tex, line, w, h, glow)
 end
 
 -- Skill bar: the professions window's bar, filled with the profession's own art.
--- bar:Set(line, skill, cap, target). From your skill to your rank's cap the fill shows
--- faintly (what you can reach before training, like rested XP); the scale under it marks
--- your cap in white and your target in gold.
+-- bar:Set(line, skill, cap). From your skill to your rank's cap the fill shows faintly
+-- (what you can reach before training, like rested XP); the scale under it marks your
+-- cap in white. Every route goes to 300.
 -- The frame art is a thin line inside a 451 x 29 image (with its shadow): the line runs
 -- at x 5 and 445, y 3 and 20, so the art is drawn to put that opening on the bar.
 local RANK_TICKS = { 75, 150, 225, 300 }
@@ -298,8 +298,8 @@ function Look.SkillBar(parent, w, h, ticks)
         else t:Hide() end
       end
     end
-    self.text:SetText(label or ("%s %d / %d  ·  target %d"):format((SkillRouteData.professions[line] or {}).name or "",
-      skill or 0, cap or 0, target or 300))
+    self.text:SetText(label or ("%s %d / %d"):format((SkillRouteData.professions[line] or {}).name or "",
+      skill or 0, cap or 0))
   end
   return f
 end
@@ -317,14 +317,34 @@ function Look.Portrait(frame)
   p.back:SetPoint("CENTER"); p.back:SetSize(48 * k, 48 * k)
   p.back:SetColorTexture(0, 0, 0, 1)
   p.icon = p:CreateTexture(nil, "ARTWORK")
-  p.icon:SetPoint("CENTER"); p.icon:SetSize(46 * k, 46 * k) -- just under the ring's inner edge
+  p.icon:SetPoint("CENTER")
+  p.icon:SetTexCoord(0.1, 0.9, 0.1, 0.9) -- without the icon art's own square bevel
+  -- round: the game's circle mask (whichever this client has); with none, the icon is
+  -- made small enough that its corners stay inside the ring's hole
+  local round = false
   if p.CreateMaskTexture then
-    for _, t in ipairs({ p.back, p.icon }) do
-      local m = p:CreateMaskTexture()
-      m:SetTexture("Interface\\CharacterFrame\\TempPortraitAlphaMask", "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE")
-      m:SetAllPoints(t)
-      t:AddMaskTexture(m)
+    for _, file in ipairs({ "Interface\\CharacterFrame\\TempPortraitAlphaMask", "Interface\\Masks\\CircleMaskScalable" }) do
+      local ok = true
+      local masks = {}
+      for _, t in ipairs({ p.back, p.icon }) do
+        local m = p:CreateMaskTexture()
+        if m:SetTexture(file, "CLAMPTOBLACKADDITIVE", "CLAMPTOBLACKADDITIVE") == false then ok = false end
+        m:SetAllPoints(t)
+        masks[#masks + 1] = m
+      end
+      if ok then
+        p.back:AddMaskTexture(masks[1]); p.icon:AddMaskTexture(masks[2])
+        round = true
+        break
+      end
     end
+  end
+  p.round = round
+  if round then
+    p.icon:SetSize(46 * k, 46 * k) -- just under the ring's inner edge
+  else
+    p.back:SetSize(46 * k, 46 * k)
+    p.icon:SetSize(31 * k, 31 * k) -- a square inside the 44 px hole
   end
   p.ring = p:CreateTexture(nil, "OVERLAY")
   p.ring:SetAllPoints(p)

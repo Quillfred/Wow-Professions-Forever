@@ -6,6 +6,8 @@ ns.UI = UI
 
 local Data, Core = SkillRouteData, ns.Core
 local ROW_H, ROWS_PAD = 36, 4
+local HEAD_CARD_H = 110 -- the header card (title row, skill bar, prices); the list's card starts under it
+local LIST_TOP = -24 - HEAD_CARD_H - 4
 local HEAD_H, INSET = 30, 8 -- rank section headers; rows sit this far inside the section cards
 -- Right-hand columns: skill range (fixed position, left-aligned, blue) and cost
 -- (right-aligned at the edge), so neither moves with the other's length.
@@ -161,7 +163,7 @@ local function thousands(n)
   return (out:gsub("^,", ""))
 end
 local favorTip -- the Favor note's hover lines (set when the route is drawn)
-local frame, scroll, content, info, footer, targetBox, profText, modeBtn, hRange, ahBtn, scanBtn, hShop
+local frame, scroll, content, info, footer, profText, modeBtn, hRange, ahBtn, scanBtn, hShop
 local head, portrait, listBg, skillBar -- the game's look (Look.lua)
 local autoOpened = false -- opened with the profession window (so it closes with it)
 local lastPlan
@@ -1111,9 +1113,8 @@ local function refresh()
   local target = c.targets[line] or 300
   ns.Look.Card(head, line, frame)
   -- fixed size: the header's width reads 0 until the game has laid it out once
-  ns.Look.HeaderArt(head.art, line, 600 - 12 - 6, 100 - 6, head.glow)
+  ns.Look.HeaderArt(head.art, line, 600 - 12 - 6, HEAD_CARD_H - 6, head.glow)
   portrait:Set(ns.Look.ICON[line])
-  if not targetBox:HasFocus() then targetBox:SetText(tostring(target)) end
 
   local plan, err, why = Core.Plan(line, target)
   if not plan then
@@ -1200,7 +1201,7 @@ local function refresh()
   end
   local fb = Data.favor and Core.FavorBalance() or 0
   if fb > 0 then src = src .. ("   -   %d Favor"):format(fb) end
-  skillBar:Set(line, plan.skill, plan.max, plan.target)
+  skillBar:Set(line, plan.skill, plan.max)
   skillBar:Show(); body:Show()
   info:SetText(("Prices: %s%s"):format(src, #warn > 0 and ("\n" .. table.concat(warn, "\n")) or ""))
 
@@ -1308,7 +1309,7 @@ local function build()
   -- the game's look: the profession's card behind the header, its icon in the corner
   local L = ns.Look
   head = CreateFrame("Frame", nil, frame)
-  head:SetPoint("TOPLEFT", 6, -24); head:SetPoint("TOPRIGHT", -6, -24); head:SetHeight(100)
+  head:SetPoint("TOPLEFT", 6, -24); head:SetPoint("TOPRIGHT", -6, -24); head:SetHeight(HEAD_CARD_H)
   -- (head is only an anchor: the window draws the card, under its own text)
   head.art = frame:CreateTexture(nil, "BORDER", nil, -1)
   head.art:SetPoint("TOPLEFT", head, "TOPLEFT", 3, -3); head.art:SetPoint("BOTTOMRIGHT", head, "BOTTOMRIGHT", -3, 3)
@@ -1318,7 +1319,7 @@ local function build()
   listBg = L.Inset(frame)
 
   local prev = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-  prev:SetSize(24, 22); prev:SetPoint("TOPLEFT", 12, -30); prev:SetText("<")
+  prev:SetSize(24, 22); prev:SetPoint("TOPLEFT", 50, -38); prev:SetText("<") -- clear of the round icon
   profText = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalLarge")
   profText:SetPoint("LEFT", prev, "RIGHT", 8, 0); profText:SetWidth(150); profText:SetJustifyH("LEFT")
   local nextB = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
@@ -1334,23 +1335,8 @@ local function build()
   prev:SetScript("OnClick", function() cycle(-1) end)
   nextB:SetScript("OnClick", function() cycle(1) end)
 
-  local tl = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  tl:SetPoint("LEFT", nextB, "RIGHT", 16, 0); tl:SetText("Target")
-  targetBox = CreateFrame("EditBox", nil, frame, "InputBoxTemplate")
-  targetBox:SetSize(40, 20); targetBox:SetPoint("LEFT", tl, "RIGHT", 10, 0)
-  targetBox:SetAutoFocus(false); targetBox:SetNumeric(true); targetBox:SetMaxLetters(3)
-  local function applyTarget(self)
-    local v = tonumber(self:GetText())
-    if v and state.line then charState().targets[state.line] = math.max(2, math.min(300, v)) end
-    self:ClearFocus()
-    UI.Refresh()
-  end
-  targetBox:SetScript("OnEnterPressed", applyTarget)
-  targetBox:SetScript("OnEditFocusLost", function(self) if self:GetText() ~= "" then applyTarget(self) end end)
-  targetBox:SetScript("OnEscapePressed", function(self) self:ClearFocus(); UI.Refresh() end)
-
   modeBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-  modeBtn:SetSize(110, 22); modeBtn:SetPoint("TOPRIGHT", -14, -30)
+  modeBtn:SetSize(110, 22); modeBtn:SetPoint("TOPRIGHT", -20, -38)
   local optBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   optBtn:SetSize(64, 22); optBtn:SetPoint("RIGHT", modeBtn, "LEFT", -4, 0); optBtn:SetText("Options")
   optBtn:SetScript("OnClick", function() if ns.Options then ns.Options.Toggle() end end)
@@ -1360,13 +1346,13 @@ local function build()
     UI.Refresh()
   end)
 
-  skillBar = L.SkillBar(frame, 572, 20, true)
-  skillBar:SetPoint("TOPLEFT", 14, -60)
+  skillBar = L.SkillBar(frame, 556, 20, true) -- its frame art reaches 8 px out: clear of the card's edge
+  skillBar:SetPoint("TOPLEFT", 22, -70)
   info = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  info:SetPoint("TOPLEFT", 14, -96); info:SetPoint("RIGHT", -14, 0); info:SetJustifyH("LEFT")
+  info:SetPoint("TOPLEFT", 22, -106); info:SetPoint("RIGHT", -22, 0); info:SetJustifyH("LEFT")
   -- hovering the lines under the title: the Merchant's Favor details, when there are any
   local infoHit = CreateFrame("Frame", nil, frame)
-  infoHit:SetPoint("TOPLEFT", 14, -96); infoHit:SetPoint("RIGHT", -14, 0); infoHit:SetHeight(26)
+  infoHit:SetPoint("TOPLEFT", 22, -106); infoHit:SetPoint("RIGHT", -22, 0); infoHit:SetHeight(24)
   infoHit:EnableMouse(true)
   infoHit:SetScript("OnEnter", function(self)
     if not favorTip then return end
@@ -1383,29 +1369,43 @@ local function build()
   UI._favorTip = function() return favorTip end -- for the tests
 
   scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
-  scroll:SetPoint("TOPLEFT", 10, -142)
+  scroll:SetPoint("TOPLEFT", 10, LIST_TOP - 26) -- under the headings, inside the list's card
   -- column headings, aligned with the row columns (scroll area ends 32px from the edge)
   hRange = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  hRange:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -(32 + INSET + RANGE_X), -130)
+  hRange:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -(32 + INSET + RANGE_X), LIST_TOP - 11)
   hRange:SetWidth(RANGE_W); hRange:SetJustifyH("LEFT"); hRange:SetText("Skill")
   hRange:SetTextColor(RANGE_COLOR[1], RANGE_COLOR[2], RANGE_COLOR[3])
   -- shopping list: what "need" and "expected" mean, on the headings row
   hShop = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  hShop:SetPoint("TOPLEFT", frame, "TOPLEFT", 16 + INSET, -130); hShop:SetPoint("RIGHT", frame, "RIGHT", -(32 + INSET + EDGE + COST_W), 0)
+  hShop:SetPoint("TOPLEFT", frame, "TOPLEFT", 16 + INSET, LIST_TOP - 11); hShop:SetPoint("RIGHT", frame, "RIGHT", -(32 + INSET + EDGE + COST_W), 0)
   hShop:SetJustifyH("LEFT")
   if hShop.SetWordWrap then hShop:SetWordWrap(false) end -- one line: never runs into the list
   local hCost = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  hCost:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -(32 + INSET + EDGE), -130)
+  hCost:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -(32 + INSET + EDGE), LIST_TOP - 11)
   hCost:SetWidth(COST_W); hCost:SetJustifyH("RIGHT"); hCost:SetText("Cost")
   scroll:SetPoint("BOTTOMRIGHT", -32, 34)
   scroll.bottom = 34
   -- the list's card, drawn by the window under the list (the scroll frame is above it)
+  -- and the scroll bar in a narrow card of its own beside it
   body = CreateFrame("Frame", nil, frame)
-  body:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, -127)
-  body:SetPoint("RIGHT", frame, "RIGHT", -6, 0)
+  body:SetPoint("TOPLEFT", frame, "TOPLEFT", 6, LIST_TOP)
+  body:SetPoint("RIGHT", frame, "RIGHT", -34, 0)
   body:SetPoint("BOTTOM", scroll, "BOTTOM", 0, -5)
-  body.Show = function(self) L.ShowCard(self, true); L.Card(self, state.line, frame) end
-  body.Hide = function(self) L.ShowCard(self, false) end
+  local barCard = CreateFrame("Frame", nil, frame)
+  barCard:SetPoint("TOPLEFT", frame, "TOPRIGHT", -30, LIST_TOP)
+  barCard:SetPoint("RIGHT", frame, "RIGHT", -6, 0)
+  barCard:SetPoint("BOTTOM", scroll, "BOTTOM", 0, -5)
+  local sb = rawget(scroll, "ScrollBar")
+  if type(sb) == "table" and sb.ClearAllPoints then -- the bar's arrows just inside its card
+    sb:ClearAllPoints()
+    sb:SetPoint("TOPLEFT", scroll, "TOPRIGHT", 6, 4)
+    sb:SetPoint("BOTTOMLEFT", scroll, "BOTTOMRIGHT", 6, 15)
+  end
+  body.Show = function(self)
+    L.ShowCard(self, true); L.Card(self, state.line, frame)
+    L.ShowCard(barCard, true); L.Card(barCard, state.line, frame)
+  end
+  body.Hide = function(self) L.ShowCard(self, false); L.ShowCard(barCard, false) end
   content = CreateFrame("Frame", nil, scroll)
   content:SetSize(550, 1)
   scroll:SetScrollChild(content)

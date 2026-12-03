@@ -7,7 +7,8 @@ local Core, UI, Data = ns.Core, ns.UI, SkillRouteData
 local Mini = {}
 ns.Mini = Mini
 
-local W = 270
+local W = 286
+local P = 20 -- text inset: clear of the cards' borders
 local MAT_ROWS = 6
 local RANKS = { [75] = "Journeyman", [150] = "Expert", [225] = "Artisan" }
 local RANK_STEP = { Journeyman = 2, Expert = 3, Artisan = 4 }
@@ -183,16 +184,16 @@ local function build(parent)
   local L = ns.Look
   L.Inset(panel)
   ui.portrait = L.Portrait(panel)
-  ui.bar = L.SkillBar(panel, W - 28, 18) -- skill, cap and target
-  ui.bar:SetPoint("TOPLEFT", 14, -30)
+  ui.bar = L.SkillBar(panel, W - 32, 18) -- skill and cap
+  ui.bar:SetPoint("TOPLEFT", 16, -30)
   ui.cardStep = CreateFrame("Frame", nil, panel)
   ui.cardThen = CreateFrame("Frame", nil, panel)
   ui.head = font("GameFontDisableSmall")
   ui.cap1 = font("GameFontDisableSmall"); ui.cap1:SetText("NEXT STEP")
   ui.icon = panel:CreateTexture(nil, "ARTWORK"); ui.icon:SetSize(30, 30)
   ui.iconFrame = L.IconFrame(panel, ui.icon)
-  ui.main = font("GameFontHighlight"); ui.main:SetWidth(W - 66); ui.main:SetJustifyH("LEFT")
-  ui.sub = font("GameFontHighlightSmall"); ui.sub:SetWidth(W - 66); ui.sub:SetJustifyH("LEFT")
+  ui.main = font("GameFontHighlight"); ui.main:SetWidth(W - 2 * P - 42); ui.main:SetJustifyH("LEFT")
+  ui.sub = font("GameFontHighlightSmall"); ui.sub:SetWidth(W - 2 * P - 42); ui.sub:SetJustifyH("LEFT")
   -- clicking the step selects its recipe in the profession window
   ui.hit = CreateFrame("Button", nil, panel)
   -- click: open a recipe you know; else a waypoint to whoever teaches or sells it
@@ -225,15 +226,15 @@ local function build(parent)
   ui.mats = {}
   for i = 1, MAT_ROWS do
     local l, r = font("GameFontHighlightSmall"), font("GameFontHighlightSmall")
-    l:SetJustifyH("LEFT"); l:SetWidth(W - 110)
+    l:SetJustifyH("LEFT"); l:SetWidth(W - 2 * P - 86)
     ui.mats[i] = { l = l, r = r }
   end
-  ui.short = font("GameFontHighlightSmall"); ui.short:SetWidth(W - 90); ui.short:SetJustifyH("LEFT")
+  ui.short = font("GameFontHighlightSmall"); ui.short:SetWidth(W - 2 * P - 66); ui.short:SetJustifyH("LEFT")
   ui.buy = button("Buy", 60, function()
     if ui.plan and ui.buyStep then ui.buy:SetText(Core.BuyStep(ui.plan, ui.buyStep)) end
   end)
-  ui.after = font("GameFontHighlightSmall"); ui.after:SetWidth(W - 24); ui.after:SetJustifyH("LEFT")
-  ui.note = font("GameFontHighlightSmall"); ui.note:SetWidth(W - 24); ui.note:SetJustifyH("LEFT")
+  ui.after = font("GameFontHighlightSmall"); ui.after:SetWidth(W - 2 * P); ui.after:SetJustifyH("LEFT")
+  ui.note = font("GameFontHighlightSmall"); ui.note:SetWidth(W - 2 * P); ui.note:SetJustifyH("LEFT")
   ui.note:SetTextColor(1, 0.5, 0.25)
   -- the note is clickable too: a waypoint to whoever teaches it
   ui.noteHit = CreateFrame("Button", nil, panel)
@@ -258,11 +259,11 @@ local function build(parent)
   ui.full = button("Full route", 76, function() UI.Toggle(line) end)
   -- a gathering step: round the step's loop of nodes, with its own arrow
   ui.loop = button("Follow loop", 92, function() if ns.Loop then ns.Loop.Toggle(line) end end)
-  ui.track = font("GameFontHighlightSmall"); ui.track:SetWidth(W - 24); ui.track:SetJustifyH("LEFT")
+  ui.track = font("GameFontHighlightSmall"); ui.track:SetWidth(W - 2 * P); ui.track:SetJustifyH("LEFT")
   ui.track:SetTextColor(1, 0.35, 0.29)
   ui.cap2 = font("GameFontDisableSmall"); ui.cap2:SetText("THEN")
-  ui.then1 = font("GameFontHighlightSmall"); ui.then1:SetWidth(W - 24); ui.then1:SetJustifyH("LEFT")
-  ui.then2 = font("GameFontHighlightSmall"); ui.then2:SetWidth(W - 24); ui.then2:SetJustifyH("LEFT")
+  ui.then1 = font("GameFontHighlightSmall"); ui.then1:SetWidth(W - 2 * P); ui.then1:SetJustifyH("LEFT")
+  ui.then2 = font("GameFontHighlightSmall"); ui.then2:SetWidth(W - 2 * P); ui.then2:SetJustifyH("LEFT")
   ui.sep = panel:CreateTexture(nil, "ARTWORK")
   if ui.sep.SetColorTexture then ui.sep:SetColorTexture(1, 1, 1, 0.16) end
   ui.sep:SetHeight(1)
@@ -292,10 +293,10 @@ local function draw()
   if not (panel and panel:IsShown() and line) then return end
   local c = Core.Char()
   local plan, err, why = Core.Plan(line, c.targets[line] or 300)
-  local y = -64
-  if plan then ui.bar:Set(line, plan.skill, plan.max, plan.target); ui.bar:Show() else ui.bar:Hide() end
+  local y = -70
+  if plan then ui.bar:Set(line, plan.skill, plan.max); ui.bar:Show() else ui.bar:Hide() end
   ui.portrait:Set(ns.Look.ICON[line])
-  local stepTop = y + 8
+  local stepTop = y + 12
   for _, m in ipairs(ui.mats) do m.l:SetText(""); m.r:SetText("") end
   ui.note:SetText(""); ui.then1:SetText(""); ui.then2:SetText("")
   ui.spell, ui.allN, ui.crafts, ui.learn, ui.st, ui.plan, ui.buyStep, ui.loc, ui.missing = nil, 0, 0, nil, nil, plan, nil, nil, nil
@@ -311,12 +312,12 @@ local function draw()
   local nCraft = remind and 1 or 0
   for _, e in ipairs(entries) do if e.kind == "craft" or e.kind == "gather" then nCraft = nCraft + 1 end end
   ui.head:SetText(plan and ("%d -> %d  -  %d step%s left"):format(plan.skill, plan.target, nCraft, nCraft == 1 and "" or "s") or "")
-  place(ui.cap1, 14, y)
-  ui.head:ClearAllPoints(); ui.head:SetPoint("TOPRIGHT", -14, y)
+  place(ui.cap1, P, y)
+  ui.head:ClearAllPoints(); ui.head:SetPoint("TOPRIGHT", -P, y)
   y = y - 14
   local e = entries[1]
   local iconItem -- the step's item: its quality colour on the icon's frame
-  place(ui.icon, 12, y); place(ui.main, 48, y)
+  place(ui.icon, P, y); place(ui.main, P + 36, y)
   if not plan and why == "maxed" then
     ui.icon:SetTexture("Interface\\Icons\\Achievement_Profession_ChefHat")
     ui.main:SetText("|cff40bf40" .. err .. "|r"); ui.sub:SetText("")
@@ -355,9 +356,9 @@ local function draw()
     ui.sub:SetText(e.warn and ("|cffff4040" .. e.warn .. "|r") or ("|cff999999at skill %d|r"):format(e.at))
   end
   ui.iconFrame:SetItem(iconItem)
-  place(ui.sub, 48, y - h(ui.main) - 2)
+  place(ui.sub, P + 36, y - h(ui.main) - 2)
   local stepH = math.max(30, h(ui.main) + 2 + h(ui.sub))
-  ui.hit:ClearAllPoints(); ui.hit:SetPoint("TOPLEFT", 12, y); ui.hit:SetSize(W - 24, stepH)
+  ui.hit:ClearAllPoints(); ui.hit:SetPoint("TOPLEFT", P, y); ui.hit:SetSize(W - 2 * P, stepH)
   y = y - stepH - 6
 
   -- materials: have (bags) / needed for the rest of this step
@@ -372,7 +373,7 @@ local function draw()
       local m = ui.mats[i]
       m.l:SetText(UI.ItemName(item))
       m.r:SetText(("|cff%s%d / %d|r%s"):format(have >= need and "40bf40" or "ff6060", have, need, Mini.MatTag(item, have, need)))
-      place(m.l, 12, y); m.r:ClearAllPoints(); m.r:SetPoint("TOPRIGHT", -12, y)
+      place(m.l, P, y); m.r:ClearAllPoints(); m.r:SetPoint("TOPRIGHT", -P, y)
       y = y - 14
     end
     -- what you're short of, at AH prices (vendor items say "vendor" on their row)
@@ -393,13 +394,13 @@ local function draw()
     if shortN > 0 then
       -- the Buy button only shows at the AH: elsewhere the line uses the whole width
       local showBuy = ui.buyStep and Core.CanBuyHere()
-      ui.short:SetWidth(showBuy and (W - 90) or (W - 24))
+      ui.short:SetWidth(showBuy and (W - 2 * P - 66) or (W - 2 * P))
       ui.short:SetText(buyText or ("|cffff6060Short:|r ~%s on the AH%s"):format(UI.Money(shortCost), unpriced and " (some unpriced)" or ""))
-      place(ui.short, 12, y - 2)
+      place(ui.short, P, y - 2)
       local bk = ui.buyStep and ((ui.buyStep.spell or 0) .. ":" .. (ui.buyStep.from or 0))
       if bk ~= ui.buyKey then ui.buyKey = bk; ui.buy:SetText("Buy") end -- a new step starts at its first material
       if showBuy then
-        ui.buy:ClearAllPoints(); ui.buy:SetPoint("TOPRIGHT", -12, y + 2); ui.buy:Show()
+        ui.buy:ClearAllPoints(); ui.buy:SetPoint("TOPRIGHT", -P, y + 2); ui.buy:Show()
       end
       y = y - math.max(h(ui.short), 16) - 4
     end
@@ -412,7 +413,7 @@ local function draw()
       elseif r.out then after = UI.AfterCrafting(r.out, crafts * (r.outN or 1)) end
       if after then
         ui.after:SetText("|cff999999Afterwards:|r " .. after)
-        place(ui.after, 12, y - 2); y = y - h(ui.after) - 4
+        place(ui.after, P, y - 2); y = y - h(ui.after) - 4
       end
     end
     known = Core.IsRecipeKnown(line, ui.spell)
@@ -442,10 +443,10 @@ local function draw()
   if remind and ui.note:GetText() == "" then ui.note:SetText(Mini.SmeltReminder(plan, remind.st)) end
   ui.noteHit:Hide()
   if ui.note:GetText() ~= "" then
-    place(ui.note, 12, y - 2)
+    place(ui.note, P, y - 2)
     if ui.loc then
-      ui.noteHit:ClearAllPoints(); ui.noteHit:SetPoint("TOPLEFT", 12, y - 2)
-      ui.noteHit:SetSize(W - 24, h(ui.note)); ui.noteHit:Show()
+      ui.noteHit:ClearAllPoints(); ui.noteHit:SetPoint("TOPLEFT", P, y - 2)
+      ui.noteHit:SetSize(W - 2 * P, h(ui.note)); ui.noteHit:Show()
     end
     y = y - h(ui.note) - 4
   end
@@ -456,42 +457,42 @@ local function draw()
   local miss = gathering and e and e.kind == "gather" and ns.MapPins and ns.MapPins.TrackingMissing(line)
   if miss then
     ui.track:SetText(miss .. " is off: turn it on in the minimap's tracking menu")
-    place(ui.track, 12, y); y = y - h(ui.track) - 4
+    place(ui.track, P, y); y = y - h(ui.track) - 4
   else ui.track:SetText("") end
   for _, b in ipairs({ ui.craft1, ui.craftAll }) do if gathering then b:Hide() else b:Show() end end
   for _, b in ipairs({ ui.craft1, ui.craftAll }) do
     if ui.spell and known and ui.allN > 0 and not ui.missing then b:Enable() else b:Disable() end
   end
   ui.craftAll:SetText(ui.allN > 0 and ("Craft all (%d)"):format(ui.allN) or "Craft all")
-  ui.craft1:ClearAllPoints(); ui.craft1:SetPoint("TOPLEFT", 12, y)
+  ui.craft1:ClearAllPoints(); ui.craft1:SetPoint("TOPLEFT", P, y)
   ui.craftAll:ClearAllPoints(); ui.craftAll:SetPoint("LEFT", ui.craft1, "RIGHT", 4, 0)
-  ui.full:ClearAllPoints(); ui.full:SetPoint("TOPRIGHT", -12, y)
+  ui.full:ClearAllPoints(); ui.full:SetPoint("TOPRIGHT", -P, y)
   local loopStep = gathering and e and e.kind == "gather" and ns.Loop and ns.Loop.HasLoopsFor(e.st)
   if loopStep then
     ui.loop:SetText(ns.Loop.ButtonText(line))
-    ui.loop:ClearAllPoints(); ui.loop:SetPoint("TOPLEFT", 12, y); ui.loop:Show()
+    ui.loop:ClearAllPoints(); ui.loop:SetPoint("TOPLEFT", P, y); ui.loop:Show()
   else ui.loop:Hide() end
-  y = y - 26
+  y = y - 32
   local function card(c, top, bottom)
     c:ClearAllPoints(); c:SetPoint("TOPLEFT", 6, top); c:SetPoint("TOPRIGHT", -6, top); c:SetHeight(top - bottom)
     ns.Look.Card(c, line, panel)
   end
   card(ui.cardStep, stepTop, y)
-  y = y - 10
-  local thenTop = y + 4
+  y = y - 18
+  local thenTop = y + 12
 
   if entries[2] then
-    place(ui.cap2, 12, y); y = y - 14
-    ui.then1:SetText(entries[2].text); place(ui.then1, 12, y); y = y - h(ui.then1) - 2
-    if entries[3] then ui.then2:SetText(entries[3].text); place(ui.then2, 12, y); y = y - h(ui.then2) - 2 end
+    place(ui.cap2, P, y); y = y - 14
+    ui.then1:SetText(entries[2].text); place(ui.then1, P, y); y = y - h(ui.then1) - 2
+    if entries[3] then ui.then2:SetText(entries[3].text); place(ui.then2, P, y); y = y - h(ui.then2) - 2 end
     ui.cap2:Show()
   else ui.cap2:Hide() end
 
   y = y - 6
-  ui.sep:ClearAllPoints(); ui.sep:SetPoint("TOPLEFT", 12, y); ui.sep:SetPoint("TOPRIGHT", -12, y)
+  ui.sep:ClearAllPoints(); ui.sep:SetPoint("TOPLEFT", P, y); ui.sep:SetPoint("TOPRIGHT", -P, y)
   y = y - 6
-  place(ui.costL, 12, y)
-  ui.costR:ClearAllPoints(); ui.costR:SetPoint("TOPRIGHT", -12, y)
+  place(ui.costL, P, y)
+  ui.costR:ClearAllPoints(); ui.costR:SetPoint("TOPRIGHT", -P, y)
   if plan and plan.gather then -- no gold to spend (smelt steps included): how many nodes in all
     ui.costL:SetText(plan.fishing and "Catches in all" or "Nodes in all")
     ui.costR:SetText(("~%d"):format(math.ceil(plan.gathers or 0)))
@@ -499,7 +500,7 @@ local function draw()
     ui.costL:SetText("Left to buy")
     ui.costR:SetText(plan and UI.Money(plan.total) or "")
   end
-  y = y - 16
+  y = y - 24
   card(ui.cardThen, thenTop, y)
   panel:SetHeight(-y + 8)
 end
