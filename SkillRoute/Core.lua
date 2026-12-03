@@ -2111,10 +2111,15 @@ end
 -- is all it takes.
 local NO_SKILL = 1
 local deCache = {}
+local noDE = {} -- items whose game tooltip said "Cannot be disenchanted" (this session)
+-- the game's own word wins over the data: hidden from every disenchant line and choice
+function Core.NoDisenchant(item)
+  if item and not noDE[item] then noDE[item] = true; deCache[item] = nil; return true end
+end
 function Core.DisenchantOf(item)
   local D = Data.disenchant
   if not (D and item) then return nil end
-  if D.never and D.never[item] then return nil end
+  if noDE[item] or (D.never and D.never[item]) then return nil end
   local of = D.of and D.of[item]
   if of then return of[1], NO_SKILL end
   if deCache[item] ~= nil then return deCache[item][1], deCache[item][2], deCache[item][3] end

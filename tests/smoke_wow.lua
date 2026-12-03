@@ -2510,6 +2510,8 @@ do
   fake[900001] = { q = 2, ilvl = 38, cls = 4, sub = 2 }         -- green leather, ilvl 38 (Spirit Hunter Headdress-like)
   fake[11288] = { q = 2, ilvl = 30, cls = 2, sub = 19 }         -- a wand enchanters make: never
   fake[250001] = { q = 3, ilvl = 150, cls = 4, sub = 1 }        -- a new Forever rare no bracket covers
+  fake[217287] = { q = 2, ilvl = 45, cls = 2, sub = 19 }        -- Forever's Greater Mystic Wand (game: can't)
+  fake[900002] = { q = 2, ilvl = 38, cls = 4, sub = 2 }         -- a green the data misses; tooltip says can't
   local key, skill = Core.DisenchantOf(900001)
   local loot = SkillRouteData.disenchant.loot[key]
   local mats = {}
@@ -2517,6 +2519,10 @@ do
   assert(mats[11137] == 75 and mats[11135] == 20 and mats[11139] == 5, "ilvl 36-40: Vision Dust 75%, Greater Mystic 20%, Large Glowing 5%")
   assert(skill == 1, "Forever: no skill requirement (checked in game): " .. tostring(skill))
   assert(Core.DisenchantOf(11288) == nil, "enchanters' wands can't be disenchanted")
+  assert(Core.DisenchantOf(217287) == nil, "Forever's Greater Mystic Wand: the game's no-disenchant flag")
+  local nNever = 0
+  for _ in pairs(SkillRouteData.disenchant.never) do nNever = nNever + 1 end
+  assert(nNever > 1000, "the no-disenchant list comes from the game's item flag: " .. nNever)
   assert(select(3, Core.DisenchantOf(250001)) == true, "a new Forever rare: no guess")
   -- value: priced materials add up; one unpriced -> a lower bound, named
   local saved = { prices[11137], prices[11135], prices[11139] }
@@ -2621,6 +2627,18 @@ do
     AddDoubleLine = function() added = added + 1 end, Show = function() end, GetOwner = function() return nil end }
   TT._add(blind, "|Hitem:900001::|h[x]|h")
   assert(added > 3, "lines from the setter's link")
+  -- the game's "Cannot be disenchanted" line wins over the data
+  assert(Core.DisenchantOf(900002), "a green the data thinks disenchants")
+  local said = {}
+  _G.NoDETipTextLeft2 = { GetText = function() return "Cannot be disenchanted" end }
+  local nodeTip = { GetItem = function() return "x", "|Hitem:900002::|h[x]|h" end, NumLines = function() return 2 end,
+    GetName = function() return "NoDETip" end, AddLine = function(_, t) said[#said + 1] = t end,
+    AddDoubleLine = function(_, t) said[#said + 1] = t end, Show = function() end, GetOwner = function() return nil end }
+  TT._add(nodeTip)
+  for _, t in ipairs(said) do assert(not tostring(t):find("disenchant", 1, true), "no disenchant advice: " .. tostring(t)) end
+  assert(Core.DisenchantOf(900002) == nil, "remembered for the session")
+  _G.NoDETipTextLeft2 = nil
+  print(("no-disenchant: %d items from the game's flag; tooltip line honoured (%d other lines)"):format(nNever, #said))
   _G.TooltipDataProcessor, _G.Enum = nil, nil
   -- the value works from either price source: SkillRoute's own scan alone, or Auctionator alone
   local P, savedAuc = ns.Prices, _G.Auctionator

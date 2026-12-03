@@ -218,6 +218,21 @@ local function fromSkillRoute(tt)
   return false
 end
 
+-- The game's "Cannot be disenchanted" line on this tooltip (the item has the flag the
+-- data missed: a new item since the data was built)
+local function saysNoDisenchant(tt)
+  local want = ITEM_DISENCHANT_NOT_DISENCHANTABLE or "Cannot be disenchanted"
+  local name = tt.GetName and tt:GetName()
+  if not (name and tt.NumLines) then return false end
+  for i = 2, tt:NumLines() or 0 do
+    local fs = _G[name .. "TextLeft" .. i]
+    local t = fs and fs.GetText and fs:GetText()
+    if t and not (issecretvalue and issecretvalue(t)) and t == want then return true end
+  end
+  return false
+end
+TT._saysNoDE = saysNoDisenchant
+
 -- link: from the setter's own arguments when known (some Forever tooltips don't fill in
 -- GetItem on those paths); else asked from the tooltip.
 local function addLines(tt, link)
@@ -236,6 +251,7 @@ local function addLines(tt, link)
   local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
   local vendor = info and select(11, info(item)) or nil
   local bound = isSoulbound(tt)
+  if Core.DisenchantOf(item) and saysNoDisenchant(tt) then Core.NoDisenchant(item) end
   if enabled() then lines = TT.Lines(item, bound, vendor) end
   -- not something to disenchant: list it or sell it to a vendor?
   if not lines and sellEnabled() and not Core.DisenchantOf(item) then lines = TT.SellLines(item, bound, vendor) end

@@ -2,6 +2,12 @@
 
 ## 0.38.10 (not released yet)
 
+- **No disenchant advice for items that can't be disenchanted:** the list of such items
+  now comes from the game's own item flag (1,609 pieces of gear: enchanters' wands, PvP
+  and reputation rewards, novelty and quest gear, the "Restored" set) instead of a short
+  hand-made list that had Classic's ID for the Greater Mystic Wand. And if an item's
+  tooltip says "Cannot be disenchanted", SkillRoute believes it, even for gear newer than
+  its data.
 - **New look for the route window and mini panel**, in the game's own profession style:
   the profession's picture and round icon at the top, the game's skill bar (your skill,
   your rank's cap and your target, with 75 / 150 / 225 marks), the route split into one

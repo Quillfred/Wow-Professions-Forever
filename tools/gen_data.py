@@ -12,8 +12,8 @@ actually teaches (until confirmed, assumed learnable at its yellow skill).
 """
 import csv, json, os, sys, urllib.request, concurrent.futures as cf
 
-# weapons that can't be disenchanted: enchanters' wands (Classic 11287-11290, Forever's own)
-NEVER_DE = [11287, 11288, 11289, 11290, 247789, 249144, 249232, 249234, 249237, 249385]
+# ItemSparse Flags[0] bit: the game's "Cannot be disenchanted" (ITEM_FLAG_NO_DISENCHANT)
+ITEM_FLAG_NO_DISENCHANT = 0x8000
 # gathering professions with recipes other professions can use (Mining: smelting)
 MAKE_LINES = {186}
 PROFESSIONS = {171: "Alchemy", 164: "Blacksmithing", 333: "Enchanting", 202: "Engineering",
@@ -846,9 +846,16 @@ def main():
               "    rows = {"]
     for i in range(0, len(de_rows), 6):
         lines.append("      " + ",".join("{%d,%d,%d,%d,%d,%s}" % r for r in de_rows[i:i + 6]) + ",")
-    # can't be disenchanted although they're weapons (enchanters' wands, Classic and
-    # Forever's own). This list of facts was noted from Disenchantry, by Shadowblade.
-    lines += ["    },", "    never = {" + ",".join(f"[{i}]=true" for i in NEVER_DE) + "},", "  },"]
+    # gear the game says can't be disenchanted (enchanters' wands, PvP and reputation
+    # rewards, novelty and quest gear): its no-disenchant flag, uncommon to epic gear only
+    # (the brackets don't cover anything else)
+    never = sorted(int(r["ID"]) for r in rows(p["ItemSparse"])
+                   if 2 <= int(r["OverallQualityID"]) <= 4 and int(r["InventoryType"]) > 0
+                   and int(r["Flags_0"]) & ITEM_FLAG_NO_DISENCHANT)
+    lines += ["    },", "    never = {"]
+    for i in range(0, len(never), 12):
+        lines.append("      " + ",".join(f"[{x}]=true" for x in never[i:i + 12]) + ",")
+    lines += ["    },", "  },"]
     kpath = os.path.join(os.path.dirname(os.path.abspath(__file__)), "skinning.json")
     skin = json.load(open(kpath, encoding="utf-8")) if os.path.exists(kpath) else {}
     lines += ["  -- skinZones: [zone] = {first beast level, skinnable spawns at it, at the next level, ...}",
