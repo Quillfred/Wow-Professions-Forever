@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.38.10 (not released yet)
+## 0.38.10
 
 - **No more target box:** every route goes to 300 (targets set earlier are dropped). The
   skill bar shows your skill and your rank's cap.
