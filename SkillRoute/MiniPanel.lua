@@ -183,6 +183,7 @@ local function build(parent)
   -- cards round the next step and what follows (drawn by the panel, under its text)
   local L = ns.Look
   L.Inset(panel)
+  ui.backdrop = L.Backdrop(panel) -- the profession's own background, behind the see-through cards
   ui.portrait = L.Portrait(panel)
   ui.bar = L.SkillBar(panel, W - 32, 18) -- skill and cap
   ui.bar:SetPoint("TOPLEFT", 16, -30)
@@ -475,7 +476,7 @@ local function draw()
   y = y - 32
   local function card(c, top, bottom)
     c:ClearAllPoints(); c:SetPoint("TOPLEFT", 6, top); c:SetPoint("TOPRIGHT", -6, top); c:SetHeight(top - bottom)
-    ns.Look.Card(c, line, panel)
+    ns.Look.Card(c, line, panel, 0.45) -- see-through: the profession's background shows
   end
   card(ui.cardStep, stepTop, y)
   y = y - 18
@@ -503,6 +504,7 @@ local function draw()
   y = y - 24
   card(ui.cardThen, thenTop, y)
   panel:SetHeight(-y + 8)
+  ui.backdrop:Set(line, W - 8, -y + 8 - 28)
 end
 
 function Mini.Refresh()

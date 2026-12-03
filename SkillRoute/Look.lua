@@ -122,7 +122,7 @@ local partsOf = setmetatable({}, { __mode = "k" }) -- frame -> its card textures
 -- owner: whose textures they are (default the frame itself). A window's own text sits on
 -- the window, so its cards are drawn by the window too, round a plain anchor frame:
 -- a child frame's textures would cover the window's text.
-local function card(frame, line, owner)
+local function card(frame, line, owner, bgAlpha) -- bgAlpha: how much the card hides what is behind it
   local o = owner or frame
   local name = "profession-overview-card-" .. (KEY[line] or "tailoring") .. "-c60"
   local a = atlas(name) or atlas("profession-overview-card-tailoring-c60") or atlas("profession-overview-card-c60")
@@ -132,7 +132,7 @@ local function card(frame, line, owner)
     P.bg = o:CreateTexture(nil, "BORDER", nil, -3) -- over the window's background, under the art
     P.bg:SetPoint("TOPLEFT", frame, "TOPLEFT", 3, -3); P.bg:SetPoint("BOTTOMRIGHT", frame, "BOTTOMRIGHT", -3, 3)
   end
-  P.bg:SetColorTexture(CARD_BG[1], CARD_BG[2], CARD_BG[3], 0.96)
+  P.bg:SetColorTexture(CARD_BG[1], CARD_BG[2], CARD_BG[3], bgAlpha or 0.96)
   local E = 12              -- drawn size of the frame's edge
   local parts = {}
   if a then
@@ -191,6 +191,30 @@ function Look.Inset(frame)
   if bg.SetHorizTile then bg:SetHorizTile(false); bg:SetVertTile(false) end
   bg:SetColorTexture(INSET[1], INSET[2], INSET[3], 1)
   return bg
+end
+
+-- A panel's whole background: the profession's tall card (as in the professions window),
+-- its drawing brought out by a second, added copy. Look.Backdrop(panel) makes it;
+-- :Set(line, w, h) picks the art and crops it to the panel's size.
+function Look.Backdrop(panel)
+  local b = {}
+  for i, sl in ipairs({ -6, -5 }) do
+    local t = panel:CreateTexture(nil, "BORDER", nil, sl) -- over the window's own background, under cards
+    t:SetPoint("TOPLEFT", 4, -24); t:SetPoint("BOTTOMRIGHT", -4, 4)
+    b[i] = t
+  end
+  if b[2].SetBlendMode then b[2]:SetBlendMode("ADD") end
+  b[2]:SetAlpha(0.6)
+  function b:Set(line, w, h)
+    local key = KEY[line]
+    local ok = false
+    for _, name in ipairs(key and { "profession-background-card-" .. key .. "-c60", "profession-overview-card-generic-" .. key .. "-c60" } or {}) do
+      if Look.Cover(self[1], name, w, h) then Look.Cover(self[2], name, w, h); ok = true; break end
+    end
+    for i = 1, 2 do if ok then self[i]:Show() else self[i]:Hide() end end
+    return ok
+  end
+  return b
 end
 
 -- The profession's picture behind a header (the wide card; secondary professions only

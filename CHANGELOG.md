@@ -20,7 +20,8 @@
   card with the scroll bar in its own, split into a section per rank ("Journeyman 75-150" with what that part costs, or how
   many nodes), and
   item icons framed in their quality colour. The mini panel matches: the same skill bar,
-  the profession's icon, and cards round the next step and what follows.
+  the profession's icon, the profession's own background picture (as in the professions
+  window), and see-through cards round the next step and what follows.
   Everything uses the game's built-in art; anything your client lacks falls back to plain
   colours, and `/sr check` lists what was found.
 - **No more cut-off text:** the Buy panel is wider, so the Buy button and its price fit
