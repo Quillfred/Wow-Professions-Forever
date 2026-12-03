@@ -351,6 +351,17 @@ do
   end
   assert(heads[1] == "Expert" and UI._body(), "route has rank sections, in the list's card")
   print(("rank sections: %s"):format(table.concat(heads, ", ")))
+  -- every profession's header gets its picture: the wide card, or (First Aid, Cooking,
+  -- Fishing: only a tall card) its drawing at its own proportions
+  local box = CreateFrame("Frame")
+  local tallOnes = {}
+  for line in pairs(ns.Look.ICON) do
+    local ok, tall = ns.Look.HeaderArt(box:CreateTexture(), line, 582, 104, box:CreateTexture(), box)
+    assert(ok, "header art for " .. line)
+    if tall then tallOnes[#tallOnes + 1] = line end
+  end
+  table.sort(tallOnes)
+  assert(table.concat(tallOnes, ",") == "129,185,356", "tall art only for First Aid, Cooking, Fishing: " .. table.concat(tallOnes, ","))
   UI.Toggle() -- close
   GetProfessions, GetProfessionInfo = saved[1], saved[2]
 end

@@ -217,26 +217,58 @@ function Look.Backdrop(panel)
   return b
 end
 
--- The profession's picture behind a header (the wide card; secondary professions only
--- have a tall one, cropped). glow: a second texture, the same art added on top, so the
--- drawing (dark brown on brown in the game's art) shows behind a header's buttons.
-local function headerArt(tex, line, w, h)
-  local key = KEY[line]
-  local ok = key and ((not SECONDARY[line] and Look.Cover(tex, "profession-overview-card-" .. key .. "-c60", w, h))
-             or Look.Cover(tex, "profession-overview-card-generic-" .. key .. "-c60", w, h)
-             or Look.Cover(tex, "profession-background-card-" .. key .. "-c60", w, h))
-  if ok then tex:Show() else tex:Hide() end
-  return ok
+-- The profession's picture behind a header (box: the header frame, whose card this is).
+-- Professions with a wide card (Tailoring, Mining...) fill the header with it. First Aid,
+-- Cooking and Fishing only have a tall one: their drawing (lower right of the card) is
+-- shown at its own proportions at the header's right, on a card tinted to the art's
+-- background so it has no edge. glow: a second texture, the same art added on top, so
+-- the drawing (dark brown on brown in the game's art) shows behind the header's buttons.
+local DRAWING = { 0.25, 0.98, 0.44, 0.95 } -- where a tall card's drawing is (fractions)
+local TALL_BG = { 0.165, 0.13, 0.10 }      -- that card's background with the glow added
+local function fade(tex, on) -- a tall card's drawing fades in from the left: no edge
+  if not (tex.SetGradient and CreateColor) then return end
+  tex:SetGradient("HORIZONTAL", CreateColor(1, 1, 1, on and 0 or 1), CreateColor(1, 1, 1, 1))
 end
-function Look.HeaderArt(tex, line, w, h, glow)
-  local ok = headerArt(tex, line, w, h)
+local function picture(tex, a, box, w, h, tall)
+  tex:ClearAllPoints()
+  fade(tex, tall)
+  if not tall then
+    tex:SetPoint("TOPLEFT", box, "TOPLEFT", 3, -3); tex:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -3, 3)
+    local ar, want = a.w / a.h, w / h
+    if want > ar then
+      local keep = ar / want
+      return sub(tex, a, 0, 1, 1 - keep, 1) -- crop the top (the drawing sits low)
+    end
+    local keep = want / ar
+    return sub(tex, a, 1 - keep, 1, 0, 1)
+  end
+  local d = DRAWING
+  local dw = h * (a.w * (d[2] - d[1])) / (a.h * (d[4] - d[3])) -- its own proportions at the header's height
+  tex:SetPoint("TOPRIGHT", box, "TOPRIGHT", -3, -3); tex:SetPoint("BOTTOMRIGHT", box, "BOTTOMRIGHT", -3, 3)
+  tex:SetWidth(math.min(w, dw))
+  return sub(tex, a, d[1], d[2], d[3], d[4])
+end
+function Look.HeaderArt(tex, line, w, h, glow, box)
+  local key = KEY[line]
+  box = box or tex:GetParent()
+  local a, tall
+  if key and not SECONDARY[line] then a = atlas("profession-overview-card-" .. key .. "-c60") end
+  if not a and key then a = atlas("profession-background-card-" .. key .. "-c60"); tall = true end
+  local ok = a and picture(tex, a, box, w, h, tall) or false
+  if ok then tex:Show() else tex:Hide() end
   if glow then
-    if ok and headerArt(glow, line, w, h) then
+    if ok and picture(glow, a, box, w, h, tall) then
       if glow.SetBlendMode then glow:SetBlendMode("ADD") end
-      glow:SetAlpha(0.7)
+      glow:SetAlpha(tall and 0.5 or 0.7)
+      glow:Show()
     else glow:Hide() end
   end
-  return ok
+  local P = partsOf[box] -- the header's card: tinted to the tall art's background
+  if P and P.bg then
+    local c = (ok and tall) and TALL_BG or CARD_BG
+    P.bg:SetColorTexture(c[1], c[2], c[3], 0.96)
+  end
+  return ok, ok and tall or false
 end
 
 -- Skill bar: the professions window's bar, filled with the profession's own art.

@@ -1113,7 +1113,7 @@ local function refresh()
   local target = c.targets[line] or 300
   ns.Look.Card(head, line, frame)
   -- fixed size: the header's width reads 0 until the game has laid it out once
-  ns.Look.HeaderArt(head.art, line, 600 - 12 - 6, HEAD_CARD_H - 6, head.glow)
+  ns.Look.HeaderArt(head.art, line, 600 - 12 - 6, HEAD_CARD_H - 6, head.glow, head)
   portrait:Set(ns.Look.ICON[line])
 
   local plan, err, why = Core.Plan(line, target)
