@@ -6,6 +6,7 @@ ns.UI = UI
 
 local Data, Core = SkillRouteData, ns.Core
 local ROW_H, ROWS_PAD = 36, 4
+local HEAD_H, INSET = 30, 8 -- rank section headers; rows sit this far inside the section cards
 -- Right-hand columns: skill range (fixed position, left-aligned, blue) and cost
 -- (right-aligned at the edge), so neither moves with the other's length.
 local COST_W, RANGE_W, COL_GAP, EDGE = 100, 62, 10, 6
@@ -47,6 +48,8 @@ local function moneyShort(c)
   return math.floor(c / 10000) .. COIN.g .. " " .. (math.floor(c / 100) % 100) .. COIN.s
 end
 local YELLOW = "ffd100"
+-- the cost column (100 wide): from 100g on, gold and silver only, so it stays one line
+local function cost(c) if c and c >= 1000000 then return moneyShort(c) end return money(c) end
 
 local function icon(item, spell)
   local tex = item and ((C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(item))
@@ -159,6 +162,7 @@ local function thousands(n)
 end
 local favorTip -- the Favor note's hover lines (set when the route is drawn)
 local frame, scroll, content, info, footer, targetBox, profText, modeBtn, hRange, ahBtn, scanBtn, hShop
+local head, portrait, listBg, skillBar -- the game's look (Look.lua)
 local autoOpened = false -- opened with the profession window (so it closes with it)
 local lastPlan
 local rows = {}
@@ -176,14 +180,19 @@ local function row(i)
   if r then return r end
   r = CreateFrame("Button", nil, content)
   r:SetHeight(ROW_H)
-  r:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H)
+  r:SetPoint("TOPLEFT", 0, -(i - 1) * ROW_H) -- moved in setRow: rows grow when their detail line wraps
   r:SetPoint("RIGHT", content, "RIGHT", 0, 0)
   r.icon = r:CreateTexture(nil, "ARTWORK")
   r.icon:SetSize(26, 26)
   r.icon:SetPoint("LEFT", 4, 0)
+  r.iconFrame = ns.Look.IconFrame(r, r.icon)
   r.text = r:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   r.text:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 6, 1)
   r.text:SetPoint("RIGHT", r, "RIGHT", -(RANGE_X + RANGE_W + 6), 0)
+  r.rule = r:CreateTexture(nil, "ARTWORK") -- under a section header
+  r.rule:SetPoint("BOTTOMLEFT", 4, 2); r.rule:SetPoint("BOTTOMRIGHT", -4, 2); r.rule:SetHeight(1)
+  r.rule:SetColorTexture(0.54, 0.42, 0.23, 0.6)
+  r.rule:Hide()
   r.text:SetJustifyH("LEFT")
   r.text:SetWordWrap(false)
   r.sub = r:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
@@ -245,6 +254,18 @@ end
 local HINT = { 0.1, 1, 0.1 }
 function UI.Hint(text) GameTooltip:AddLine(text, HINT[1], HINT[2], HINT[3]) end
 local function cap(s) return (s:gsub("^%l", string.upper)) end
+-- a two-column line no wider than this; measured in the tooltip's own font
+local TIP_MAX, measure = 400, nil
+local function tipWidth(t)
+  if t == "" then return 0 end
+  if not measure and UIParent and UIParent.CreateFontString then
+    measure = UIParent:CreateFontString(nil, "OVERLAY", "GameTooltipText")
+    if measure.Hide then measure:Hide() end
+  end
+  if not (measure and measure.GetStringWidth) then return 0 end
+  measure:SetText(t)
+  return measure:GetStringWidth() or 0
+end
 function UI.AddTipLines(lines)
   local gapNext = false
   for _, l in ipairs(lines or {}) do
@@ -256,16 +277,48 @@ function UI.AddTipLines(lines)
       elseif l.header then GameTooltip:AddLine(" "); GameTooltip:AddLine(l.header, 0.2, 0.8, 1)
       elseif l.note then GameTooltip:AddLine(l.note, 0.62, 0.62, 0.62, true)
       elseif l.hint then UI.Hint(l.hint)
-      elseif l.sub then GameTooltip:AddDoubleLine("  " .. cap(l[1] or ""), l[2] or "", 0.62, 0.62, 0.62, 0.62, 0.62, 0.62)
-      else GameTooltip:AddDoubleLine(cap(l[1] or ""), l[2] or "", 1, 0.82, 0, 1, 1, 1) end
+      else
+        local label, value = (l.sub and "  " or "") .. cap(l[1] or ""), l[2] or ""
+        local lr, lg, lb = 1, 0.82, 0
+        local vr, vg, vb = 1, 1, 1
+        if l.sub then lr, lg, lb, vr, vg, vb = 0.62, 0.62, 0.62, 0.62, 0.62, 0.62 end
+        if tipWidth(label) + tipWidth(value) + 20 > TIP_MAX then
+          -- too wide for one line (a long name): label, then the value wrapped under it
+          if label:find("%S") then GameTooltip:AddLine(label, lr, lg, lb) end
+          GameTooltip:AddLine("    " .. value, vr, vg, vb, true)
+        else
+          GameTooltip:AddDoubleLine(label, value, lr, lg, lb, vr, vg, vb)
+        end
+      end
     end
   end
 end
 
+-- each row's top (rowTop[i]); a row whose detail line doesn't fit gets a second line
+local rowTop, SUB_LINE = { 0 }, 12
+local function fits(fs)
+  local w = fs.GetWidth and fs:GetWidth() or 0
+  return w <= 0 or not fs.GetStringWidth or fs:GetStringWidth() <= w + 0.5
+end
+UI._fits = fits
 local function setRow(i, opts)
   local r = row(i)
   r.icon:SetTexture(opts.icon or icon(opts.item, opts.spell))
+  -- a rank section's header: gold title, no icon, a line under it
+  r.text:ClearAllPoints()
+  if opts.header then
+    r.icon:Hide(); r.iconFrame:Hide(); r.rule:Show()
+    if r.text.SetFontObject then r.text:SetFontObject("GameFontNormalLarge") end
+    r.text:SetPoint("TOPLEFT", r, "TOPLEFT", 6, -7)
+  else
+    r.icon:Show(); r.rule:Hide()
+    r.iconFrame:SetItem(opts.item)
+    if r.text.SetFontObject then r.text:SetFontObject("GameFontNormal") end
+    r.text:SetPoint("TOPLEFT", r.icon, "TOPRIGHT", 6, 1)
+  end
+  r.text:SetPoint("RIGHT", r, "RIGHT", -(RANGE_X + RANGE_W + 6), 0)
   r.text:SetText(opts.text or "")
+  r.sub:SetWordWrap(false)
   r.sub:SetText(opts.sub or "")
   r.right:SetText(opts.right or "")
   r.range:SetText(opts.range or "")
@@ -300,6 +353,19 @@ local function setRow(i, opts)
     if opts.ahStep then r.buyBtn:Show() else r.buyBtn:Hide() end
     r.sub:SetPoint("RIGHT", r, "RIGHT", opts.ahStep and -(EDGE + 50) or -6, 0)
   end
+  -- measured once its width is final (the Buy button narrows it)
+  local h = opts.header and HEAD_H or ROW_H
+  if not fits(r.sub) then -- two lines: the whole of it, no "..."
+    r.sub:SetWordWrap(true)
+    if r.sub.SetMaxLines then r.sub:SetMaxLines(2) end
+    h = ROW_H + SUB_LINE
+  end
+  rowTop[i] = rowTop[i] or 0
+  r:SetHeight(h)
+  r:ClearAllPoints()
+  r:SetPoint("TOPLEFT", INSET, -rowTop[i])
+  r:SetPoint("RIGHT", content, "RIGHT", -INSET, 0)
+  rowTop[i + 1] = rowTop[i] + h + (opts.gapAfter or 0)
   if r.SetAlpha then r:SetAlpha(opts.later and 0.45 or 1) end -- past your character level's stop
   r:Show()
 end
@@ -525,17 +591,66 @@ end
 UI.StepTip = stepTip
 UI.AfterCrafting = function(item, n) return afterCrafting(item, n) end
 
+-- Rank sections: a header per rank the route crosses ("Journeyman  75-150", with what
+-- it costs or how many nodes), drawn as one of the game's cards round its rows.
+local RANK_OF_CAP = { [75] = "Apprentice", [150] = "Journeyman", [225] = "Expert", [300] = "Artisan" }
+local cards = {}
+local function sectionStats(plan, lo, hi)
+  local total, nodes = 0, 0
+  for _, st in ipairs(plan.steps) do
+    if st.from >= lo and st.from < hi then
+      if plan.gather then nodes = nodes + math.ceil((st.crafts or 0) - 1e-9)
+      elseif not st.credited and not st.gap then total = total + (st.cost or 0) end
+    end
+  end
+  if plan.gather then
+    return nodes > 0 and ("~%d %s"):format(nodes, plan.line == 393 and "skins" or plan.line == 356 and "catches" or "nodes") or ""
+  end
+  return total > 0 and cost(total) or ""
+end
+local function drawCards(heads, n)
+  for _, c in ipairs(cards) do c:Hide() end
+  for k, first in ipairs(heads) do
+    local last = (heads[k + 1] or (n + 1)) - 1
+    local c = cards[k]
+    if not c then
+      c = CreateFrame("Frame", nil, content)
+      if c.SetFrameLevel and content.GetFrameLevel then c:SetFrameLevel(math.max(0, (content:GetFrameLevel() or 1))) end
+      cards[k] = c
+    end
+    c:ClearAllPoints()
+    c:SetPoint("TOPLEFT", content, "TOPLEFT", 0, -(rowTop[first] - 2))
+    c:SetPoint("RIGHT", content, "RIGHT", 0, 0)
+    c:SetHeight((rowTop[last + 1] or rowTop[first]) - rowTop[first] + 4)
+    ns.Look.Card(c, state.line)
+    c:Show()
+  end
+end
+UI._cards = function() return cards end
+
 local function routeRows(plan)
   local n = 0
   local stopCap, stopNeed, stopMine = levelStop(plan)
   local later = false
+  local heads = {}
   local function add(o) n = n + 1; o.later = later; setRow(n, o) end
+  local function header(cap, lo)
+    local hi = math.min(cap, plan.target)
+    if lo >= hi then return end
+    if #heads > 0 then rowTop[n + 1] = rowTop[n + 1] + 8 end -- room between cards
+    add({ header = true, text = RANK_OF_CAP[cap] or "", range = ("%d-%d"):format(lo, hi),
+          right = "|cffd8c39a" .. sectionStats(plan, lo, hi) .. "|r" })
+    heads[#heads + 1] = n
+  end
   local trained = plan.max
   local toolShown = {}
+  rowTop[1] = 0
+  header(plan.max, plan.skill)
   for _, st in ipairs(plan.steps) do
     -- rank training needed before this step?
     while RANKS[trained] and st.from >= trained do
       local rank = RANKS[trained]
+      header(trained + 75, trained)
       if stopCap and trained == stopCap and not later then
         add({ icon = "Interface\\Icons\\Spell_Holy_BorrowedTime",
               text = ("|cffff4040After character level %d|r (you're %d)"):format(stopNeed, stopMine),
@@ -547,7 +662,7 @@ local function routeRows(plan)
       local rh = Core.RankHow(plan.line, RANK_STEP[rank]) -- visited trainer / ATT book or quest / nearest
       local p, n, loc = rh.place, rh.nPlaces, rh.loc
       local where = p and (p.zone .. (p.sub and (", " .. p.sub) or "") .. (p.x and (" (%.1f, %.1f)"):format(p.x, p.y) or ""))
-                    or Core.Where(loc)
+                    or Core.WhereShort(loc)
       local travelOf = function(l) local t = l and Core.TravelText(l); return t and t:gsub("^about ", "~"):gsub(" away", "") end
       local needLvl, myLvl = Core.RankLevelShort(plan.line, RANK_STEP[rank])
       local lvlWarn = needLvl and ("  |cffff4040needs character level %d (you're %d)|r"):format(needLvl, myLvl) or ""
@@ -584,9 +699,9 @@ local function routeRows(plan)
               text = ("|cffffd100%s %s|r"):format(book.owned and "Read" or "Buy", book.name),
               sub = ("Teaches %s, needed past %d"):format(rank, trained)
                     .. ((book.skill and book.skill < trained and not book.owned) and (", buy from skill %d"):format(book.skill) or "")
-                    .. (bl and ("  -  from %s, %s"):format(bl.npc, Core.Where(bl) or "?") or ("  -  " .. (book.where or "in your bags")))
+                    .. (bl and ("  -  from %s, %s"):format(bl.npc, Core.WhereShort(bl) or "?") or ("  -  " .. (book.where or "in your bags")))
                     .. lvlWarn,
-              range = tostring(trained), right = (not book.owned and book.price) and money(book.price) or nil,
+              range = tostring(trained), right = (not book.owned and book.price) and cost(book.price) or nil,
               tipTitle = book.name, tip = tip, waypoint = bl })
       elseif quest then
         local ql = quest.loc
@@ -770,7 +885,7 @@ local function routeRows(plan)
                         .. (pt.repFaction and ("  -  |cffff8040needs %s with %s|r"):format(
                               RANK_NAMES[pt.repRank] or "?", Data.factions[pt.repFaction] or "?") or "")
                         .. (pt.price and "  -  AH" or "  -  not on the AH in your last scan"),
-                  right = pt.price and money(pt.price) or "" })
+                  right = pt.price and cost(pt.price) or "" })
           end
         end
       end
@@ -781,9 +896,10 @@ local function routeRows(plan)
             text = ("|cff%s~%d|r x %s"):format(COLORS[st.color] or "ffffff", math.ceil(st.crafts - 1e-9), st.name),
             sub = mats(st.spell, plan.line) .. learn,
             range = ("%d-%d"):format(st.from, st.to),
-            right = st.credited and "|cff808080counted later|r" or money(st.cost) })
+            right = st.credited and "|cff808080counted later|r" or cost(st.cost) })
     end
   end
+  drawCards(heads, n)
   return n
 end
 
@@ -843,7 +959,7 @@ local function craftedRows(plan, add)
     add({ item = x.item, tip = tip,
           text = ("%s %d x %s"):format(ACTION[a.best], x.count, itemName(x.item)),
           sub = "each: " .. table.concat(parts, "  -  "),
-          right = money(a.bestValue * x.count) })
+          right = cost(a.bestValue * x.count) })
   end
 end
 
@@ -932,7 +1048,7 @@ local function shoppingRows(plan)
                   (b.expected and b.expected < b.need) and (" (~%d expected)"):format(b.expected) or "",
                   b.have, (b.alts or 0) > 0 and (" |cff40bf40(+%d on alts)|r"):format(b.alts) or "",
                   #tags > 0 and ("  -  " .. table.concat(tags, ", ")) or ""),
-          right = b.favor and ("|cffffd100%d Favor|r"):format(b.favor) or b.price and money(b.price * b.buy) or money(nil),
+          right = b.favor and ("|cffffd100%d Favor|r"):format(b.favor) or b.price and cost(b.price * b.buy) or money(nil),
           tipTitle = loc and b.name or nil, tip = tip, waypoint = loc })
     end
   end
@@ -999,6 +1115,7 @@ local function refresh()
     profText:SetText("No crafting profession")
     info:SetText("Learn a crafting profession first.")
     for _, r in ipairs(rows) do r:Hide() end
+    drawCards({}, 0); skillBar:Hide()
     footer:SetText("")
     return
   end
@@ -1010,12 +1127,16 @@ local function refresh()
   state.line, c.lastLine = line, line
   profText:SetText(Data.professions[line].name)
   local target = c.targets[line] or 300
+  ns.Look.Card(head, line)
+  ns.Look.HeaderArt(head.art, line, (head:GetWidth() or 588) - 6, 96)
+  portrait:Set(ns.Look.ICON[line])
   if not targetBox:HasFocus() then targetBox:SetText(tostring(target)) end
 
   local plan, err, why = Core.Plan(line, target)
   if not plan then
     info:SetText(why == "maxed" and ("|cff40bf40" .. err .. "|r") or err)
     for _, r in ipairs(rows) do r:Hide() end -- not the last profession's route
+    drawCards({}, 0); skillBar:Hide()
     footer:SetText("")
     return
   end
@@ -1096,14 +1217,16 @@ local function refresh()
   end
   local fb = Data.favor and Core.FavorBalance() or 0
   if fb > 0 then src = src .. ("   -   %d Favor"):format(fb) end
-  info:SetText(("Skill %d/%d  ->  %d   -   %s%s"):format(plan.skill, plan.max, plan.target, src,
-    #warn > 0 and ("\n" .. table.concat(warn, "\n")) or ""))
+  skillBar:Set(line, plan.skill, plan.max, plan.target)
+  skillBar:Show()
+  info:SetText(("Prices: %s%s"):format(src, #warn > 0 and ("\n" .. table.concat(warn, "\n")) or ""))
 
   lastPlan = plan
   UI.UpdateButtons()
+  if state.mode ~= "route" then drawCards({}, 0) end
   local n = state.mode == "route" and routeRows(plan) or shoppingRows(plan)
   for i = n + 1, #rows do rows[i]:Hide() end
-  content:SetHeight(math.max(1, n * ROW_H + ROWS_PAD))
+  content:SetHeight(math.max(1, (rowTop[n + 1] or n * ROW_H) + ROWS_PAD))
   modeBtn:SetText(state.mode == "route" and "Shopping list" or "Route")
   if state.mode == "route" then hRange:Show(); hShop:Hide()
   else
@@ -1191,7 +1314,7 @@ end
 
 local function build()
   frame = CreateFrame("Frame", "SkillRouteFrame", UIParent, "BasicFrameTemplateWithInset")
-  frame:SetSize(600, 560)
+  frame:SetSize(600, 590)
   UI.Draggable(frame, "routePos")
   frame:SetClampedToScreen(true)
   frame:SetScript("OnShow", function() Core.InvalidatePatterns(); UI.Refresh() end)
@@ -1200,6 +1323,18 @@ local function build()
   local title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
   title:SetPoint("TOP", 0, -5)
   title:SetText("SkillRoute")
+  -- the game's look: the profession's card behind the header, its icon in the corner
+  local L = ns.Look
+  head = CreateFrame("Frame", nil, frame)
+  head:SetPoint("TOPLEFT", 6, -24); head:SetPoint("TOPRIGHT", -6, -24); head:SetHeight(102)
+  if head.SetFrameLevel and frame.GetFrameLevel then head:SetFrameLevel(frame:GetFrameLevel() or 1) end
+  head.art = head:CreateTexture(nil, "BACKGROUND", nil, -6)
+  head.art:SetPoint("TOPLEFT", 3, -3); head.art:SetPoint("BOTTOMRIGHT", -3, 3)
+  if head.art.SetAlpha then head.art:SetAlpha(0.9) end
+  portrait = L.Portrait(frame)
+  listBg = frame:CreateTexture(nil, "BACKGROUND", nil, -7) -- the list's brown, not black
+  listBg:SetPoint("TOPLEFT", 4, -128); listBg:SetPoint("BOTTOMRIGHT", -4, 4)
+  listBg:SetColorTexture(0.17, 0.125, 0.08, 1)
 
   local prev = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   prev:SetSize(24, 22); prev:SetPoint("TOPLEFT", 12, -30); prev:SetText("<")
@@ -1244,11 +1379,13 @@ local function build()
     UI.Refresh()
   end)
 
+  skillBar = L.SkillBar(frame, 572, 20, true)
+  skillBar:SetPoint("TOPLEFT", 14, -60)
   info = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-  info:SetPoint("TOPLEFT", 14, -60); info:SetPoint("RIGHT", -14, 0); info:SetJustifyH("LEFT")
+  info:SetPoint("TOPLEFT", 14, -96); info:SetPoint("RIGHT", -14, 0); info:SetJustifyH("LEFT")
   -- hovering the lines under the title: the Merchant's Favor details, when there are any
   local infoHit = CreateFrame("Frame", nil, frame)
-  infoHit:SetPoint("TOPLEFT", 14, -60); infoHit:SetPoint("RIGHT", -14, 0); infoHit:SetHeight(36)
+  infoHit:SetPoint("TOPLEFT", 14, -96); infoHit:SetPoint("RIGHT", -14, 0); infoHit:SetHeight(26)
   infoHit:EnableMouse(true)
   infoHit:SetScript("OnEnter", function(self)
     if not favorTip then return end
@@ -1265,19 +1402,19 @@ local function build()
   UI._favorTip = function() return favorTip end -- for the tests
 
   scroll = CreateFrame("ScrollFrame", nil, frame, "UIPanelScrollFrameTemplate")
-  scroll:SetPoint("TOPLEFT", 10, -112)
+  scroll:SetPoint("TOPLEFT", 10, -142)
   -- column headings, aligned with the row columns (scroll area ends 32px from the edge)
   hRange = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  hRange:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -(32 + RANGE_X), -98)
+  hRange:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -(32 + INSET + RANGE_X), -130)
   hRange:SetWidth(RANGE_W); hRange:SetJustifyH("LEFT"); hRange:SetText("Skill")
   hRange:SetTextColor(RANGE_COLOR[1], RANGE_COLOR[2], RANGE_COLOR[3])
   -- shopping list: what "need" and "expected" mean, on the headings row
   hShop = frame:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
-  hShop:SetPoint("TOPLEFT", frame, "TOPLEFT", 16, -98); hShop:SetPoint("RIGHT", frame, "RIGHT", -(32 + EDGE + COST_W), 0)
+  hShop:SetPoint("TOPLEFT", frame, "TOPLEFT", 16 + INSET, -130); hShop:SetPoint("RIGHT", frame, "RIGHT", -(32 + INSET + EDGE + COST_W), 0)
   hShop:SetJustifyH("LEFT")
   if hShop.SetWordWrap then hShop:SetWordWrap(false) end -- one line: never runs into the list
   local hCost = frame:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
-  hCost:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -(32 + EDGE), -98)
+  hCost:SetPoint("TOPRIGHT", frame, "TOPRIGHT", -(32 + INSET + EDGE), -130)
   hCost:SetWidth(COST_W); hCost:SetJustifyH("RIGHT"); hCost:SetText("Cost")
   scroll:SetPoint("BOTTOMRIGHT", -32, 34)
   scroll.bottom = 34

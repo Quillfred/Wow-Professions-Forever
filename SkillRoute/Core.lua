@@ -893,6 +893,8 @@ function Core.Where(loc)
   if w and loc.note then w = w .. " - |cffff8040" .. loc.note .. "|r" end
   return w
 end
+-- where, without the NPC's note (rows: the note is in the tooltip)
+function Core.WhereShort(loc) return whereRaw(loc) end
 whereRaw = function(loc)
   if not loc then return nil end
   if loc.zone and loc.x then return ("%s (%.1f, %.1f)"):format(loc.zone, loc.x, loc.y) end

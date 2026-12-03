@@ -11,7 +11,8 @@ local Core, UI = ns.Core, ns.UI
 local BP = {}
 ns.BuyPanel = BP
 
-local W, ROWS = 330, 10
+local W, ROWS = 380, 10
+local BTN_W = 140 -- fits "Buy 99g 99s 99c"
 local panel
 local rows = {}
 local items = {}      -- { item, name, qty, state, total, unit, quotedAt, err }
@@ -158,7 +159,7 @@ function BP.ListingFound(i, r)
   if not x or x.state ~= "quoting" then return end
   x.listing = { id = r.auctionID, price = r.buyoutAmount, q = r.quantity }
   x.state, x.total, x.unit, x.quotedAt = "quoted", r.buyoutAmount, math.floor(r.buyoutAmount / r.quantity), GetTime()
-  if x.expect and x.expect > 0 and x.unit > x.expect * 1.5 then x.warn = "much more than expected" end
+  if x.expect and x.expect > 0 and x.unit > x.expect * 1.5 then x.warn = "well above usual" end
   BP.Refresh()
 end
 
@@ -194,7 +195,7 @@ local function buy(i)
     C_Timer.After(4, function()
       if x.state ~= "buying" or x.listing ~= l then return end
       if before and GetMoney and GetMoney() <= before - l.price then listingBought(i)
-      else x.state, x.err, busy = "failed", "not bought (someone may have bought it first)", nil; BP.Refresh() end
+      else x.state, x.err, busy = "failed", "someone bought it first", nil; BP.Refresh() end
     end)
     return
   end
@@ -238,12 +239,12 @@ local function build()
     local r = {}
     local y = -32 - (i - 1) * 34
     r.name = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
-    r.name:SetPoint("TOPLEFT", 12, y); r.name:SetWidth(W - 130); r.name:SetJustifyH("LEFT")
+    r.name:SetPoint("TOPLEFT", 12, y); r.name:SetWidth(W - BTN_W - 30); r.name:SetJustifyH("LEFT")
     r.info = panel:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
-    r.info:SetPoint("TOPLEFT", 12, y - 15); r.info:SetWidth(W - 130); r.info:SetJustifyH("LEFT")
+    r.info:SetPoint("TOPLEFT", 12, y - 15); r.info:SetWidth(W - BTN_W - 30); r.info:SetJustifyH("LEFT")
     if r.info.SetWordWrap then r.info:SetWordWrap(false) end -- one line: never runs into the next row
     r.btn = CreateFrame("Button", nil, panel, "UIPanelButtonTemplate")
-    r.btn:SetSize(110, 22); r.btn:SetPoint("TOPRIGHT", -10, y - 3)
+    r.btn:SetSize(BTN_W, 22); r.btn:SetPoint("TOPRIGHT", -10, y - 3)
     r.btn:SetScript("OnClick", function() click(page + i) end)
     rows[i] = r
   end
@@ -308,7 +309,7 @@ f:SetScript("OnEvent", function(_, ev, a, b)
   end
   if ev == "COMMODITY_PRICE_UPDATED" then -- (unitPrice, totalPrice): a new quote, to be clicked again
     x.state, x.unit, x.total, x.quotedAt = "quoted", a, b, GetTime()
-    if x.expect and x.expect > 0 and a and a > x.expect * 1.5 then x.warn = "much more than expected" end
+    if x.expect and x.expect > 0 and a and a > x.expect * 1.5 then x.warn = "well above usual" end
   elseif ev == "COMMODITY_PRICE_UNAVAILABLE" then -- not a commodity (a rod, a pattern), or none listed
     if canBuyListings() then
       x.kind = "item" -- buy it one listing at a time

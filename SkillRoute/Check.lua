@@ -112,6 +112,12 @@ function Core.Check()
       MP.providerMissing and (" (the map's own pins unavailable: " .. MP.providerMissing .. ")") or ""))
   end
 
+  if ns.Look then -- the game's profession art the windows use (plain colours where missing)
+    local have, of, miss = ns.Look.Report()
+    line(("%s window art: %d of %d found%s"):format(have == of and OK or WARN, have, of,
+      #miss > 0 and (" (missing: " .. table.concat(miss, ", ") .. ")") or ""))
+  end
+
   local err = SkillRouteDB and SkillRouteDB.lastError
   local when = SkillRouteDB and SkillRouteDB.lastErrorTime and date and date("%Y-%m-%d %H:%M", SkillRouteDB.lastErrorTime)
   line(err and ("|cffff4040last error|r (v%s%s): %s"):format(SkillRouteDB.lastErrorVersion or "?",

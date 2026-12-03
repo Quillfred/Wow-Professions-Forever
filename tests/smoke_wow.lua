@@ -7,35 +7,171 @@ local function coins(t)
        :gsub("|TInterface\\MoneyFrame\\UI%-CopperIcon[^|]*|t", "c")
   return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
 end
+-- Text fit: with the game font's widths (tools/font_metrics.py -> git-ignored .external),
+-- every text the run sets is measured against the space it has. Skipped without the file.
+local fit = { widths = nil, over = {}, wraps = {}, unsized = {} }
+do
+  local ok, w = pcall(dofile, ".external/fonts/friz_widths.lua")
+  if ok then fit.widths = w end
+end
+local FONT = { GameFontNormal = 12, GameFontHighlight = 12, GameFontHighlightSmall = 10, GameFontNormalSmall = 10,
+               GameFontDisableSmall = 10, GameFontNormalLarge = 16, GameFontHighlightLarge = 16, tooltip = 12, tipHeader = 14, GameTooltipText = 12 }
+fit.FONT = FONT
+-- width in UI units of text at a font size: colour codes dropped, |T..|t icons as drawn
+function fit.width(text, size)
+  if not fit.widths then return 0 end
+  local w = 0
+  text = tostring(text):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+  text = text:gsub("|T[^|]*|t", function(t)
+    local h, iw, x = t:match("^|T[^:|]*:(%-?%d+):?(%-?%d*):?(%-?%d*)")
+    h = tonumber(h) or 0; if h == 0 then h = size end
+    iw = tonumber(iw) or 0; if iw == 0 then iw = h end
+    w = w + iw + math.max(0, tonumber(x) or 0)
+    return ""
+  end)
+  local longest = 0
+  for line in (text .. "\n"):gmatch("(.-)\n") do
+    local lw = 0
+    for ch in line:gmatch("[%z\1-\127\194-\244][\128-\191]*") do
+      local c = ch:byte(1)
+      if #ch == 2 then c = (ch:byte(1) % 32) * 64 + ch:byte(2) % 64
+      elseif #ch == 3 then c = (ch:byte(1) % 16) * 4096 + (ch:byte(2) % 64) * 64 + ch:byte(3) % 64 end
+      lw = lw + (fit.widths[c] or 0.6) * size
+    end
+    longest = math.max(longest, lw)
+  end
+  return w + longest
+end
+local function where(level)
+  local i = debug.getinfo(level, "Sl")
+  return i and (i.short_src:gsub("^.*SkillRoute/", "") .. ":" .. i.currentline) or "?"
+end
+-- horizontal layout from SetPoint/SetSize, for texts sized by their anchors
+local H = { LEFT = 0, TOPLEFT = 0, BOTTOMLEFT = 0, RIGHT = 1, TOPRIGHT = 1, BOTTOMRIGHT = 1, CENTER = 0.5, TOP = 0.5, BOTTOM = 0.5 }
+local function edges(o, depth)
+  depth = (depth or 0) + 1
+  if depth > 30 or type(o) ~= "table" then return nil end
+  local pts, w = rawget(o, "pts") or {}, rawget(o, "width")
+  local l, r
+  for _, p in ipairs(pts) do
+    local rel = p.rel or rawget(o, "parent")
+    local rl, rr = edges(rel, depth)
+    if rl then
+      local x = rl + (rr - rl) * (H[p.relPoint] or 0) + p.x
+      local side = H[p.point] or 0
+      if side == 0 then l = x elseif side == 1 then r = x elseif w then l = x - w / 2; r = x + w / 2 end
+    end
+  end
+  if #pts == 0 then
+    local par = rawget(o, "parent")
+    local pl = par and edges(par, depth)
+    l = pl or 0
+  end
+  if l and not r and w then r = l + w end
+  if r and not l and w then l = r - w end
+  if l and r then return l, r end
+  return nil
+end
+fit.edges = edges
+-- the wrap setting changed after the text was set: judge the text again
+function fit.recheck(o)
+  local k = rawget(o, "fitKey")
+  if k then fit.over[k] = nil; fit.wraps[k] = nil; fit.note(o, rawget(o, "text")) end
+end
+function fit.note(o, v)
+  if not (fit.widths and type(v) == "string" and v ~= "") then return end
+  local kind, tw = rawget(o, "fitKind"), rawget(o, "width")
+  if kind and not tw then local l, r = edges(o); tw = l and r - l end
+  if kind and (not tw or tw <= 0) and os.getenv("FIT_UNSIZED") then
+    local site = rawget(o, "site") or "?"
+    local w = fit.width(v, kind == "btn" and 12 or (FONT[rawget(o, "font") or ""] or 12))
+    if w > (fit.unsized[site] or {0})[1] then fit.unsized[site] = { w, v } end
+  end
+  if not kind or not tw or tw <= 0 then return end
+  local size = kind == "btn" and 12 or (FONT[rawget(o, "font") or ""] or 12)
+  local w = fit.width(v, size)
+  local room = kind == "btn" and tw - (tw < 40 and 6 or 14) or tw
+  local key = rawget(o, "site") .. " | " .. v
+  rawset(o, "fitKey", key)
+  local maxl = rawget(o, "maxLines")
+  if maxl and maxl > 1 and not rawget(o, "nowrap") then
+    if w > room * maxl * 0.95 then fit.over[key] = ("%d-line text needs ~%d lines (width %d)"):format(maxl, math.ceil(w / room), room) end
+    return
+  end
+  if kind == "btn" or rawget(o, "nowrap") then
+    if w > room + 0.5 then fit.over[key] = ("%s needs %d, has %d"):format(kind == "btn" and "button" or "one-line text", w, room) end
+  elseif w > room + 0.5 then
+    fit.wraps[key] = ("wraps to ~%d lines (width %d)"):format(math.ceil(w / room), room)
+  end
+end
 local function stubObj()
   local o = { shown = false, text = "" }
   return setmetatable(o, { __index = function(t, k)
     if k == "IsShown" then return function(self) return self.shown end end
     if k == "Show" then return function(self) self.shown = true; if self.onShow then self.onShow(self) end end end
     if k == "Hide" then return function(self) self.shown = false; if self.OnHide then self.OnHide(self) end end end
-    if k == "SetText" then return function(self, v) self.text = v end end
+    if k == "SetText" then return function(self, v) self.text = v; fit.note(self, v) end end
+    if k == "SetSize" then return function(self, w, h) rawset(self, "width", w); rawset(self, "height", h) end end
+    if k == "SetPoint" then return function(self, point, a, b, c, d)
+      local pts = rawget(self, "pts") or {}; rawset(self, "pts", pts)
+      local rel, relPoint, x
+      if type(a) == "table" then rel, relPoint, x = a, (type(b) == "string" and b or point), (type(b) == "string" and c or b)
+      elseif type(a) == "string" then relPoint, x = a, b
+      else relPoint, x = point, a end
+      for i = #pts, 1, -1 do if pts[i].point == point then table.remove(pts, i) end end
+      pts[#pts + 1] = { point = point, rel = rel, relPoint = relPoint, x = tonumber(x) or 0 }
+      if rawget(self, "fitKey") then fit.recheck(self) end
+    end end
+    if k == "GetWidth" then return function(self) local l, r = fit.edges(self); return (l and r - l) or rawget(self, "width") or 0 end end
+    if k == "GetStringWidth" then return function(self)
+      return fit.width(rawget(self, "text") or "", FONT[rawget(self, "font") or ""] or 12) end end
+    if k == "ClearAllPoints" then return function(self) rawset(self, "pts", {}) end end
+    if k == "SetAllPoints" then return function(self, rel)
+      rawset(self, "pts", { { point = "TOPLEFT", rel = rel, relPoint = "TOPLEFT", x = 0 }, { point = "BOTTOMRIGHT", rel = rel, relPoint = "BOTTOMRIGHT", x = 0 } }) end end
+    if k == "SetWordWrap" then return function(self, on) rawset(self, "nowrap", not on); if on then fit.recheck(self) end end end
+    if k == "SetMaxLines" then return function(self, n) rawset(self, "maxLines", n); if n == 1 then rawset(self, "nowrap", true) else fit.recheck(self) end end end
     if k == "GetText" then return function(self) return self.text end end
     if k == "RegisterForClicks" then return function() end end
     if k == "SetAlpha" then return function(self, a) rawset(self, "alpha", a) end end
     if k == "SetWidth" then return function(self, w) rawset(self, "width", w) end end
     if k == "SetScript" then return function(self, n, f) if n == "OnShow" then self.onShow = f end; self[n] = f end end
     if k == "RegisterEvent" then return function(self, ev) local e = rawget(self, "events") or {}; rawset(self, "events", e); e[ev] = true end end
-    if k == "CreateTexture" then return function() return stubObj() end end
-    if k == "CreateFontString" then return function() local o = stubObj(); texts[#texts + 1] = o; return o end end
+    if k == "CreateTexture" then return function(self) local o = stubObj(); rawset(o, "parent", self); return o end end
+    if k == "CreateMaskTexture" then return function(self) local o = stubObj(); rawset(o, "parent", self); return o end end
+    if k == "CreateFontString" then return function(t, _, _, font)
+      local o = stubObj(); texts[#texts + 1] = o
+      rawset(o, "parent", t); rawset(o, "fitKind", "fs"); rawset(o, "font", font); rawset(o, "site", where(3))
+      return o end end
     return function() end
   end })
 end
 local frames = {}
-_G.CreateFrame = function() local f = stubObj(); f.shown = true; frames[#frames + 1] = f; return f end -- WoW: new frames start shown
+_G.CreateFrame = function(kind, _, parent, template)
+  local f = stubObj(); f.shown = true; frames[#frames + 1] = f -- WoW: new frames start shown
+  rawset(f, "parent", parent)
+  if kind == "Button" and template == "UIPanelButtonTemplate" then rawset(f, "fitKind", "btn"); rawset(f, "site", where(3)) end
+  return f
+end -- WoW: new frames start shown
 _G.UIParent, _G.UISpecialFrames, _G.SlashCmdList = stubObj(), {}, {}
+rawset(UIParent, "width", 1920) -- the screen, for texts laid out from its edges
 _G.tinsert = table.insert
 _G.GameTooltip = stubObj()
 -- every tooltip line the run shows: none names a website or another addon (checked at the end)
 local tipText = {}
+-- tooltip lines that don't wrap make the tooltip as wide as they are: none wider than this
+local TIP_MAX = 400
 for _, m in ipairs({ "SetText", "AddLine", "AddDoubleLine" }) do
-  rawset(GameTooltip, m, function(_, a, b)
+  rawset(GameTooltip, m, function(_, a, b, ...)
     if type(a) == "string" then tipText[#tipText + 1] = a end
     if m == "AddDoubleLine" and type(b) == "string" then tipText[#tipText + 1] = b end
+    if fit.widths and type(a) == "string" then
+      local wrap = m == "AddLine" and select(3, ...) -- AddLine(text, r, g, b, wrap): b is r
+      if m == "SetText" then wrap = select(4, ...) end
+      local w = m == "AddDoubleLine" and fit.width(a, 12) + fit.width(b or "", 12) + 20
+                or fit.width(a, m == "SetText" and 14 or 12)
+      if not wrap and w > TIP_MAX then fit.over[where(3) .. " | tooltip: " .. a .. (m == "AddDoubleLine" and (" || " .. tostring(b)) or "")] =
+        ("tooltip line %d wide"):format(w) end
+    end
   end)
 end
 _G.C_Timer = { After = function(_, f) f() end }
@@ -207,6 +343,16 @@ do
   end
   assert(found, "route shows a 'Craft 1 x Runed ... Rod' row")
   print("route row: " .. found:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+  -- rank sections: a header per rank ("Expert" at 130 of 225), each drawn as a card
+  local heads = {}
+  for _, t in ipairs(texts) do
+    local s = rawget(t, "text")
+    if s == "Expert" or s == "Artisan" or s == "Journeyman" then heads[#heads + 1] = s end
+  end
+  local shown = 0
+  for _, c in ipairs(UI._cards()) do if rawget(c, "shown") ~= false then shown = shown + 1 end end
+  assert(heads[1] == "Expert" and shown >= 1, "route has rank sections with cards")
+  print(("rank sections: %s; %d card(s)"):format(table.concat(heads, ", "), shown))
   UI.Toggle() -- close
   GetProfessions, GetProfessionInfo = saved[1], saved[2]
 end
@@ -3540,5 +3686,27 @@ do
     end
   end
   print(("tooltips: %d lines, screen: %d texts; none naming a website or another addon"):format(nTip, #tipText - nTip))
+end
+
+-- text fit report (with the game font's widths)
+if fit.widths then
+  local n = 0
+  local keys = {}
+  for k in pairs(fit.over) do keys[#keys + 1] = k end
+  table.sort(keys)
+  for _, k in ipairs(keys) do n = n + 1; print("TEXT FIT: " .. coins(k):gsub("\n", " / ") .. "  -> " .. fit.over[k]) end
+  if os.getenv("FIT_WRAPS") then
+    local wk = {}
+    for k in pairs(fit.wraps) do wk[#wk + 1] = k end
+    table.sort(wk)
+    for _, k in ipairs(wk) do print("WRAPS: " .. coins(k):gsub("\n", " / ") .. "  -> " .. fit.wraps[k]) end
+  end
+  if os.getenv("FIT_UNSIZED") then
+    for site, x in pairs(fit.unsized) do print(("UNSIZED %s  %d  %s"):format(site, x[1], coins(x[2]):gsub("\n", " / "))) end
+  end
+  print(("text fit: %d texts overflow"):format(n))
+  assert(n == 0, "texts overflow their space (see TEXT FIT lines)")
+else
+  print("text fit: skipped (run tools/font_metrics.py for the game font's widths)")
 end
 print("SMOKE TEST PASSED")

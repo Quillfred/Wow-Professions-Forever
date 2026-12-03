@@ -130,6 +130,7 @@ local function build()
   header:SetScript("OnLeave", function() GameTooltip:Hide() end)
   title = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
   title:SetPoint("TOPLEFT", 0, -2); title:SetJustifyH("LEFT")
+  title:SetWidth(W - 24); title:SetWordWrap(false) -- one line, clear of the fold button
   fold = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   fold:SetSize(18, 16); fold:SetPoint("TOPRIGHT", 0, 0)
   fold:SetScript("OnClick", function() S().trackerFolded = not S().trackerFolded or nil; T.Refresh() end)

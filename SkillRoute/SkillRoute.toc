@@ -17,6 +17,7 @@ Planner.lua
 Core.lua
 Prices.lua
 Arrow.lua
+Look.lua
 UI.lua
 MiniPanel.lua
 Tracker.lua

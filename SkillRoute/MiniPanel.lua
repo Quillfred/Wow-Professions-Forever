@@ -178,7 +178,9 @@ local function build(parent)
     if btn == "RightButton" then SkillRouteDB.settings.miniPos = nil; dock(parent) end
   end)
   local title = font("GameFontHighlight"); title:SetPoint("TOP", 0, -5); title:SetText("SkillRoute")
-  ui.head = font("GameFontDisableSmall"); ui.head:SetPoint("TOPRIGHT", -12, -30)
+  ui.bar = ns.Look.SkillBar(panel, W - 24, 14) -- the game's skill bar: skill, cap and target
+  ui.bar:SetPoint("TOPLEFT", 12, -29)
+  ui.head = font("GameFontDisableSmall"); ui.head:SetPoint("TOPRIGHT", -12, -49)
   ui.cap1 = font("GameFontDisableSmall"); ui.cap1:SetText("NEXT STEP")
   ui.icon = panel:CreateTexture(nil, "ARTWORK"); ui.icon:SetSize(30, 30)
   ui.main = font("GameFontHighlight"); ui.main:SetWidth(W - 66); ui.main:SetJustifyH("LEFT")
@@ -282,7 +284,8 @@ local function draw()
   if not (panel and panel:IsShown() and line) then return end
   local c = Core.Char()
   local plan, err, why = Core.Plan(line, c.targets[line] or 300)
-  local y = -30
+  local y = -49
+  if plan then ui.bar:Set(line, plan.skill, plan.max, plan.target); ui.bar:Show() else ui.bar:Hide() end
   for _, m in ipairs(ui.mats) do m.l:SetText(""); m.r:SetText("") end
   ui.note:SetText(""); ui.then1:SetText(""); ui.then2:SetText("")
   ui.spell, ui.allN, ui.crafts, ui.learn, ui.st, ui.plan, ui.buyStep, ui.loc, ui.missing = nil, 0, 0, nil, nil, plan, nil, nil, nil

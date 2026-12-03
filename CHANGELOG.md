@@ -2,6 +2,18 @@
 
 ## 0.38.10 (not released yet)
 
+- **New look for the route window and mini panel**, in the game's own profession style:
+  the profession's picture and round icon at the top, the game's skill bar (your skill,
+  your rank's cap and your target, with 75 / 150 / 225 marks), the route split into one
+  card per rank ("Journeyman 75-150" with what that part costs, or how many nodes), and
+  item icons framed in their quality colour. The mini panel gets the same skill bar.
+  Everything uses the game's built-in art; anything your client lacks falls back to plain
+  colours, and `/sr check` lists what was found.
+- **No more cut-off text:** the Buy panel is wider, so the Buy button and its price fit
+  and warnings aren't cut short. Long route rows wrap onto a second line instead of ending
+  in "...", the cost column shortens big amounts (from 100 gold), and long tooltip values
+  wrap under their label. Every window's text is now checked against the game's font
+  before each build.
 - **No more stutter hovering items as an enchanter:** after every loot or craft, the first
   item tooltip used to re-plan your whole Enchanting route (a tenth of a second or more).
   It's now re-planned a second after your bags settle, outside the tooltip.
