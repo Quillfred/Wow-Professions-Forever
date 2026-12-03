@@ -3,7 +3,8 @@
 ## 0.38.10 (not released yet)
 
 - Gear that can't be disenchanted gets a "sell it to a vendor" line in its tooltip, even
-  when soulbound, or "list it on the AH" when that pays more.
+  when soulbound, with the Sell Price for what you have under it like the other sell
+  tips, or "list it on the AH" when that pays more.
 - **No disenchant advice for items that can't be disenchanted:** the list of such items
   now comes from the game's own item flag (1,609 pieces of gear: enchanters' wands, PvP
   and reputation rewards, novelty and quest gear, the "Restored" set) instead of a short

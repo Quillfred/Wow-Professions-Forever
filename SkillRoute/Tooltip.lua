@@ -159,8 +159,8 @@ function TT.SellLines(item, bound, vendorPrice)
   if not fresh then
     if not (noDE and vendorPrice and vendorPrice > 0) then return nil end
     local t = { { "|cff33ccffSkillRoute:|r |cffffd100sell it to a vendor, " .. UI.Money(vendorPrice) .. " each|r"
-                  .. (bound and "" or " |cff9d9d9d(no recent AH price)|r"), "" } }
-    if have > 1 then t[2] = { "Sell Price: " .. UI.Money(vendorPrice * have), "" } end
+                  .. (bound and "" or " |cff9d9d9d(no recent AH price)|r"), "" },
+                { "Sell Price: " .. UI.Money(vendorPrice * have), "" } } -- what all you have brings, as below
     return t
   end
   -- prices are each; how many you have in your bags is what you'd sell or list (and what a

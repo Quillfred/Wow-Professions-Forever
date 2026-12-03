@@ -3666,7 +3666,11 @@ do
   -- gear the game won't disenchant (Greater Mystic Wand): the vendor, even soulbound
   Core.InBags = function() return 1 end
   l = TT.SellLines(217287, true, 600)
-  assert(l and #l == 1 and plain(l[1][1]) == "SkillRoute: sell it to a vendor, 6s 0c each", "soulbound wand: " .. tostring(l and plain(l[1][1])))
+  assert(l and #l == 2 and plain(l[1][1]) == "SkillRoute: sell it to a vendor, 6s 0c each"
+    and plain(l[2][1]) == "Sell Price: 6s 0c", "soulbound wand: " .. tostring(l and plain(l[1][1])))
+  Core.InBags = function() return 3 end
+  assert(plain(TT.SellLines(217287, true, 600)[2][1]) == "Sell Price: 18s 0c", "the total for what you have")
+  Core.InBags = function() return 1 end
   l = TT.SellLines(217287, false, 600)
   assert(l and plain(l[1][1]) == "SkillRoute: sell it to a vendor, 6s 0c each (no recent AH price)", "unbound, no AH price")
   Core.AHFresh = function() return true end; ahp = 3000
