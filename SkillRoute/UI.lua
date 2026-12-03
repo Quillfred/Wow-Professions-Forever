@@ -692,7 +692,8 @@ local function routeRows(plan)
                       .. ((st.also and #st.also == 1 and #st.also[1] <= 18) and ("  |cff40bf40+ " .. st.also[1] .. " when you see it|r")
                           or (st.also and #st.also > 0) and ("  |cff40bf40+ %d more when you see them|r"):format(#st.also) or "")),
             range = ("%d-%d"):format(st.from, st.to),
-            tipTitle = st.skinning and ("Skin " .. st.name) or st.name,
+            tipTitle = st.skinning and ("Skin " .. st.name)
+                       or (not st.fishing and (plan.line == 186 and "Mine " or "Gather ") .. st.name) or st.name,
             tip = st.fishing and (function()
                     local t = { { header = "SkillRoute" },
                       { "Skill-up", st.from < 75 and "every catch below 75"
@@ -712,24 +713,21 @@ local function routeRows(plan)
                       { "You can skin", lv(st.from) == lv(st.to) and ("up to level %d"):format(lv(st.from))
                                         or ("up to level %d, %d at skill %d"):format(lv(st.from), lv(st.to), st.to) } }
                     local zl = UI.GatherZones(st, 4)
-                    if #zl > 0 then
-                      t[#t + 1] = { "Zones", "most beasts of these levels" }
-                      for _, z in ipairs(zl) do t[#t + 1] = { "", z, sub = true } end
-                    end
+                    for i, z in ipairs(zl) do t[#t + 1] = { i == 1 and "Best zones" or "", z, sub = i > 1 } end
                     return t
                   end)()
                   or (function()
-                    local t = { { header = "SkillRoute" },
-                      { "Zones", "most spots of this node" } }
-                    for i, z in ipairs(zones) do t[#t + 1] = { i == 1 and "" or "", z, sub = true } end
+                    local verb = plan.line == 186 and "mine" or "gather"
+                    local t = { { header = "SkillRoute" } }
+                    for i, z in ipairs(zones) do t[#t + 1] = { i == 1 and "Best zones" or "", z, sub = i > 1 } end
                     if st.alt and #st.alt > 0 then
-                      t[#t + 1] = { "Or", st.alt[1] }
+                      t[#t + 1] = { "Or " .. verb, st.alt[1] }
                       for i = 2, math.min(#st.alt, 5) do t[#t + 1] = { "", st.alt[i], sub = true } end
                       if #st.alt > 5 then t[#t + 1] = { "", ("and %d more"):format(#st.alt - 5), sub = true } end
                     end
                     if st.smelt then
                       t[#t + 1] = { "Smelt", ("~%d %s as you go (%s)"):format(st.smelt.n, st.smelt.ore, st.smelt.name) }
-                      t[#t + 1] = { "", "each smelt is a chance at a skill-up too: fewer veins", sub = true }
+                      t[#t + 1] = { "", "|cff9d9d9dsmelting raises your skill too, so you need fewer veins|r", sub = true }
                     end
                     if st.bronze then
                       local p = Core.Price(2770)
@@ -745,7 +743,7 @@ local function routeRows(plan)
                         p and (" (~" .. money(p * st.buy.n) .. ")") or "") }
                     end
                     if st.also and #st.also > 0 then
-                      t[#t + 1] = { "When you see them", st.also[1] }
+                      t[#t + 1] = { "Also " .. verb, st.also[1] }
                       for i = 2, #st.also do t[#t + 1] = { "", st.also[i], sub = true } end
                     end
                     return t

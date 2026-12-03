@@ -707,6 +707,21 @@ do
     if type(v) == "string" and v:find("^Gathering route") then foot = v end
   end
   assert(found and foot, "mining route rows + footer")
+  -- its tooltip: "Mine Copper Vein", Best zones with the first zone on the same line
+  local tipRow
+  for _, f in ipairs(frames) do
+    local tt = rawget(f, "tipTitle")
+    if type(tt) == "string" and tt:find("^Mine ") and rawget(f, "tip") then tipRow = tipRow or f end
+  end
+  assert(tipRow, "mining row tooltip titled Mine ...")
+  local out, savedTT = {}, _G.GameTooltip
+  _G.GameTooltip = { AddLine = function(_, t) out[#out + 1] = t end,
+                     AddDoubleLine = function(_, a, b) out[#out + 1] = a .. " | " .. b end }
+  UI.AddTipLines(tipRow.tip)
+  _G.GameTooltip = savedTT
+  local txt = table.concat(out, "\n"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")
+  assert(txt:find("Best zones | %a") and not txt:find("most spots", 1, true) and not txt:find("When you see", 1, true), txt)
+  print(tipRow.tipTitle .. " tip:\n" .. txt)
   -- Horde: no Alliance zone listed before a Horde/contested one, in every gathering row
   for _, line in ipairs({ 186, 182, 356, 393 }) do
     local name = ({ [186] = "Mining", [182] = "Herbalism", [356] = "Fishing", [393] = "Skinning" })[line]

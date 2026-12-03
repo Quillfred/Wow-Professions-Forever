@@ -2,6 +2,9 @@
 
 ## 0.38.10 (not released yet)
 
+- Mining and Herbalism step tooltips match: the title says what to do ("Mine Mithril
+  Deposit", "Gather Silverleaf"), then Best zones, "Or mine" / "Or gather" for nodes that
+  count the same, and "Also mine" / "Also gather" for the ones worth grabbing on the way.
 - Training, rank book and rank quest tooltips are tidier: Trainer (or Vendor, Quest giver),
   Location, Travel and Requires on their own lines, without the paragraph explaining how
   trainers work.
