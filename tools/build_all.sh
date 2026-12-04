@@ -83,6 +83,9 @@ fetch SkillLineAbility "$BUILD"; fetch SpellReagents "$BUILD"; fetch ItemDisench
 (cd tools && python3 import_farm.py "$CLASSIC" "$CACHE" "$BUILD")
 (cd tools && python3 import_disenchant.py "$CLASSIC" "$CACHE" "$BUILD")
 python3 -I tools/gen_data.py "$BUILD" "$CACHE"
+# where the window art sits in the game's files (the FILES table in SkillRoute/Look.lua)
+fetch UiTextureAtlas "$BUILD" & a=$!; fetch UiTextureAtlasMember "$BUILD"; wait "$a"
+python3 -I tools/gen_look.py "$BUILD" "$CACHE"
 
 lua5.1 tests/test_planner.lua | tail -1
 lua5.1 tests/smoke_wow.lua | tail -1
