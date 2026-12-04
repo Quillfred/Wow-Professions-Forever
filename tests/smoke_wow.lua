@@ -3794,4 +3794,17 @@ if fit.widths then
 else
   print("text fit: skipped (run tools/font_metrics.py for the game font's widths)")
 end
+-- SkillRouteAPI: read-only answers for other addons
+do
+  local A = SkillRouteAPI
+  assert(A and A.version == 1, "SkillRouteAPI present")
+  local loot = A.DisenchantLoot(1)
+  assert(loot and loot[1][1] == 10940 and loot[1][2] == 0.8 and loot[1][3] == 1 and loot[1][4] == 2, "API loot shape")
+  loot[1][1] = 0
+  assert(SkillRouteData.disenchant.loot[1][1] == 10940, "API loot is a copy")
+  assert(A.DisenchantLoot(-5) == nil, "API unknown key")
+  local never
+  for id in pairs(SkillRouteData.disenchant.never) do never = id; break end
+  assert(A.NeverDisenchant(never) == true and A.DisenchantOf(never) == nil, "API never-disenchant item")
+end
 print("SMOKE TEST PASSED")

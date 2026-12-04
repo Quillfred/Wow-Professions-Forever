@@ -2,6 +2,9 @@
 
 ## 0.38.11 (not released yet)
 
+- **For other addons:** a read-only `SkillRouteAPI` (disenchant result of an item, its loot,
+  whether it can't be disenchanted, and SkillRoute's fresh AH price), so other addons can
+  value gear the same way SkillRoute does.
 - **The step you're on stays put:** a small price change (one seen while you browse or
   buy on the AH) no longer switches the next step to another recipe after you've bought
   its materials, as when the last Azure Silk Cloak at 165 became Crimson Silk Vest. The

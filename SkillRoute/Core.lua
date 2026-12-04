@@ -2473,3 +2473,25 @@ for _, ev in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "TRADE_SKILL_SHOW", "TRADE
                       "HEARTHSTONE_BOUND", "AUCTION_HOUSE_SHOW", "AUCTION_HOUSE_CLOSED" }) do
   pcall(f.RegisterEvent, f, ev) -- an event this client lacks must not break the addon
 end
+
+-- Read-only interface for other addons (Forever Sniper values gear by its disenchant result).
+-- Answers questions; changes nothing. Bump `version` when an answer's shape changes.
+SkillRouteAPI = {
+  version = 1,
+  -- The disenchant result key of an item, or nil (can't be disenchanted, not gear, or not
+  -- loaded yet: ask again later). Includes items the tooltip said can't be this session.
+  DisenchantOf = function(item) return (Core.DisenchantOf(item)) end,
+  NeverDisenchant = function(item) return Core.NeverDisenchant(item) end,
+  -- The results of a key: a new list { { item, chance (0-1), min, max }, ... }, or nil.
+  DisenchantLoot = function(key)
+    local loot = Data.disenchant and Data.disenchant.loot and Data.disenchant.loot[key]
+    if not loot then return nil end
+    local out = {}
+    for i = 1, #loot, 4 do
+      out[#out + 1] = { loot[i], loot[i + 1] / 100, loot[i + 2], loot[i + 3] }
+    end
+    return out
+  end,
+  -- SkillRoute's AH price per unit when it is fresh, else nil.
+  AHPrice = function(item) return freshAH(item) end,
+}
