@@ -480,6 +480,7 @@ local function stepTip(plan, st)
       or w.because == "fee" and "the next best needs a trainer fee"
       or w.because == "time" and "fewer crafts (your craft's-time setting)"
       or w.because == "sticky" and "keeps going with the next step's recipe (within 3%)"
+      or w.because == "started" and "the step you're on: kept unless another gets 10% cheaper"
       or nil
     sub("because", because)
   end

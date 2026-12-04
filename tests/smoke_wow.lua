@@ -2794,6 +2794,18 @@ do
   assert(ns.Mini.MatTag(bolt, 5, 5, plan) == "", "enough bolts: no tag")
   assert(not ns.Mini.MatTag(bolt, 0, 5):find(UI.ItemName(raw), 1, true), "no plan: own mail only")
   print("crafted materials: the mail tag names what they're made from")
+  -- the step you're on is saved for the next plan, and a bad saved entry is ignored
+  do
+    local pl = Core.Plan(197, 300)
+    local st1
+    for _, x in ipairs(pl.steps) do if x.spell then st1 = x; break end end
+    local cur = Core.Char().current[197]
+    assert(cur and cur.spell == st1.spell and cur.to == st1.to, "the first craft step is saved as the step in progress")
+    Core.Char().current[197] = { spell = "junk" }
+    assert(Core.Plan(197, 300), "a bad saved step: plans anyway")
+    assert(type(Core.Char().current[197].spell) == "number", "and saves a good one")
+    print("step in progress: saved for the next plan")
+  end
   c.mail = saved
   Core.Changed()
   print("mail: bought items count as owned until collected")

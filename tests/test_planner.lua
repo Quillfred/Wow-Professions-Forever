@@ -671,6 +671,35 @@ do
   print(("Mining 75-125: %.0f Tin Veins, %.0f with Bronze (%.0f with 20 bars)"):format(none.gathers, lots.gathers, few.gathers))
 end
 
+-- The step you're on keeps its recipe through a small price change: at Tailoring 165 the
+-- last Azure Silk Cloak point (bought for already) didn't flip to Crimson Silk Vest when
+-- Blue Dye's price moved. A big change still switches.
+do
+  local cloak, vest
+  for sp, rr in pairs(T) do
+    if rr.n == "Azure Silk Cloak" then cloak = sp elseif rr.n == "Crimson Silk Vest" then vest = sp end
+  end
+  local known = { [cloak] = true, [vest] = true }
+  for sp, rr in pairs(T) do if (rr.learn or rr.y) <= 165 and rr.src ~= "p" and rr.src ~= "x" then known[sp] = true end end
+  local function dye(bd) -- silk at 1s 50c, Blue Dye at bd
+    return function(id) if id == 4306 then return 150, false elseif id == 6260 then return bd, false end return price(id) end
+  end
+  local function first(pl) for _, st in ipairs(pl.steps) do if st.spell then return st end end end
+  local before = first(P.Plan(ctxFor(150, 300, known, { price = dye(50) })))
+  check(before.spell == cloak and before.to == 166, "Blue Dye at 50c: Azure Silk Cloak 150-166")
+  local free = first(P.Plan(ctxFor(165, 300, known, { price = dye(100) })))
+  check(free.spell == vest, "without the step in progress, the planner would switch at 165 (the reported flip)")
+  local kept = first(P.Plan(ctxFor(165, 300, known, { price = dye(100), current = { spell = cloak, to = 166 } })))
+  check(kept.spell == cloak and kept.from == 165 and kept.to == 166,
+    "step in progress: Azure Silk Cloak kept to 166 through a small price change, got " .. kept.name .. " " .. kept.to)
+  local big = first(P.Plan(ctxFor(165, 300, known, { price = dye(1000), current = { spell = cloak, to = 166 } })))
+  check(big.spell ~= cloak, "Blue Dye at 10s: the step in progress gives way")
+  local past = P.Plan(ctxFor(165, 300, known, { price = dye(100), current = { spell = cloak, to = 166 } }))
+  for _, st in ipairs(past.steps) do
+    check(not (st.spell == cloak and st.to > 166), "kept only to where it was shown, not beyond")
+  end
+end
+
 print("\n110->300 route (mock prices):")
 for _, st in ipairs(sticky.steps) do
   if st.gap then print(("  %3d-%3d  GAP: needs a pattern"):format(st.from, st.to))

@@ -1790,7 +1790,14 @@ function Core.Plan(line, target)
   key = key .. ":favor" .. favorBudget .. "/" .. favorStanding
   otherRecipes.n = nil
   local cached = patternCache[line]
+  -- the step you're on: the first craft step this route showed last time (saved, so a
+  -- /reload keeps it). The planner keeps its recipe through small price changes.
+  local char = Core.Char()
+  char.current = char.current or {}
+  local cur = char.current[line]
+  if cur and not (type(cur.spell) == "number" and type(cur.to) == "number" and cur.to > s.rank) then cur = nil end
   local plan = Planner.Plan({
+    current = cur,
     otherRecipes = otherRecipes, otherLine = otherLine,
     recipes = recipes, items = Data.items, tools = Data.tools,
     skill = s.rank, target = target, maxSkill = s.max,
@@ -1811,6 +1818,10 @@ function Core.Plan(line, target)
     questOK = questsForFaction(recipes), ahPrice = Core.AHPrice,
     hasSpec = function(id) local k = IsPlayerSpell or IsSpellKnown; return k and k(id) or false end,
   })
+  char.current[line] = nil
+  for _, st in ipairs(plan.steps) do
+    if st.spell then char.current[line] = { spell = st.spell, to = st.to }; break end
+  end
   if not (cached and cached.key == key) then
     local set = {}
     for k in pairs(plan.unlocks or {}) do set[k] = true end

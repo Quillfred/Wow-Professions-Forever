@@ -2,6 +2,11 @@
 
 ## 0.38.11 (not released yet)
 
+- **The step you're on stays put:** a small price change (one seen while you browse or
+  buy on the AH) no longer switches the next step to another recipe after you've bought
+  its materials, as when the last Azure Silk Cloak at 165 became Crimson Silk Vest. The
+  step keeps its recipe up to where it was shown ending, unless another gets more than
+  10% cheaper per point.
 - **Bought cloth for bolts shows on the mini panel:** when you're short of a material the
   route makes itself (Bolt of Silk Cloth, bars), its row says what it's made from is
   waiting in the mail, e.g. "78 Silk Cloth in the mail", on a line under the row. The

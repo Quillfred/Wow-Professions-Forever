@@ -9,6 +9,11 @@ local floor, ceil, huge = math.floor, math.ceil, math.huge
 -- How close (fraction) another recipe must be before we keep using the same recipe
 -- instead of switching. Avoids routes that flip A,B,A,B over near-equal costs.
 local STICKY_DEFAULT = 0.03
+-- The step you're on (ctx.current: the first craft step shown last time) keeps its recipe
+-- up to where it was shown ending unless another is this much cheaper per point. Prices
+-- seen while you browse or buy move a little; that shouldn't send you to a new recipe
+-- after you've bought for this one.
+local COMMIT = 0.10
 local CAP_STEP = 75   -- Apprentice/Journeyman/Expert/Artisan caps: 75, 150, 225
 local PER_CRAFT = 1   -- copper; all else equal, fewer crafts win
 local QUEST_COST = 10000 -- copper (1g): what learning a recipe from a quest counts as
@@ -592,10 +597,15 @@ function Planner.PlanOnce(ctx, credit)
   -- Each point is independent, so the cheapest expected cost per point is optimal.
   local best, pick, alt, savings = {}, {}, {}, {}
   best[to] = 0
+  local cur = ctx.current
+  local curK
+  if cur and cur.spell and cur.to then
+    for k = 1, #cands do if cands[k].spell == cur.spell then curK = k end end
+  end
   for s = to - 1, from, -1 do
     local bestC, bestK, secondC, secondK = huge, nil, huge, nil
     local nextK = pick[s + 1]
-    local stickyC
+    local stickyC, curC
     for k = 1, #cands do
       local c = cands[k]
       if c.learnAt <= s then
@@ -603,6 +613,7 @@ function Planner.PlanOnce(ctx, credit)
         if p > 0 then
           local v = (c.cost + perCraft) / p + (sur[c.spell] or 0)
           if k == nextK then stickyC = v end
+          if k == curK then curC = v end
           if v < bestC then
             secondC, secondK = bestC, bestK
             bestC, bestK = v, k
@@ -615,6 +626,10 @@ function Planner.PlanOnce(ctx, credit)
     if stickyC and bestK ~= nextK and stickyC <= bestC * (1 + (ctx.sticky or STICKY_DEFAULT)) then
       secondC, secondK = bestC, bestK
       bestC, bestK = stickyC, nextK
+    end
+    if curC and s < cur.to and bestK ~= curK and curC <= bestC * (1 + COMMIT) then
+      secondC, secondK = bestC, bestK
+      bestC, bestK = curC, curK
     end
     if bestK then
       pick[s], best[s] = bestK, bestC + best[s + 1]
@@ -643,7 +658,8 @@ function Planner.PlanOnce(ctx, credit)
   -- decided it when it wasn't simply cheaper materials:
   --   reliable: dearer per craft, but fewer crafts per point;  feeds: what it makes is used
   --   later (credited);  resale: your resale setting;  fee: the other needs a trainer fee;
-  --   time: your craft's-time setting;  sticky: kept the next step's recipe (within 3%).
+  --   time: your craft's-time setting;  sticky: kept the next step's recipe (within 3%);
+  --   started: the step you're on, kept (within 10%).
   local function whyThis(c, ca, s)
     local po, pa = Planner.Chance(c.r, s, ctx.bonus), Planner.Chance(ca.r, s, ctx.bonus)
     local gro, gra = reagentCost(c.r, unit) or c.cost, reagentCost(ca.r, unit) or ca.cost
@@ -655,7 +671,8 @@ function Planner.PlanOnce(ctx, credit)
     local eps = 1e-9
     local because
     if to_ > ta + eps then
-      because = "sticky"                      -- kept the next step's recipe, within 3%
+      because = (cur and c.spell == cur.spell and s < cur.to) and "started" -- the step you're on, within 10%
+                or "sticky"                   -- kept the next step's recipe, within 3%
     elseif no + so > na + sa + eps then
       because = "time"                        -- dearer in gold: your craft's-time setting won it
     elseif no > na + eps then
