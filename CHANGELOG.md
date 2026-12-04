@@ -7,6 +7,8 @@
   its materials, as when the last Azure Silk Cloak at 165 became Crimson Silk Vest. The
   step keeps its recipe up to where it was shown ending, unless another gets more than
   10% cheaper per point.
+- The "crowded" line in a crafted item's tooltip (shopping list) now says the share your
+  Crowded market setting counts, instead of always 70%.
 - **Bought cloth for bolts shows on the mini panel:** when you're short of a material the
   route makes itself (Bolt of Silk Cloth, bars), its row says what it's made from is
   waiting in the mail, e.g. "78 Silk Cloth in the mail", on a line under the row. The

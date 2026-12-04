@@ -1299,6 +1299,19 @@ do
   UI.SetMode("route"); UI.Toggle()
   assert(row, "shopping list shows 'Disenchant 3 x ...'")
   print("crafted advice: " .. row:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+  -- a crowded listing's tooltip line says your crowded setting, not a fixed 70%
+  do
+    local savedListed = ns.Prices.Listed
+    ns.Prices.Listed = function() return 80 end
+    SkillRouteDB.settings.crowded = 45
+    local line
+    UI.CraftedRows(Core.Plan(197, 150), function(o)
+      for _, l in ipairs(o.tip or {}) do if l[1] == "listed" then line = l[2] end end
+    end)
+    SkillRouteDB.settings.crowded, ns.Prices.Listed = nil, savedListed
+    assert(line and line:find("counts for 45% when choosing", 1, true), "crowded at 45%: tooltip says 45%: " .. tostring(line))
+    print("crowded tooltip: " .. line)
+  end
   _G.C_Container, _G.GetItemCount = savedC, savedCount
   GetProfessions, GetProfessionInfo = saved[1], saved[2]
   Auctionator.API.v1.GetAuctionAgeByItemID = savedAge

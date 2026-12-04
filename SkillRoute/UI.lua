@@ -927,7 +927,8 @@ local function craftedRows(plan, add)
     local tip = { { header = "SkillRoute" }, { "Best", ACTION[a.best] .. ", " .. money(a.bestValue) .. " each" },
                   { "AH", a.ah and (money(a.ah) .. " after the 5% cut") or "no fresh price", sub = true } }
     if a.listed then
-      tip[#tip + 1] = { "listed", ("%d now%s"):format(a.listed, a.crowded and ": crowded, so the AH counts for 70% when choosing" or ""), sub = true }
+      tip[#tip + 1] = { "listed", ("%d now%s"):format(a.listed, a.crowded
+        and (": crowded, so the AH counts for %d%% when choosing"):format(math.floor(Core.CrowdedShare() * 100 + 0.5)) or ""), sub = true }
     end
     if a.de then tip[#tip + 1] = { "disenchant", "~" .. money(a.de) .. ((a.deUsed and #a.deUsed > 0) and " (counts what Enchanting needs)" or ""), sub = true }
     elseif a.deSkill then tip[#tip + 1] = { "disenchant", Core.Skills()[333] and "no fresh prices for what it gives" or "needs Enchanting", sub = true } end
@@ -947,6 +948,8 @@ local function craftedRows(plan, add)
           right = cost(a.bestValue * x.count) })
   end
 end
+
+UI.CraftedRows = function(plan, add) return craftedRows(plan, add) end
 
 local function shoppingRows(plan)
   local n = 0
