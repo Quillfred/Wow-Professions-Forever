@@ -213,7 +213,7 @@ local function draw(lineID, plan, entries, remind)
     end
     for _, m in ipairs(mats) do
       add(("- |cff%s%d/%d|r %s%s"):format(m.have >= m.need and "40bf40" or "ff6060", m.have, m.need, UI.ItemName(m.item),
-        ns.Mini.MatTag(m.item, m.have, m.need)), "GameFontHighlightSmall", 12)
+        ns.Mini.MatTag(m.item, m.have, m.need, plan)), "GameFontHighlightSmall", 12)
     end
     local buy = ns.Mini.BuyText(plan, e.kind == "craft" and e.st or e.buy)
     if buy then add(buy, "GameFontHighlightSmall", 12) end

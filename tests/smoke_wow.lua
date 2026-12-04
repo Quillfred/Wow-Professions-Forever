@@ -2776,6 +2776,24 @@ do
   Core.ReadMailbox()
   assert(Core.InMail(first.item) == 0, "collected: nothing in the mail")
   _G.GetInboxNumItems, _G.GetInboxItem = nil, nil
+  -- a material the route crafts (bolts): its row points at what it's made from in the mail
+  local boltSpell
+  for spell, r in pairs(Data.professions[197].recipes) do
+    if r.out == 4305 then boltSpell = spell end -- Bolt of Silk Cloth
+  end
+  assert(boltSpell, "the Bolt of Silk Cloth recipe")
+  local plan = { line = 197, shopping = { craft = { { spell = boltSpell } } } }
+  local bolt, raw = 4305, Data.professions[197].recipes[boltSpell].r[1]
+  assert(not ns.Mini.MatTag(bolt, 0, 5, plan):find("mail"), "nothing in the mail: no mail tag")
+  Core.AddToMail(raw, 78)
+  local tag, long = ns.Mini.MatTag(bolt, 0, 5, plan)
+  assert(long, "names another item: on its own line")
+  assert(not select(2, ns.Mini.MatTag(raw, 0, 5, plan)), "its own mail: stays on the row")
+  assert(tag:find("78 ") and tag:find(UI.ItemName(raw), 1, true) and tag:find("in the mail"),
+    "bolts short, silk bought: " .. tag)
+  assert(ns.Mini.MatTag(bolt, 5, 5, plan) == "", "enough bolts: no tag")
+  assert(not ns.Mini.MatTag(bolt, 0, 5):find(UI.ItemName(raw), 1, true), "no plan: own mail only")
+  print("crafted materials: the mail tag names what they're made from")
   c.mail = saved
   Core.Changed()
   print("mail: bought items count as owned until collected")

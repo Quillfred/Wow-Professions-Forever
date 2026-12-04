@@ -1933,6 +1933,17 @@ function Core.FromVendor(item)
   return not ah or it[3] <= ah
 end
 
+-- Items the route crafts itself (bolts, bars) -> the recipe that makes them.
+function Core.MadeByRoute(plan)
+  local made = {}
+  local recipes = Data.professions[plan.line].recipes
+  for _, c in ipairs(plan.shopping and plan.shopping.craft or {}) do
+    local cr = recipes[c.spell] or (c.line and Data.professions[c.line].recipes[c.spell])
+    if cr and cr.out then made[cr.out] = cr end
+  end
+  return made
+end
+
 function Core.StepShopping(plan, st)
   if plan.gather or not plan.shopping then return {} end -- a gathering route (smelting your own ore): nothing to buy
   local recipes = Data.professions[plan.line].recipes
@@ -1940,11 +1951,7 @@ function Core.StepShopping(plan, st)
   if not (r and r.r) then return {} end
   local z = Core.MarginZ(db().settings.margin)
   local crafts = st.crafts + z * math.sqrt(st.var or 0)
-  local made = {} -- items this route crafts itself -> recipe
-  for _, c in ipairs(plan.shopping.craft or {}) do
-    local cr = recipes[c.spell] or (c.line and Data.professions[c.line].recipes[c.spell])
-    if cr and cr.out then made[cr.out] = cr end
-  end
+  local made = Core.MadeByRoute(plan)
   local want, ownedLeft = {}, {}
   local function add(item, n, depth)
     local mr = made[item]

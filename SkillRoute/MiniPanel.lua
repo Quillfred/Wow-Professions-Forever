@@ -96,10 +96,20 @@ end
 
 -- Where to get what's missing of a material: in the mail, a vendor, or the AH (cheaper
 -- than the vendor). The same rule as the step's buy list. Shared with the tracker.
-function Mini.MatTag(item, have, need)
+-- With the plan, an item the route crafts (bolts) also points at what it's made from in
+-- the mail (the silk the Buy list bought for it); then the second value is true: the tag
+-- names another item and is too long to share the row with the name.
+function Mini.MatTag(item, have, need, plan)
   if have >= need then return "" end
   local mail = Core.InMail(item)
   if mail > 0 then return (" |cff33ccff%d in the mail|r"):format(mail) end -- bought: collect it
+  local mr = plan and Core.MadeByRoute(plan)[item]
+  if mr then
+    for i = 1, #mr.r, 2 do
+      local n = Core.InMail(mr.r[i])
+      if n > 0 then return (" |cff33ccff%d %s in the mail|r"):format(n, UI.ItemName(mr.r[i])), true end
+    end
+  end
   local it = Data.items[item]
   if it and it[3] then return Core.FromVendor(item) and " |cff999999vendor|r" or " |cff999999AH: cheaper|r" end
   return ""
@@ -228,7 +238,8 @@ local function build(parent)
   for i = 1, MAT_ROWS do
     local l, r = font("GameFontHighlightSmall"), font("GameFontHighlightSmall")
     l:SetJustifyH("LEFT"); l:SetWidth(W - 2 * P - 86)
-    ui.mats[i] = { l = l, r = r }
+    local t = font("GameFontHighlightSmall") -- a long tag, on its own line under the row
+    ui.mats[i] = { l = l, r = r, t = t }
   end
   ui.short = font("GameFontHighlightSmall"); ui.short:SetWidth(W - 2 * P - 66); ui.short:SetJustifyH("LEFT")
   ui.buy = button("Buy", 60, function()
@@ -298,7 +309,7 @@ local function draw()
   if plan then ui.bar:Set(line, plan.skill, plan.max); ui.bar:Show() else ui.bar:Hide() end
   ui.portrait:Set(ns.Look.ICON[line])
   local stepTop = y + 12
-  for _, m in ipairs(ui.mats) do m.l:SetText(""); m.r:SetText("") end
+  for _, m in ipairs(ui.mats) do m.l:SetText(""); m.r:SetText(""); m.t:SetText("") end
   ui.note:SetText(""); ui.then1:SetText(""); ui.then2:SetText("")
   ui.spell, ui.allN, ui.crafts, ui.learn, ui.st, ui.plan, ui.buyStep, ui.loc, ui.missing = nil, 0, 0, nil, nil, plan, nil, nil, nil
   ui.toolSpell, ui.toolKey = nil, nil -- the recipe whose forge/tools decide what's shown (watched while open)
@@ -373,9 +384,12 @@ local function draw()
       local have = Core.InBags(item)
       local m = ui.mats[i]
       m.l:SetText(UI.ItemName(item))
-      m.r:SetText(("|cff%s%d / %d|r%s"):format(have >= need and "40bf40" or "ff6060", have, need, Mini.MatTag(item, have, need)))
+      local tag, long = Mini.MatTag(item, have, need, ui.plan)
+      m.r:SetText(("|cff%s%d / %d|r%s"):format(have >= need and "40bf40" or "ff6060", have, need, long and "" or tag))
       place(m.l, P, y); m.r:ClearAllPoints(); m.r:SetPoint("TOPRIGHT", -P, y)
       y = y - 14
+      m.t:SetText(long and tag:sub(2) or "")
+      if long then m.t:ClearAllPoints(); m.t:SetPoint("TOPRIGHT", -P, y); y = y - 14 end
     end
     -- what you're short of, at AH prices (vendor items say "vendor" on their row)
     local shortCost, shortN, unpriced = 0, 0, false
