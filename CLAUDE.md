@@ -1,5 +1,11 @@
 # SkillRoute Forever: working notes
 
+## Skills (in .claude/skills, load them by name)
+- Before any change to what's on screen (layout, art, wording, tooltips), load `ui-change`.
+- For a reported bug (a Lua error, a screenshot, wrong data), use `bug-report`.
+- After any change to SkillRoute/, finish with `dev-build`.
+- For a release, use `release`; for a new Forever client build, use `data-refresh`.
+
 ## Every change
 - Run `lua5.1 tests/test_planner.lua`, `lua5.1 tests/smoke_wow.lua` and `tools/check_globals.sh`.
 - Commit and push, then send a test build with `tools/devzip.sh <scratchpad>`. It is named
