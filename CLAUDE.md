@@ -8,9 +8,11 @@
 
 ## Waiting on the owner
 Remove an item once the owner reports back.
-- 0.38.10 shipped two buying changes the owner hadn't tried in game: the recipe pattern
-  on the Buy list, and Price showing the item in the AH window. If either is broken, it
-  needs a same-day hotfix.
+- 0.38.10 shipped the recipe pattern on the Buy list; the owner hasn't tried it in game.
+  If it's broken, it needs a same-day hotfix.
+- 0.38.10's Price search in the AH window broke "well above usual" (the look became the
+  usual price). Fixed in 0.38.11-dev.10, waiting for the owner's in-game check; then
+  release 0.38.11 as a hotfix.
 
 ## Every change
 - Run `lua5.1 tests/test_planner.lua`, `lua5.1 tests/smoke_wow.lua` and `tools/check_globals.sh`.
