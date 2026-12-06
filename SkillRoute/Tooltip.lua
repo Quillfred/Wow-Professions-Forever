@@ -8,6 +8,9 @@ local TT = {}
 ns.Tooltip = TT
 
 local CUT = 0.95
+-- our total for what you have, labelled as ours: the game's own "Sell Price:" line can be
+-- in the same tooltip
+local SELL = "|cff33ccffSkillRoute|r Sell Price: "
 local WORDS = { ah = "list it on the AH", de = "disenchant it", vendor = "sell it to a vendor" }
 local MARK = "SkillRouteDE" -- set on a tooltip once our lines are in (until it's cleared)
 
@@ -161,7 +164,7 @@ function TT.SellLines(item, bound, vendorPrice)
     if not (noDE and vendorPrice and vendorPrice > 0) then return nil end
     local t = { { "|cff33ccffSkillRoute:|r |cffffd100sell it to a vendor, " .. UI.Money(vendorPrice) .. " each|r"
                   .. (bound and "" or " |cff9d9d9d(no recent AH price)|r"), "" },
-                { "Sell Price: " .. UI.Money(vendorPrice * have), "" } } -- what all you have brings, as below
+                { SELL .. UI.Money(vendorPrice * have), "" } } -- what all you have brings, as below
     return t
   end
   -- prices are each; how many you have in your bags is what you'd sell or list (and what a
@@ -169,10 +172,10 @@ function TT.SellLines(item, bound, vendorPrice)
   local a = Core.ItemAdvice(item, nil, have, nil, { vendor = vendorPrice })
   if not a.ah then return nil end
   local each = UI.Money(a.bestValue) .. " each" .. (a.best == "ah" and " after the AH cut" or "")
-  -- then what all you have brings, laid out like the game's own "Sell Price:" line above it
+  -- then what all you have brings, laid out like the game's own "Sell Price:" line, named as ours
   return {
     { "|cff33ccffSkillRoute:|r |cffffd100" .. (a.best == "ah" and "list it on the AH" or "sell it to a vendor") .. ", " .. each .. "|r", "" },
-    { "Sell Price: " .. UI.Money(a.bestValue * have), "" },
+    { SELL .. UI.Money(a.bestValue * have), "" },
   }
 end
 

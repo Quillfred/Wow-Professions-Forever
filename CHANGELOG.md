@@ -24,6 +24,8 @@
   enchanting dusts and shards, and some cookbooks have a sell price in the game's item
   info, but no vendor takes them. SkillRoute now knows which they are (309 items, from the
   game's own item flag) and suggests the AH, or says nothing when there's no AH price.
+- SkillRoute's own total in item tooltips now reads "SkillRoute Sell Price:", so it isn't
+  mistaken for the game's Sell Price line.
 - **Bought cloth for bolts shows on the mini panel:** when you're short of a material the
   route makes itself (Bolt of Silk Cloth, bars), its row says what it's made from is
   waiting in the mail, e.g. "78 Silk Cloth in the mail", on a line under the row. The

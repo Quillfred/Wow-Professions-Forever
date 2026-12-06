@@ -3730,15 +3730,15 @@ do
   -- 87c each at a vendor, 3s 25c on the AH (3s 8c after the cut); 11 in your bags
   local l = TT.SellLines(12184, false, 87)
   assert(l and plain(l[1][1]) == "SkillRoute: list it on the AH, 3s 8c each after the AH cut", tostring(l and plain(l[1][1])))
-  assert(plain(l[2][1]) == "Sell Price: 33s 88c", "the total for what you have: " .. plain(l[2][1]))
+  assert(plain(l[2][1]) == "SkillRoute Sell Price: 33s 88c", "the total for what you have: " .. plain(l[2][1]))
   assert(#l == 2, "just those two lines")
   ahp = 60 -- 57c after the cut: the vendor pays more
   l = TT.SellLines(12184, false, 87)
-  assert(plain(l[1][1]) == "SkillRoute: sell it to a vendor, 87c each" and plain(l[2][1]) == "Sell Price: 9s 57c",
+  assert(plain(l[1][1]) == "SkillRoute: sell it to a vendor, 87c each" and plain(l[2][1]) == "SkillRoute Sell Price: 9s 57c",
     "the game's own figure for your 11: " .. plain(l[2][1]))
   Core.InBags = function() return 1 end
   l = TT.SellLines(12184, false, 87)
-  assert(plain(l[2][1]) == "Sell Price: 87c", "just one: its own price")
+  assert(plain(l[2][1]) == "SkillRoute Sell Price: 87c", "just one: its own price")
   Core.InBags = function() return 11 end
   assert(TT.SellLines(12184, true, 87) == nil, "soulbound: nothing")
   bind = 1; assert(TT.SellLines(12184, false, 87) == nil, "bind on pickup: nothing"); bind = 4
@@ -3758,9 +3758,9 @@ do
   Core.InBags = function() return 1 end
   l = TT.SellLines(217287, true, 600)
   assert(l and #l == 2 and plain(l[1][1]) == "SkillRoute: sell it to a vendor, 6s 0c each"
-    and plain(l[2][1]) == "Sell Price: 6s 0c", "soulbound wand: " .. tostring(l and plain(l[1][1])))
+    and plain(l[2][1]) == "SkillRoute Sell Price: 6s 0c", "soulbound wand: " .. tostring(l and plain(l[1][1])))
   Core.InBags = function() return 3 end
-  assert(plain(TT.SellLines(217287, true, 600)[2][1]) == "Sell Price: 18s 0c", "the total for what you have")
+  assert(plain(TT.SellLines(217287, true, 600)[2][1]) == "SkillRoute Sell Price: 18s 0c", "the total for what you have")
   Core.InBags = function() return 1 end
   l = TT.SellLines(217287, false, 600)
   assert(l and plain(l[1][1]) == "SkillRoute: sell it to a vendor, 6s 0c each (no recent AH price)", "unbound, no AH price")
