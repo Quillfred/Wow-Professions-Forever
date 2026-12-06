@@ -58,6 +58,16 @@ function Prices.Own(item)
   return d and d.p or p, math.floor((now() - (b.t or 0)) / 86400), b.t
 end
 
+-- The last full scan's price, ignoring anything looked at since (a search in the AH
+-- window, yours or another addon's, records today's lowest listing). nil: never scanned.
+function Prices.ScanPrice(item)
+  local b = Prices.Book()
+  local p = b.items and b.items[item]
+  if not p then return nil end
+  local d = b.depth and b.depth[item]
+  return d and d.p or p
+end
+
 -- How many of an item are listed, from a scan (or your own look) of today or yesterday.
 function Prices.Listed(item)
   local x = seen(item)

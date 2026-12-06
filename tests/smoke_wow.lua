@@ -2423,6 +2423,22 @@ do
   Core.StepShopping = function() return { { item = 4338, name = "Mageweave Cloth", qty = 5 } } end
   assert(Core.BuyStep({ line = 197, shopping = { craft = {} } }, { spell = 1, from = 1, name = "Bolt" }) == "Buy" and BP.IsShown()
     and BP.Items()[1].qty == 5, "step Buy opens the buying panel")
+  -- "usual" isn't today's listing: a look at the AH (Price's own search, or another
+  -- addon's) records today's lowest, which a quote would then be measured against
+  do
+    local PB = ns.Prices.Book()
+    local saved = { PB.items, PB.t, PB.seen, PB.depth }
+    PB.items, PB.t, PB.depth = { [4338] = 290 }, time() - 3 * 86400, {}
+    PB.seen = { [4338] = { p = 484, listed = 500, t = time() } }
+    assert(Core.AHPrice(4338) == 484, "today's look is the freshest price")
+    Core.BuyStep({ line = 197, shopping = { craft = {} } }, { spell = 1, from = 1, name = "Bolt" })
+    assert(BP.Items()[1].expect == 290, "usual = the scan's price, not today's look: " .. tostring(BP.Items()[1].expect))
+    local all = Core.ShoppingToBuy({ shopping = { buy = { { item = 4338, name = "Mageweave Cloth", buy = 3, price = 484 } } } })
+    assert(all[1].expect == 290, "the shopping list's Buy too: " .. tostring(all[1].expect))
+    PB.items = {}
+    assert(Core.UsualPrice(4338) == nil, "never scanned (and no TSM): no usual price, no warning")
+    PB.items, PB.t, PB.seen, PB.depth = saved[1], saved[2], saved[3], saved[4]
+  end
   Core.StepShopping = savedSS
   ev("AUCTION_HOUSE_CLOSED")
   _G.C_AuctionHouse, _G.GetTime, _G.GetMoney, _G.Auctionator = savedAH, savedGT, savedMoney, savedAuc

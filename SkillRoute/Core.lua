@@ -2271,6 +2271,16 @@ function Core.CanExportToAuctionator()
   return api and api.CreateShoppingList and true or false
 end
 
+-- What an item usually costs, for the Buy panel's "well above usual" warning: the last
+-- full scan, else TSM's market value. Never today's look at the AH: Price's own search
+-- records today's lowest, and a quote measured against that is never above it. nil: no
+-- warning.
+function Core.UsualPrice(item)
+  local p = ns.Prices and ns.Prices.ScanPrice(item)
+  if p then return p end
+  return (tsmQuote(item))
+end
+
 -- Buy buttons: Auctionator's shopping list when it's installed (always first); without
 -- it, the auction house's own search, one material per click.
 -- Everything the shopping list buys on the AH (not vendor or farmed items), for the
@@ -2279,7 +2289,7 @@ function Core.ShoppingToBuy(plan)
   local out = {}
   for _, b in ipairs(plan and plan.shopping and plan.shopping.buy or {}) do
     if b.buy and b.buy > 0 and not b.farm and not (b.vendor and not b.ah) then
-      out[#out + 1] = { item = b.item, name = b.name, qty = b.buy, expect = b.price }
+      out[#out + 1] = { item = b.item, name = b.name, qty = b.buy, expect = Core.UsualPrice(b.item) }
     end
   end
   return out
@@ -2327,7 +2337,7 @@ function Core.BuyStep(plan, st, remove)
       print("|cff33ccffSkillRoute:|r nothing to buy on the auction house for this step (vendor items aside).")
       return "Buy"
     end
-    for _, x in ipairs(list) do x.expect = Core.AHPrice(x.item) end -- an AH price, not a farming time
+    for _, x in ipairs(list) do x.expect = Core.UsualPrice(x.item) end -- not today's look at the AH
     ns.BuyPanel.Open(list, "Buy for: " .. (st.name or "this step"))
     return "Buy"
   end
