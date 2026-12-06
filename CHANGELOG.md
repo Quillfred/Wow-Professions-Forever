@@ -20,6 +20,10 @@
 - **Smoother at the AH with a sniping addon:** another addon's searches every second or two
   no longer make SkillRoute re-plan your route after each one. It re-plans at once after
   the first look, then at most once every 5 seconds, with the latest prices.
+- **No "sell it to a vendor" for things vendors won't buy:** items such as Blinding Powder,
+  enchanting dusts and shards, and some cookbooks have a sell price in the game's item
+  info, but no vendor takes them. SkillRoute now knows which they are (309 items, from the
+  game's own item flag) and suggests the AH, or says nothing when there's no AH price.
 - **Bought cloth for bolts shows on the mini panel:** when you're short of a material the
   route makes itself (Bolt of Silk Cloth, bars), its row says what it's made from is
   waiting in the mail, e.g. "78 Silk Cloth in the mail", on a line under the row. The

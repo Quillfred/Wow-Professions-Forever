@@ -148,6 +148,7 @@ end
 -- prices have seen recently; nil otherwise.
 local BIND_ON_PICKUP, BIND_QUEST = 1, 4
 function TT.SellLines(item, bound, vendorPrice)
+  vendorPrice = Core.VendorValue(item, vendorPrice) -- 0: no vendor buys it
   -- gear the game won't disenchant still gets advice (other gear gets the disenchant
   -- comparison instead): the vendor when it's soulbound or has no AH price
   local noDE = Core.NeverDisenchant(item)

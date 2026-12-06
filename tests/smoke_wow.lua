@@ -3745,6 +3745,15 @@ do
   assert(TT.SellLines(12184, false, 87) == nil, "quest item: nothing"); bind = 0
   Core.AHFresh = function() return false end
   assert(TT.SellLines(12184, false, 87) == nil, "no recent AH price: nothing (can't tell)")
+  -- an item a vendor won't buy (Blinding Powder): the game's item info still gives a sell
+  -- price (125c), but the item has no vendor value, so the vendor is never the advice
+  Core.AHFresh, ahp = function() return true end, 120
+  l = TT.SellLines(5530, false, 125)
+  assert(l and plain(l[1][1]):find("list it on the AH", 1, true), "Blinding Powder: not to a vendor: " .. tostring(l and plain(l[1][1])))
+  assert(Core.ItemAdvice(5530, nil, 1, nil, { vendor = 125 }).vendor == 0, "no vendor value: worth 0 at a vendor")
+  Core.AHFresh = function() return false end
+  assert(TT.SellLines(5530, false, 125) == nil, "and no AH price: no advice at all")
+  assert(SkillRouteData.noVendorValue and not SkillRouteData.noVendorValue[5140], "Flash Powder sells to a vendor as usual")
   -- gear the game won't disenchant (Greater Mystic Wand): the vendor, even soulbound
   Core.InBags = function() return 1 end
   l = TT.SellLines(217287, true, 600)

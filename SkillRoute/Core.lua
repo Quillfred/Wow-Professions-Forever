@@ -2175,12 +2175,22 @@ function Core.CrowdedShare()
   local v = tonumber(db().settings.crowded) or 70
   return math.max(0, math.min(100, v)) / 100
 end
+-- What a vendor pays for one: the game's own figure (live) when it gives one (0 = none),
+-- else the data's (the item info isn't loaded yet). 0 for an item with no vendor value:
+-- the game's item info still gives those a sell price (Blinding Powder: 1s 25c), but no
+-- vendor buys them.
+function Core.VendorValue(item, live)
+  if Data.noVendorValue and Data.noVendorValue[item] then return 0 end
+  if live then return live end
+  local it = Data.items[item]
+  return it and it[2] or 0
+end
 function Core.ItemAdvice(item, enchantSkill, n, needs, opts)
   n = math.max(1, n or 1)
   local it = Data.items[item]
   -- the game's own sell price (each) when it's given, else the data's
   local live = opts and opts.vendor
-  local a = { vendor = (live and live > 0 and live) or (it and it[2]) or live or 0, bound = opts and opts.bound or nil }
+  local a = { vendor = Core.VendorValue(item, live), bound = opts and opts.bound or nil }
   local p = not (opts and opts.bound) and freshAH(item) or nil -- soulbound: no AH
   if p then a.ah = math.floor(p * 0.95) end
   -- how many are already listed (SkillRoute's scan): a crowded market means undercutting

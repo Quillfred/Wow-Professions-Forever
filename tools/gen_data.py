@@ -14,6 +14,15 @@ import csv, json, os, sys, urllib.request, concurrent.futures as cf
 
 # ItemSparse Flags[0] bit: the game's "Cannot be disenchanted" (ITEM_FLAG_NO_DISENCHANT)
 ITEM_FLAG_NO_DISENCHANT = 0x8000
+# ItemSparse Flags[1] bit: no vendor value (ITEM_FLAG2_NO_VENDOR_VALUE). The item still has
+# a SellPrice, and the game's item info returns it, but no vendor buys it and the tooltip
+# shows no Sell Price (Blinding Powder: 125 copper in the table, unsellable in game).
+ITEM_FLAG2_NO_VENDOR_VALUE = 0x1000
+
+
+def sell_price(r):
+    """What a vendor pays: 0 for items with no vendor value."""
+    return "0" if int(r["Flags_1"]) & ITEM_FLAG2_NO_VENDOR_VALUE else r["SellPrice"]
 # gathering professions with recipes other professions can use (Mining: smelting)
 MAKE_LINES = {186}
 PROFESSIONS = {171: "Alchemy", 164: "Blacksmithing", 333: "Enchanting", 202: "Engineering",
@@ -525,7 +534,15 @@ def main():
         if vendor and not (r["Display_lang"] in VENDOR or i in vendor_patterns):
             supply_priced += 1
         buy = r["BuyPrice"] if vendor and int(r["BuyPrice"]) > 0 else "nil"
-        lines.append(f"    [{i}]={{{lua_str(r['Display_lang'])},{r['SellPrice']},{buy}}},")
+        lines.append(f"    [{i}]={{{lua_str(r['Display_lang'])},{sell_price(r)},{buy}}},")
+    # every item the game gives a sell price that no vendor buys: the addon reads sell
+    # prices from the game's item info, which doesn't say
+    no_vendor = sorted(i for i, r in items.items()
+                       if int(r["Flags_1"]) & ITEM_FLAG2_NO_VENDOR_VALUE and int(r["SellPrice"]) > 0)
+    lines += ["  },", "  -- items with a sell price in the game's item info that no vendor buys",
+              "  noVendorValue = {"]
+    for k in range(0, len(no_vendor), 12):
+        lines.append("    " + ",".join(f"[{x}]=true" for x in no_vendor[k:k + 12]) + ",")
     lines += ["  },", "  -- [toolKey] = {name, itemIDs that satisfy it}; negative key = that exact item",
               "  tools = {"]
     tools_start = len(lines)
