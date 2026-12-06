@@ -17,6 +17,9 @@
   again. Since 0.38.10 a look at an item's listings (Price does one for you, and so do
   other addons' searches) had become the usual price, so a quote was measured against
   itself and never warned. The panel is a little wider so the line always fits.
+- **Smoother at the AH with a sniping addon:** another addon's searches every second or two
+  no longer make SkillRoute re-plan your route after each one. It re-plans at once after
+  the first look, then at most once every 5 seconds, with the latest prices.
 - **Bought cloth for bolts shows on the mini panel:** when you're short of a material the
   route makes itself (Bolt of Silk Cloth, bars), its row says what it's made from is
   waiting in the mail, e.g. "78 Silk Cloth in the mail", on a line under the row. The

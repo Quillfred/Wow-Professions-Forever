@@ -98,8 +98,23 @@ function Prices.Saw(item, tiers)
   b.seen = b.seen or {}
   b.seen[item] = { p = math.floor(low + 0.5), listed = q, t = now() }
 end
--- after a search's results are noted: re-plan once, as after a scan
-local function sawSome() Core.InvalidatePatterns(); Core.Changed() end
+-- after a search's results are noted: re-plan, as after a scan. At most once per SAW_GAP
+-- seconds: another addon may search every second or two (a sniper), and each re-plan
+-- takes 50-180 ms. The first look re-plans at once; looks within the gap wait and re-plan
+-- together at its end, with the latest prices (each is recorded as it arrives).
+local SAW_GAP = 5
+local sawLast, sawQueued = nil, false
+local function replanSaw()
+  sawLast = GetTime and GetTime() or 0
+  Core.InvalidatePatterns(); Core.Changed()
+end
+local function sawSome()
+  if sawQueued then return end
+  local wait = sawLast and (sawLast + SAW_GAP - (GetTime and GetTime() or 0)) or 0
+  if wait <= 0 or not (C_Timer and C_Timer.After) then return replanSaw() end
+  sawQueued = true
+  C_Timer.After(wait, function() sawQueued = false; replanSaw() end)
+end
 
 -- When Auctionator last scanned (its saved state, or the last update it told us of).
 local aucUpdated = 0

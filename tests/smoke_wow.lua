@@ -3824,6 +3824,42 @@ if fit.widths then
 else
   print("text fit: skipped (run tools/font_metrics.py for the game font's widths)")
 end
+-- Searches in quick succession (a sniping addon's, every second or two) re-plan at most
+-- once per few seconds: the first at once, the rest together at the end, with the
+-- latest prices. Each price is recorded the moment it arrives.
+do
+  local pf
+  for _, f in ipairs(frames) do local e = rawget(f, "events"); if e and e.AUCTION_HOUSE_BROWSE_RESULTS_ADDED then pf = f end end
+  local clock, timers = 50000, {}
+  local saved = { C_Timer.After, _G.GetTime, _G.C_AuctionHouse, Core.InvalidatePatterns }
+  _G.GetTime = function() return clock end
+  C_Timer.After = function(d, f) timers[#timers + 1] = { clock + d, f } end
+  local res = {}
+  _G.C_AuctionHouse = { GetBrowseResults = function() return res end }
+  pf.OnEvent(pf, "PLAYER_LOGIN") -- Prices picks up this AH
+  local replans = 0
+  Core.InvalidatePatterns = function(...) replans = replans + 1; return saved[4](...) end
+  local function look(p) res = { { itemKey = { itemID = 4338 }, minPrice = p, totalQuantity = 9 } }; pf.OnEvent(pf, "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED") end
+  local function tick(dt)
+    clock = clock + dt
+    local due = {}
+    for i = #timers, 1, -1 do if timers[i][1] <= clock then due[#due + 1] = table.remove(timers, i) end end
+    for _, t in ipairs(due) do t[2]() end
+  end
+  look(400)
+  assert(replans == 1, "the first look re-plans at once: " .. replans)
+  for k = 1, 10 do tick(0.4); look(400 + k) end -- ten more within 4 seconds
+  assert(replans == 1, "looks within a few seconds wait: " .. replans)
+  local seen = ns.Prices.Book().seen[4338]
+  assert(seen and seen.p == 410, "each price recorded as it arrives: " .. tostring(seen and seen.p))
+  tick(5)
+  assert(replans == 2, "then one re-plan for all of them: " .. replans)
+  tick(10); look(420)
+  assert(replans == 3, "after a quiet spell, at once again: " .. replans)
+  C_Timer.After, _G.GetTime, _G.C_AuctionHouse, Core.InvalidatePatterns = saved[1], saved[2], saved[3], saved[4]
+  pf.OnEvent(pf, "PLAYER_LOGIN")
+  print("AH looks in quick succession: 11 looks, 2 re-plans")
+end
 -- SkillRouteAPI: read-only answers for other addons
 do
   local A = SkillRouteAPI
