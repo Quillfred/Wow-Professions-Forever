@@ -11,7 +11,7 @@ local Core, UI = ns.Core, ns.UI
 local BP = {}
 ns.BuyPanel = BP
 
-local W, ROWS = 380, 10
+local W, ROWS = 440, 10 -- the info line fits "99g 99s 99c each  well above usual (40g 0s 0c)"
 local BTN_W = 140 -- fits "Buy 99g 99s 99c"
 local panel
 local rows = {}
@@ -52,7 +52,9 @@ local function setRow(row)
     label = "Buy " .. money(x.total)
     if GetMoney and GetMoney() < x.total then info, label, enabled = "|cffff4040not enough gold|r", "Buy", false
     else enabled = true end
-    if x.warn then info = info .. "  |cffff8040" .. x.warn .. "|r" end
+    if x.warn then -- with the usual price it was measured against
+      info = info .. "  |cffff8040" .. x.warn .. "|r" .. (x.expect and (" (" .. money(x.expect) .. ")") or "")
+    end
   elseif x.state == "buying" then info, label, enabled = "|cff999999buying...|r", "Buy", false
   elseif x.state == "bought" then
     local paid = x.kind == "item" and x.spent or x.total

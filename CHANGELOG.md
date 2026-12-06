@@ -12,6 +12,8 @@
   10% cheaper per point.
 - The "crowded" line in a crafted item's tooltip (shopping list) now says the share your
   Crowded market setting counts, instead of always 70%.
+- The Buy panel's "well above usual" warning shows the usual price in brackets, e.g. "well
+  above usual (2s 90c)". The panel is a little wider so the line always fits.
 - **Bought cloth for bolts shows on the mini panel:** when you're short of a material the
   route makes itself (Bolt of Silk Cloth, bars), its row says what it's made from is
   waiting in the mail, e.g. "78 Silk Cloth in the mail", on a line under the row. The

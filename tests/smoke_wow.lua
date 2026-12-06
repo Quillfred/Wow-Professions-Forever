@@ -2360,6 +2360,20 @@ do
   assert(searched[1] == "Mageweave Cloth", "Price also searches the AH window for it: " .. tostring(searched[1]))
   ev("COMMODITY_PRICE_UPDATED", 407, 45177)
   assert(it[1].state == "quoted" and it[1].total == 45177, "quote shown")
+  -- well above usual: the usual price shown with it, and it fits the row's one line
+  for _, q in ipairs({ { 484, 290 }, { 16662, 11000 }, { 999999, 400000 } }) do -- the fit check measures each
+    it[1].expect = q[2]
+    ev("COMMODITY_PRICE_UPDATED", q[1], q[1]) -- a total you can pay: "each" (not "not enough gold")
+    local info
+    for _, t in ipairs(texts) do
+      local v = rawget(t, "text")
+      if type(v) == "string" and v:find("well above usual", 1, true) then info = v end
+    end
+    assert(info and info:find("well above usual|r (" .. UI.Money(q[2]) .. ")", 1, true), "usual price in brackets: " .. tostring(info))
+    print("well above usual: " .. info:gsub("|T[^|]*|t", "@"):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+  end
+  it[1].expect, it[1].warn = 407, nil
+  ev("COMMODITY_PRICE_UPDATED", 407, 45177)
   BP._click(1)
   assert(#calls == 1, "a click the moment a quote arrives doesn't buy (it hasn't been seen)")
   clock = clock + 1
