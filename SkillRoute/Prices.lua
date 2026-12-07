@@ -85,8 +85,37 @@ function Prices.Detail(item)
   return b.items and b.items[item], b.depth and b.depth[item]
 end
 
+-- Weapons and armour (item classes 2 and 4): some come in random-suffix versions ("of the
+-- Monkey"), each with its own price, that the AH lists as separate rows of one item id.
+local function itemClass(id)
+  local instant = (C_Item and C_Item.GetItemInfoInstant) or GetItemInfoInstant
+  return instant and select(6, instant(id)) or nil
+end
+local function isGear(id)
+  local c = itemClass(id)
+  return c == 2 or c == 4
+end
+Prices.IsGear = isGear
+-- Goods a browse row prices right: trade goods (class 7) and anything that stacks. Not gear
+-- (a row is one of its versions, and for items sold one per auction its minPrice can be a
+-- bid) nor other one-per-auction items. Can't tell (the game's item API missing): yes.
+local function browsePriced(id)
+  local c = itemClass(id)
+  if c == 7 then return true end
+  if c == 2 or c == 4 then return false end
+  local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local stack = info and select(8, info(id))
+  if type(stack) == "number" then return stack > 1 end
+  return c == nil
+end
+Prices._browsePriced = browsePriced
+
 -- Note what a search of your own showed: tiers = { {unit price, quantity}, ... }.
-function Prices.Saw(item, tiers)
+-- browse: from a browse list (the AH's, or another addon's rounds): one row's cheapest
+-- listing, without the search's ladder. It doesn't replace a search's own reading from the
+-- last SEARCH_HOLD seconds (the search read every listing).
+local SEARCH_HOLD = 600
+function Prices.Saw(item, tiers, browse)
   if not (item and tiers and #tiers > 0) then return end
   local low, q = nil, 0
   for _, t in ipairs(tiers) do
@@ -96,7 +125,9 @@ function Prices.Saw(item, tiers)
   if not low then return end
   local b = Prices.Book()
   b.seen = b.seen or {}
-  b.seen[item] = { p = math.floor(low + 0.5), listed = q, t = now() }
+  local x = b.seen[item]
+  if browse and x and not x.browse and now() - x.t < SEARCH_HOLD then return end
+  b.seen[item] = { p = math.floor(low + 0.5), listed = q, t = now(), browse = browse or nil }
 end
 -- after a search's results are noted: re-plan, as after a scan. At most once per SAW_GAP
 -- seconds: another addon may search every second or two (a sniper), and each re-plan
@@ -130,25 +161,45 @@ local function auctionatorScanTime()
   return t
 end
 
--- ForeverSniper's newest reading of an item (its read-only ForeverSniperAPI, version 1):
--- copper each, the exact time it was seen, and how many were listed at that price or less
--- (nil = unknown). nil when it isn't loaded, is another version, is turned off
--- (/sr sniper off), or answers anything that isn't a sane price and time.
-local SNIPER_API_VERSION = 1
-function Prices.SniperQuote(item)
-  if not Prices.SniperOn() then return nil end
-  local ok, p, t, listed = pcall(ForeverSniperAPI.Price, item)
+-- ForeverSniper's newest reading of an item (its read-only ForeverSniperAPI, version 1 or
+-- later): copper each, the exact time it was seen, and how many were listed at that price or
+-- less (nil = unknown). nil when it isn't loaded, is turned off (/sr sniper off), or answers
+-- anything that isn't a sane price and time.
+local function sniperAnswer(ok, p, t, listed)
   if not ok or type(p) ~= "number" or p ~= p or p <= 0 or p == math.huge then return nil end
   if type(t) ~= "number" or t ~= t or t <= 0 or t > now() + 300 then return nil end -- not from the future
   if type(listed) ~= "number" or listed ~= listed or listed <= 0 or listed == math.huge then listed = nil end
   return math.floor(p + 0.5), t, listed
 end
+function Prices.SniperQuote(item)
+  if not Prices.SniperOn() then return nil end
+  return sniperAnswer(pcall(ForeverSniperAPI.Price, item))
+end
 
 function Prices.SniperOn()
   local settings = SkillRouteDB and SkillRouteDB.settings
   local A = ForeverSniperAPI
-  return not (settings and settings.sniper == false) and type(A) == "table" and A.version == SNIPER_API_VERSION
-    and type(A.Price) == "function"
+  return not (settings and settings.sniper == false) and type(A) == "table" and type(A.version) == "number"
+    and A.version >= 1 and type(A.Price) == "function"
+end
+-- version 2 and later: one random-suffix version's own price, by the item's link
+local function sniperV2(fn)
+  return Prices.SniperOn() and ForeverSniperAPI.version >= 2 and type(ForeverSniperAPI[fn]) == "function"
+end
+function Prices.SniperLinkQuote(link)
+  if type(link) ~= "string" or not sniperV2("PriceLink") then return nil end
+  return sniperAnswer(pcall(ForeverSniperAPI.PriceLink, link))
+end
+
+-- Does the item come in random-suffix versions? Then a price by its id is the cheapest
+-- version's (Auctionator, TSM and a browse list pool them), not this one's. From the last
+-- full scan (gear listed as more than one row) or ForeverSniper.
+function Prices.Versioned(item)
+  local b = Prices.Book()
+  if b.versions and b.versions[item] then return true end
+  if not sniperV2("IsVersioned") then return false end
+  local ok, v = pcall(ForeverSniperAPI.IsVersioned, item)
+  return ok and v == true
 end
 
 -- Re-plan when ForeverSniper's prices change: its Updated() returns a new value after each
@@ -294,20 +345,42 @@ end
 
 -- Store the results a chunk per frame, then replace the book in one go: an item not in
 -- this complete read isn't listed any more, so its old price goes too.
+-- A scan's rows into acc = { items, listed, rows } (cheapest price, units and rows per item).
+local function tally(acc, results, from, to)
+  for k = from, to do
+    local r = results[k]
+    local id = r and r.itemKey and r.itemKey.itemID
+    if id then
+      local p = r.minPrice
+      if p and p > 0 and (not acc.items[id] or p < acc.items[id]) then acc.items[id] = p end
+      if r.totalQuantity then acc.listed[id] = (acc.listed[id] or 0) + r.totalQuantity end
+      acc.rows[id] = (acc.rows[id] or 0) + 1
+    end
+  end
+end
+-- Gear listed as more than one row comes in versions: no one price fits them all (the
+-- cheapest is one version's), so none is kept. Returns { [id] = rows }.
+local function versionsOf(acc)
+  local versions = {}
+  for id, n in pairs(acc.rows) do
+    if n > 1 and isGear(id) then acc.items[id], versions[id] = nil, n end
+  end
+  return versions
+end
+function Prices._tally(results)
+  local acc = { items = {}, listed = {}, rows = {} }
+  tally(acc, results, 1, #results)
+  return acc.items, acc.listed, versionsOf(acc)
+end
+
 local function store()
   scan.phase = "store"
   local results = AH.GetBrowseResults() or {}
-  local items, listed, i, n = {}, {}, 1, #results
+  local acc, i, n = { items = {}, listed = {}, rows = {} }, 1, #results
   local function step()
     if not scan then return end
     local last = math.min(n, i + CHUNK - 1)
-    for k = i, last do
-      local r = results[k]
-      local id = r and r.itemKey and r.itemKey.itemID
-      local p = r and r.minPrice
-      if id and p and p > 0 and (not items[id] or p < items[id]) then items[id] = p end
-      if id and r.totalQuantity then listed[id] = (listed[id] or 0) + r.totalQuantity end
-    end
+    tally(acc, results, i, last)
     i = last + 1
     if i <= n then
       status(("Saving prices... %d%%"):format(math.floor(100 * i / n)))
@@ -315,9 +388,10 @@ local function store()
       return
     end
     local b = Prices.Book()
-    local count = 0
+    local items, versions, count = acc.items, versionsOf(acc), 0
     for _ in pairs(items) do count = count + 1 end
-    b.items, b.t, b.count, b.depth, b.listed, b.seen = items, now(), count, {}, listed, nil
+    b.items, b.t, b.count, b.depth, b.listed, b.seen = items, now(), count, {}, acc.listed, nil
+    b.versions = next(versions) and versions or nil
     scan.count, scan.readTime = count, GetTime() - scan.started
     Core.InvalidatePatterns()
     Core.Changed()
@@ -724,10 +798,19 @@ f:SetScript("OnEvent", function(_, ev, a, b)
     pending = nil
   elseif ev == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" or ev == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" then
     if scan then nextPage()
-    elseif AH.GetBrowseResults then -- a search of your own: each item it lists, at today's price
+    elseif AH.GetBrowseResults then -- a search (yours or another addon's): goods it lists, at today's price
+      local low, units = {}, {}
       for _, r in ipairs(AH.GetBrowseResults() or {}) do
         local id = r.itemKey and r.itemKey.itemID
-        if id and r.minPrice and r.minPrice > 0 then Prices.Saw(id, { { r.minPrice, r.totalQuantity or 0 } }) end
+        local p = r.minPrice
+        if id and p and p > 0 then
+          if low[id] == nil then low[id] = browsePriced(id) and p or false end -- once per item
+          if low[id] and p < low[id] then low[id] = p end
+          units[id] = (units[id] or 0) + (r.totalQuantity or 0)
+        end
+      end
+      for id, p in pairs(low) do
+        if p then Prices.Saw(id, { { p, units[id] } }, true) end
       end
       sawSome()
     end
@@ -754,7 +837,9 @@ f:SetScript("OnEvent", function(_, ev, a, b)
     local key = a
     local item = type(key) == "table" and key.itemID
     if item and scan and scan.current and scan.current.item == item then Prices.DepthResult(item, readItems(key) or {})
-    elseif item then Prices.Saw(item, readItems(key)); sawSome() end
+    elseif item and not (key.itemSuffix and key.itemSuffix ~= 0) then -- not one version's listings
+      Prices.Saw(item, readItems(key)); sawSome()
+    end
   elseif ev == "AUCTION_HOUSE_BROWSE_FAILURE" then
     if scan and scan.phase == "read" then stop("the auction house refused the scan; nothing saved. Try again in a moment.") end
   elseif ev == "COMMODITY_PRICE_UPDATED" then

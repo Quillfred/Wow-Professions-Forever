@@ -1057,8 +1057,12 @@ local function tsmQuote(item)
 end
 Core._tsmQuote = tsmQuote
 
+-- Gear in random-suffix versions: Auctionator and TSM price the item id, i.e. its cheapest
+-- version, so they're left out (SkillRoute's scan keeps no price for it either).
 local function ahQuote(item, wantAge, noSniper)
-  local p, age = aucQuote(item)
+  local versioned = ns.Prices and ns.Prices.Versioned(item)
+  local p, age
+  if not versioned then p, age = aucQuote(item) end
   if wantAge and age then age = age() end
   local src
   if ns.Prices then p, age, src = ns.Prices.Freshest(item, p, age, noSniper)
@@ -1066,7 +1070,7 @@ local function ahQuote(item, wantAge, noSniper)
     if type(age) == "function" then age = nil end
     src = p and "Auctionator" or nil
   end
-  if not p then -- neither has it: TSM's, if installed
+  if not p and not versioned then -- neither has it: TSM's, if installed
     local t, tAge = tsmQuote(item)
     if t then return t, tAge, "TSM" end
   end
@@ -2090,6 +2094,24 @@ local function freshAH(item, noSniper)
   local v = Core.AHPrice(item, noSniper)
   if v and v > 0 and Core.AHFresh(item, noSniper) then return v end
 end
+
+-- Is this link one random-suffix version of a weapon or armour ("Bandit Cloak of the
+-- Monkey")? By the link's suffix field, else by a name longer than the item's own.
+function Core.IsVersionLink(item, link)
+  if type(link) ~= "string" or not (ns.Prices and ns.Prices.IsGear(item)) then return false end
+  local sfx = tonumber(link:match("item:%-?%d+:%-?%d*:%-?%d*:%-?%d*:%-?%d*:%-?%d*:(%-?%d+)") or "")
+  if sfx and sfx ~= 0 then return true end
+  local full = link:match("|h%[(.-)%]|h")
+  local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local base = full and info and info(item)
+  return type(base) == "string" and #full > #base and full:sub(1, #base) == base
+end
+-- That version's own fresh AH price (ForeverSniper's, by the link: no other source prices
+-- versions apart). nil: none.
+local function versionAH(link)
+  local p, t = ns.Prices.SniperLinkQuote(link)
+  if p and math.floor((time() - t) / 86400) <= MAX_AH_AGE_DAYS then return p end
+end
 -- What your Enchanting route still has to buy: { [item] = units }. One Enchanting plan
 -- (to your Enchanting target) per change of prices, bags or recipes, not per tooltip.
 -- Re-planned once things settle, not inside a tooltip: every loot or craft is a bag
@@ -2193,11 +2215,18 @@ function Core.ItemAdvice(item, enchantSkill, n, needs, opts)
   -- the game's own sell price (each) when it's given, else the data's
   local live = opts and opts.vendor
   local a = { vendor = Core.VendorValue(item, live), bound = opts and opts.bound or nil }
-  local p = not (opts and opts.bound) and freshAH(item) or nil -- soulbound: no AH
+  -- opts.link: the hovered item; one random-suffix version is priced on its own or not at all
+  local version = not a.bound and opts and Core.IsVersionLink(item, opts.link)
+  local p
+  if version then
+    p = versionAH(opts.link)
+    a.noVersionPrice = not p or nil
+  elseif not a.bound then p = freshAH(item) end -- soulbound: no AH
   if p then a.ah = math.floor(p * 0.95) end
   -- how many are already listed (SkillRoute's scan): a crowded market means undercutting
-  -- and unsold items, so the AH counts for less when choosing (shown at its real price)
-  a.listed = ns.Prices and ns.Prices.Listed(item) or nil
+  -- and unsold items, so the AH counts for less when choosing (shown at its real price).
+  -- Not for a version: the count is of all of them.
+  a.listed = not version and ns.Prices and ns.Prices.Listed(item) or nil
   a.crowded = a.ah and a.listed and a.listed >= math.max(CROWDED_MIN, CROWDED_TIMES * n) or nil
   local dKey, dSkill = Core.DisenchantOf(item)
   if dKey then

@@ -97,8 +97,8 @@ function TT.Value(key)
 end
 
 -- The lines for one item, as { {left, right, r, g, b}, ... }; nil if it can't be
--- disenchanted. bound: soulbound (no AH option).
-function TT.Lines(item, bound, vendorPrice)
+-- disenchanted. bound: soulbound (no AH option). link: the hovered item's (its version).
+function TT.Lines(item, bound, vendorPrice, link)
   local key, skill, unverified = Core.DisenchantOf(item)
   if not key then
     if unverified then
@@ -122,7 +122,7 @@ function TT.Lines(item, bound, vendorPrice)
   end
   -- the advice, as on the route: counts what your Enchanting route needs, and soulbound
   local a = Core.ItemAdvice(item, ench and ench.rank, 1, ench and Core.EnchantingNeeds() or nil,
-                            { bound = bound, vendor = vendorPrice })
+                            { bound = bound, vendor = vendorPrice, link = link })
   if a.de then
     -- the same value "Best" decides on
     local used = {}
@@ -150,7 +150,7 @@ end
 -- AH can take - not soulbound, not bind-on-pickup or quest items - and that SkillRoute's AH
 -- prices have seen recently; nil otherwise.
 local BIND_ON_PICKUP, BIND_QUEST = 1, 4
-function TT.SellLines(item, bound, vendorPrice)
+function TT.SellLines(item, bound, vendorPrice, link)
   vendorPrice = Core.VendorValue(item, vendorPrice) -- 0: no vendor buys it
   -- gear the game won't disenchant still gets advice (other gear gets the disenchant
   -- comparison instead): the vendor when it's soulbound or has no AH price
@@ -158,18 +158,22 @@ function TT.SellLines(item, bound, vendorPrice)
   local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
   local bindType = info and select(14, info(item))
   if bindType == BIND_ON_PICKUP or bindType == BIND_QUEST then bound = true end
-  local fresh = not bound and Core.AHPrice(item) and Core.AHFresh(item)
   local have = math.max(1, Core.InBags and Core.InBags(item) or 1)
+  -- one random-suffix version: its own price only
+  local version = not bound and Core.IsVersionLink(item, link)
+  local a = version and Core.ItemAdvice(item, nil, have, nil, { vendor = vendorPrice, link = link }) or nil
+  local fresh = not bound and (a and a.ah or not version and Core.AHPrice(item) and Core.AHFresh(item))
   if not fresh then
     if not (noDE and vendorPrice and vendorPrice > 0) then return nil end
     local t = { { "|cff33ccffSkillRoute:|r |cffffd100sell it to a vendor, " .. UI.Money(vendorPrice) .. " each|r"
-                  .. (bound and "" or " |cff9d9d9d(no recent AH price)|r"), "" },
+                  .. (bound and "" or version and " |cff9d9d9d(no price for this version)|r"
+                      or " |cff9d9d9d(no recent AH price)|r"), "" },
                 { SELL .. UI.Money(vendorPrice * have), "" } } -- what all you have brings, as below
     return t
   end
   -- prices are each; how many you have in your bags is what you'd sell or list (and what a
   -- crowded market is measured against)
-  local a = Core.ItemAdvice(item, nil, have, nil, { vendor = vendorPrice })
+  a = a or Core.ItemAdvice(item, nil, have, nil, { vendor = vendorPrice })
   if not a.ah then return nil end
   local each = UI.Money(a.bestValue) .. " each" .. (a.best == "ah" and " after the AH cut" or "")
   -- then what all you have brings, laid out like the game's own "Sell Price:" line, named as ours
@@ -265,9 +269,9 @@ local function addLines(tt, link)
   local vendor = info and select(11, info(item)) or nil
   local bound = isSoulbound(tt)
   if Core.DisenchantOf(item) and saysNoDisenchant(tt) then Core.NoDisenchant(item) end
-  if enabled() then lines = TT.Lines(item, bound, vendor) end
+  if enabled() then lines = TT.Lines(item, bound, vendor, link) end
   -- not something to disenchant: list it or sell it to a vendor?
-  if not lines and sellEnabled() and not Core.DisenchantOf(item) then lines = TT.SellLines(item, bound, vendor) end
+  if not lines and sellEnabled() and not Core.DisenchantOf(item) then lines = TT.SellLines(item, bound, vendor, link) end
   if not (lines or need or crate) then return end
   tt[MARK] = true
   if need then tt:AddLine(need, 1, 1, 1, true) end

@@ -3906,8 +3906,12 @@ do
   assert(select(3, P.Freshest(4338)) == "SkillRoute scan", "no sniper reading: ours")
   _G.ForeverSniperAPI = nil
   assert(select(3, P.Freshest(4338)) == "SkillRoute scan", "no sniper loaded: as before")
-  _G.ForeverSniperAPI = { version = 2, Price = function() return 1, T end }
-  assert(select(3, P.Freshest(4338)) == "SkillRoute scan", "another API version: not read")
+  _G.ForeverSniperAPI = { version = 2, Price = function() return 380, T - 60 end }
+  assert(select(3, P.Freshest(4338)) == "ForeverSniper", "a later API version: read (Price is unchanged)")
+  for _, v in ipairs({ 0, "1", nil }) do
+    _G.ForeverSniperAPI = { version = v, Price = function() return 380, T - 60 end }
+    assert(select(3, P.Freshest(4338)) == "SkillRoute scan", "no or an unknown API version: not read")
+  end
   -- garbage answers are ignored
   for _, bad in ipairs({ { 0 / 0, T }, { -5, T }, { 0, T }, { 1 / 0, T }, { 380, T + 3600 }, { 380, 0 / 0 }, { "380", T },
                          { 380, nil } }) do
@@ -3962,6 +3966,120 @@ do
   PB.items, PB.t, PB.seen, PB.depth, _G.ForeverSniperAPI, _G.Auctionator, C_Timer.After, _G.GetTime =
     saved[1], saved[2], saved[3], saved[4], saved[5], saved[6], saved[7], saved[8]
   print("sniper prices: newest of three by time, garbage ignored, loop guard, 2 re-plans for 3 updates")
+end
+-- Random-suffix gear ("of the Monkey"): each version priced on its own, never as the
+-- item's cheapest version (a browse list, the full scan, Auctionator and TSM pool them)
+do
+  local P, TT = ns.Prices, ns.Tooltip
+  local PB = P.Book()
+  local pf
+  for _, f in ipairs(frames) do local e = rawget(f, "events"); if e and e.AUCTION_HOUSE_BROWSE_RESULTS_ADDED then pf = f end end
+  local GEAR, PLAIN, CLOTH, PATTERN = 900001, 900004, 4338, 7092
+  local saved = { PB.items, PB.t, PB.seen, PB.depth, PB.versions, PB.listed, _G.ForeverSniperAPI, _G.Auctionator,
+                  _G.C_AuctionHouse, _G.C_Item, C_Timer.After, Core.Skills, Core.InBags }
+  C_Timer.After = function() end
+  local class = { [GEAR] = 4, [PLAIN] = 4, [CLOTH] = 7, [PATTERN] = 9 }
+  _G.C_Item = setmetatable({
+    GetItemInfoInstant = function(id) if class[id] then return id, "", "", "", 0, class[id], 1 end end,
+    GetItemInfo = function(id)
+      if id == GEAR then return "Bandit Cloak", "l", 2, 38, 0, "", "", 1, "", 0, 3218, 4, 1 end
+      if id == PLAIN then return "Plain Cloak", "l", 2, 38, 0, "", "", 1, "", 0, 3218, 4, 1 end
+      if id == PATTERN then return "Pattern", "l", 2, 30, 0, "", "", 1, "", 0, 500, 9, 0 end
+    end }, { __index = saved[10] })
+  -- B: a browse list (another addon's rounds every few seconds): goods only, the lowest row
+  local res = {}
+  _G.C_AuctionHouse = { GetBrowseResults = function() return res end,
+    GetNumItemSearchResults = function() return 1 end,
+    GetItemSearchResultInfo = function() return { buyoutAmount = 4000, quantity = 1 } end }
+  pf.OnEvent(pf, "PLAYER_LOGIN") -- Prices picks up this AH
+  PB.seen = nil
+  res = { { itemKey = { itemID = GEAR, itemSuffix = 7 }, minPrice = 5000, totalQuantity = 1 },
+          { itemKey = { itemID = GEAR, itemSuffix = 12 }, minPrice = 900, totalQuantity = 1 },
+          { itemKey = { itemID = CLOTH }, minPrice = 410, totalQuantity = 20 },
+          { itemKey = { itemID = CLOTH }, minPrice = 380, totalQuantity = 5 },
+          { itemKey = { itemID = PATTERN }, minPrice = 700, totalQuantity = 1 } }
+  pf.OnEvent(pf, "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+  assert(not (PB.seen and PB.seen[GEAR]), "two versions of one gear item in a browse list: no price")
+  assert(PB.seen[CLOTH].p == 380 and PB.seen[CLOTH].listed == 25, "goods: the lowest row kept, all counted: "
+    .. PB.seen[CLOTH].p)
+  assert(not PB.seen[PATTERN], "one per auction (a pattern): a browse row may be a bid, not kept")
+  -- a search's own reading stands against browse rows for a while
+  P.Saw(CLOTH, { { 360, 5 }, { 400, 30 } })
+  res = { { itemKey = { itemID = CLOTH }, minPrice = 410, totalQuantity = 35 } }
+  pf.OnEvent(pf, "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+  assert(PB.seen[CLOTH].p == 360, "a newer browse row doesn't replace a search's reading")
+  PB.seen[CLOTH].t = PB.seen[CLOTH].t - 3600
+  pf.OnEvent(pf, "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+  assert(PB.seen[CLOTH].p == 410, "an hour later it does")
+  -- one version's own listings (an item search by its key): not the item's price
+  pf.OnEvent(pf, "ITEM_SEARCH_RESULTS_UPDATED", { itemID = GEAR, itemSuffix = 7 })
+  assert(not PB.seen[GEAR], "one version's search: not recorded as the item's")
+  -- C: the full scan keeps no pooled price for gear in versions; one row keeps its price
+  local items, listed, versions = P._tally({
+    { itemKey = { itemID = GEAR, itemSuffix = 7 }, minPrice = 5000, totalQuantity = 1 },
+    { itemKey = { itemID = GEAR, itemSuffix = 12 }, minPrice = 900, totalQuantity = 2 },
+    { itemKey = { itemID = PLAIN }, minPrice = 2500, totalQuantity = 1 },
+    { itemKey = { itemID = CLOTH }, minPrice = 380, totalQuantity = 25 } })
+  assert(items[GEAR] == nil and versions[GEAR] == 2 and listed[GEAR] == 3, "versions: no price, their count kept")
+  assert(items[PLAIN] == 2500 and versions[PLAIN] == nil, "single-row gear: its price")
+  assert(items[CLOTH] == 380, "goods as before")
+  -- A, D: tooltips price the hovered version by its link, from the AH addon only
+  local T = time()
+  local linkP -- what the AH addon has for the hovered version
+  _G.ForeverSniperAPI = { version = 2, Updated = function() return 1 end,
+    Price = function(id) if id == GEAR then return 2000, T - 60 end end, -- plain versions only
+    PriceLink = function(link) if linkP and link:find("item:" .. GEAR, 1, true) then return linkP, T - 60, 1, "scan" end end,
+    IsVersioned = function(id) return id == GEAR end }
+  local ap = { [GEAR] = 2000, [PLAIN] = 6000, [11137] = 900, [11135] = 3100, [11139] = 2000 }
+  _G.Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(_, id) return ap[id] end } } }
+  PB.items, PB.t, PB.seen, PB.depth, PB.versions, PB.listed = {}, T - 3600, nil, {}, nil, { [GEAR] = 40, [PLAIN] = 3 }
+  Core.Skills = function() return {} end -- no Enchanting: vendor or AH only
+  Core.InBags = function() return 1 end
+  local monkey = "|cff1eff00|Hitem:900001::::::7::::::|h[Bandit Cloak of the Monkey]|h|r"
+  local bear = "|cff1eff00|Hitem:900001::::::::::::|h[Bandit Cloak of the Bear]|h|r" -- no suffix number: by the name
+  local function text(lines)
+    local t = {}
+    for _, l in ipairs(lines or {}) do t[#t + 1] = (l[1] or "") .. " | " .. (l[2] or "") end
+    return coins(table.concat(t, "\n"))
+  end
+  assert(Core.IsVersionLink(GEAR, monkey) and Core.IsVersionLink(GEAR, bear), "versions found by number and by name")
+  assert(not Core.IsVersionLink(GEAR, "|cff1eff00|Hitem:900001::::::::::::|h[Bandit Cloak]|h|r"), "the plain one isn't")
+  assert(not Core.IsVersionLink(CLOTH, "|Hitem:4338::::::7::|h[Mageweave Cloth of x]|h"), "not gear: never")
+  linkP = nil
+  local a = Core.ItemAdvice(GEAR, nil, 1, nil, { vendor = 3218, link = monkey })
+  assert(a.ah == nil and a.noVersionPrice and a.best == "vendor" and a.bestValue == 3218 and a.listed == nil,
+    "no price for this version: the vendor, not the cheapest version's 2000 or 40 listed")
+  local joined = text(TT.Lines(GEAR, false, 3218, monkey))
+  assert(joined:find("AH: no price for this version", 1, true) and joined:find("Best: sell it to a vendor", 1, true), joined)
+  linkP = 9000
+  a = Core.ItemAdvice(GEAR, nil, 1, nil, { vendor = 3218, link = bear })
+  assert(a.ah == 8550 and a.best == "ah", "its own price, used for Best: " .. tostring(a.ah))
+  joined = text(TT.Lines(GEAR, false, 3218, monkey))
+  assert(joined:find("Best: list it on the AH, 85s 50c", 1, true), joined)
+  -- the pooled id price is left out everywhere: Auctionator's 2000 isn't the item's price
+  assert(Core.AHPrice(GEAR) == 2000 and select(3, ns.Prices.Freshest(GEAR)) == "ForeverSniper",
+    "by id: only the AH addon's plain-version price")
+  _G.ForeverSniperAPI.Price = function() end
+  assert(Core.AHPrice(GEAR) == nil, "and nothing from Auctionator")
+  -- a version with no number in its link and no price: vendor advice says so
+  linkP = nil
+  _G.C_Item.GetItemInfo = function(id)
+    if id == GEAR then return "Bandit Cloak", "l", 2, 38, 0, "", "", 1, "", 0, 3218, 4, 1, 0 end end
+  local savedNever = Core.NeverDisenchant
+  Core.NeverDisenchant = function() return true end
+  local sl = TT.SellLines(GEAR, false, 3218, bear)
+  assert(sl and coins(sl[1][1]):find("(no price for this version)", 1, true), text(sl))
+  Core.NeverDisenchant = savedNever
+  -- a plain item's tooltip is unchanged by its link
+  local plainLink = "|cff1eff00|Hitem:900004::::::::::::|h[Plain Cloak]|h|r"
+  _G.C_Item.GetItemInfo = function(id)
+    if id == PLAIN then return "Plain Cloak", "l", 2, 38, 0, "", "", 1, "", 0, 3218, 4, 1 end end
+  local withLink, without = text(TT.Lines(PLAIN, false, 3218, plainLink)), text(TT.Lines(PLAIN, false, 3218))
+  assert(withLink == without and withLink:find("Best: list it on the AH, 57s 0c", 1, true), withLink)
+  PB.items, PB.t, PB.seen, PB.depth, PB.versions, PB.listed, _G.ForeverSniperAPI, _G.Auctionator, _G.C_AuctionHouse,
+    _G.C_Item, C_Timer.After, Core.Skills, Core.InBags = unpack(saved, 1, 13)
+  pf.OnEvent(pf, "PLAYER_LOGIN")
+  print("random-suffix gear: browse skips gear and keeps the lowest goods row, scan keeps no pooled price, tooltips by version")
 end
 -- SkillRouteAPI: read-only answers for other addons
 do

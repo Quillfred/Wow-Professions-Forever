@@ -30,6 +30,13 @@
   the AH every few minutes), SkillRoute uses its price for an item whenever it's newer
   than your last scan or AH addon's. Route costs and shopping lists follow the newest
   prices, re-planned at most every 3 minutes. `/sr sniper off` turns this off.
+- **Each version of a green has its own price:** gear that comes in versions ("of the
+  Monkey", "of the Bear") was priced at whichever version the AH showed last or the
+  cheapest one, and the tooltip price changed every few seconds while a sniping addon
+  browsed. Tooltips now price the version you hover on its own, from the sniping addon,
+  or say "AH: no price for this version" and leave the AH out of Best. Your full scan
+  keeps no shared price for such gear, and browse lists only record goods (cloth,
+  herbs, anything that stacks), keeping the lowest listing.
 - **Bought cloth for bolts shows on the mini panel:** when you're short of a material the
   route makes itself (Bolt of Silk Cloth, bars), its row says what it's made from is
   waiting in the mail, e.g. "78 Silk Cloth in the mail", on a line under the row. The

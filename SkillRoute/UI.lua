@@ -103,7 +103,8 @@ function UI.Compared(a, item, noDE)
       math.floor(Core.CrowdedShare() * 100 + 0.5))
   end
   if a.best ~= "ah" then
-    parts[#parts + 1] = a.bound and "soulbound: no AH" or a.ah and ("AH " .. money(a.ah) .. listed) or "AH: no fresh price"
+    parts[#parts + 1] = a.bound and "soulbound: no AH" or a.ah and ("AH " .. money(a.ah) .. listed)
+      or a.noVersionPrice and "AH: no price for this version" or "AH: no fresh price"
   end
   if a.best ~= "de" and not noDE then
     if a.de then parts[#parts + 1] = "disenchant ~" .. money(a.de)
