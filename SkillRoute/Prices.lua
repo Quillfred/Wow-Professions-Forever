@@ -130,22 +130,88 @@ local function auctionatorScanTime()
   return t
 end
 
+-- ForeverSniper's newest reading of an item (its read-only ForeverSniperAPI, version 1):
+-- copper each, the exact time it was seen, and how many were listed at that price or less
+-- (nil = unknown). nil when it isn't loaded, is another version, is turned off
+-- (/sr sniper off), or answers anything that isn't a sane price and time.
+local SNIPER_API_VERSION = 1
+function Prices.SniperQuote(item)
+  if not Prices.SniperOn() then return nil end
+  local ok, p, t, listed = pcall(ForeverSniperAPI.Price, item)
+  if not ok or type(p) ~= "number" or p ~= p or p <= 0 or p == math.huge then return nil end
+  if type(t) ~= "number" or t ~= t or t <= 0 or t > now() + 300 then return nil end -- not from the future
+  if type(listed) ~= "number" or listed ~= listed or listed <= 0 or listed == math.huge then listed = nil end
+  return math.floor(p + 0.5), t, listed
+end
+
+function Prices.SniperOn()
+  local settings = SkillRouteDB and SkillRouteDB.settings
+  local A = ForeverSniperAPI
+  return not (settings and settings.sniper == false) and type(A) == "table" and A.version == SNIPER_API_VERSION
+    and type(A.Price) == "function"
+end
+
+-- Re-plan when ForeverSniper's prices change: its Updated() returns a new value after each
+-- full scan and goods round. Polled every SNIPER_POLL seconds; at most one re-plan per
+-- SNIPER_GAP (it updates every few seconds; a re-plan takes 50-180 ms). A change seen
+-- inside the gap waits for a later poll, so the newest prices still get used.
+local SNIPER_POLL, SNIPER_GAP = 30, 180
+local sniperSeen, sniperLast
+function Prices.SniperPoll()
+  if not (Prices.SniperOn() and type(ForeverSniperAPI.Updated) == "function") then return end
+  local ok, v = pcall(ForeverSniperAPI.Updated)
+  if not ok or v == nil or v ~= v then return end
+  if sniperSeen == nil then sniperSeen = v; return end -- first poll: what plans already used
+  if v == sniperSeen then return end
+  local t = GetTime and GetTime() or 0
+  if sniperLast and t - sniperLast < SNIPER_GAP then return end
+  sniperSeen, sniperLast = v, t
+  Core.InvalidatePatterns(); Core.Changed()
+end
+
 -- The freshest AH price for an item: copper, age in days (nil = unknown), source.
 -- aucPrice/aucAge come from Auctionator (nil if it isn't installed or has none).
 -- Fewer days wins; on the same day, the later scan wins (ours when Auctionator's time
 -- is unknown: ours is exact).
 -- aucAge may be a function (asked only when needed: it's a second Auctionator call).
-function Prices.Freshest(item, aucPrice, aucAge)
+local function ownOrAuc(item, aucPrice, aucAge)
   local own, ownAge, ownT = Prices.Own(item)
   if not own then
     if type(aucAge) == "function" then aucAge = nil end -- not asked for: nothing to compare
     return aucPrice, aucAge, aucPrice and "Auctionator" or nil
   end
   if type(aucAge) == "function" then aucAge = aucPrice and aucAge() or nil end
-  if not aucPrice then return own, ownAge, "SkillRoute scan" end
+  if not aucPrice then return own, ownAge, "SkillRoute scan", ownT end
   if aucAge and aucAge < ownAge then return aucPrice, aucAge, "Auctionator" end
   if aucAge and aucAge == ownAge and auctionatorScanTime() > ownT then return aucPrice, aucAge, "Auctionator" end
-  return own, ownAge, "SkillRoute scan"
+  return own, ownAge, "SkillRoute scan", ownT
+end
+-- Then ForeverSniper's reading, when it's newer: by exact time where both have one
+-- (Auctionator's own scan time on the same day). One exception: SkillRoute's second-pass
+-- price for the amount your routes need (a ladder of listings) is kept over a single
+-- reading from the same day unless that reading has enough listed to cover the amount.
+-- noSniper: leave it out (what ForeverSniper itself asks for, so it never gets its own
+-- reading back).
+function Prices.Freshest(item, aucPrice, aucAge, noSniper)
+  local lazyAge = type(aucAge) == "function" and aucAge or nil
+  local p, age, src, t = ownOrAuc(item, aucPrice, aucAge)
+  if noSniper then return p, age, src end
+  local sp, st, listed = Prices.SniperQuote(item)
+  if not sp then return p, age, src end
+  local sAge = math.max(0, math.floor((now() - st) / 86400))
+  if not p then return sp, sAge, "ForeverSniper" end
+  if src == "Auctionator" and age == nil and lazyAge then age = lazyAge() end -- needed now
+  if age == nil or sAge < age then return sp, sAge, "ForeverSniper" end -- unknown age loses to a known one
+  if sAge > age then return p, age, src end
+  local otherT = t or auctionatorScanTime()
+  if st <= otherT then return p, age, src end
+  if src == "SkillRoute scan" then
+    local d = Prices.Book().depth and Prices.Book().depth[item]
+    if d and d.n and d.n > 1 and not (listed and listed >= d.n) and Prices.Own(item) == d.p then
+      return p, age, src -- the amount you need, from a ladder of today's listings
+    end
+  end
+  return sp, sAge, "ForeverSniper"
 end
 
 -- What you last paid per unit on the AH, if within PAID_DAYS: copper, days ago.
@@ -643,6 +709,9 @@ f:SetScript("OnEvent", function(_, ev, a, b)
   if scan and scan.phase == "depth" and ev ~= "AUCTION_HOUSE_SHOW" then logEvent(ev, a) end
   if ev == "PLAYER_LOGIN" or ev == "AUCTION_HOUSE_SHOW" then
     hookAH()
+    if ev == "PLAYER_LOGIN" and not Prices.sniperTicker and C_Timer and C_Timer.NewTicker then
+      Prices.sniperTicker = C_Timer.NewTicker(SNIPER_POLL, function() pcall(Prices.SniperPoll) end)
+    end
     if ev == "AUCTION_HOUSE_SHOW" then
       local ok, err = pcall(attachButton)
       if not ok then Core.ReportError("AH scan button", err) end

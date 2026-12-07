@@ -26,6 +26,10 @@
   game's own item flag) and suggests the AH, or says nothing when there's no AH price.
 - SkillRoute's own total in item tooltips now reads "SkillRoute Sell Price:", so it isn't
   mistaken for the game's Sell Price line.
+- **Prices from an AH sniping addon:** when one that shares its prices is running (it scans
+  the AH every few minutes), SkillRoute uses its price for an item whenever it's newer
+  than your last scan or AH addon's. Route costs and shopping lists follow the newest
+  prices, re-planned at most every 3 minutes. `/sr sniper off` turns this off.
 - **Bought cloth for bolts shows on the mini panel:** when you're short of a material the
   route makes itself (Bolt of Silk Cloth, bars), its row says what it's made from is
   waiting in the mail, e.g. "78 Silk Cloth in the mail", on a line under the row. The

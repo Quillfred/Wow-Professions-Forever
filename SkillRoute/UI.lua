@@ -1593,6 +1593,10 @@ SlashCmdList.SKILLROUTE = function(msg)
     else
       print("SkillRoute: /sr resale <0-100>  (0 = off; e.g. 50 to count half the AH price - selling many lowers it)")
     end
+  elseif cmd == "sniper" and settings then
+    settings.sniper = (arg ~= "off")
+    print("SkillRoute: prices from your AH sniping addon are " .. (settings.sniper and "used when newer" or "not used"))
+    Core.InvalidatePatterns(); Core.Changed()
   elseif cmd == "alts" and settings then
     settings.alts = (arg ~= "off")
     print("SkillRoute: materials on your other characters are " .. (settings.alts and "counted" or "not counted"))
@@ -1641,7 +1645,7 @@ SlashCmdList.SKILLROUTE = function(msg)
     print("SkillRoute: open with the profession window is " .. (settings.auto and "ON" or "OFF"))
     return
   elseif cmd == "help" then
-    print("SkillRoute: /sr - open/close   /sr options   /sr minimap on|off   /sr check   /sr auto on|off   /sr overtime <pct>   /sr estimate on|off   /sr cdmats on|off   /sr margin <50-99>   /sr craftcost <copper>   /sr alts on|off   /sr resale <pct>   /sr crowded <pct>   /sr ah   /sr scan   /sr log on|off|skip|boat   /sr unskip   (right-click a step to skip it)")
+    print("SkillRoute: /sr - open/close   /sr options   /sr minimap on|off   /sr check   /sr auto on|off   /sr overtime <pct>   /sr estimate on|off   /sr cdmats on|off   /sr margin <50-99>   /sr craftcost <copper>   /sr alts on|off   /sr sniper on|off   /sr resale <pct>   /sr crowded <pct>   /sr ah   /sr scan   /sr log on|off|skip|boat   /sr unskip   (right-click a step to skip it)")
     return
   else
     UI.Toggle()

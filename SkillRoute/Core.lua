@@ -1057,11 +1057,11 @@ local function tsmQuote(item)
 end
 Core._tsmQuote = tsmQuote
 
-local function ahQuote(item, wantAge)
+local function ahQuote(item, wantAge, noSniper)
   local p, age = aucQuote(item)
   if wantAge and age then age = age() end
   local src
-  if ns.Prices then p, age, src = ns.Prices.Freshest(item, p, age)
+  if ns.Prices then p, age, src = ns.Prices.Freshest(item, p, age, noSniper)
   else
     if type(age) == "function" then age = nil end
     src = p and "Auctionator" or nil
@@ -1077,8 +1077,8 @@ end
 -- "last seen" price says nothing about whether one is for sale now. When the source
 -- can't tell its age we don't block (right-click skip covers it).
 local MAX_AH_AGE_DAYS = 1
-function Core.AHFresh(item)
-  local p, age = ahQuote(item, true)
+function Core.AHFresh(item, noSniper)
+  local p, age = ahQuote(item, true, noSniper)
   return p ~= nil and (age == nil or age <= MAX_AH_AGE_DAYS)
 end
 
@@ -1214,13 +1214,15 @@ function Core.PriceSource()
   local own = ns.Prices and (ns.Prices.Book().t or 0) > 0
   local parts = {}
   if own then parts[#parts + 1] = "SkillRoute scan" end
-  if auctionator() or (TSM_API and TSM_API.GetCustomPriceValue) then parts[#parts + 1] = "AH addon" end
+  if auctionator() or (TSM_API and TSM_API.GetCustomPriceValue) or (ns.Prices and ns.Prices.SniperOn()) then
+    parts[#parts + 1] = "AH addon"
+  end
   return #parts > 0 and table.concat(parts, " + ") or nil
 end
 
 -- The auction house price alone (the freshest scan), never a vendor price.
-function Core.AHPrice(item)
-  return (ahQuote(item))
+function Core.AHPrice(item, noSniper)
+  return (ahQuote(item, nil, noSniper))
 end
 
 -- Can you buy it from a vendor? A pattern only if a vendor of your faction sells it (or
@@ -2084,9 +2086,9 @@ end
 -- disenchant it (enchanters with the skill; results at fresh AH prices minus the cut)
 -- or sell it to a vendor. Only fresh AH prices count: no stale guesses. Returns
 -- { ah, de, vendor, best, deSkill, deLoot } (copper per item; nil = not known).
-local function freshAH(item)
-  local v = Core.AHPrice(item)
-  if v and v > 0 and Core.AHFresh(item) then return v end
+local function freshAH(item, noSniper)
+  local v = Core.AHPrice(item, noSniper)
+  if v and v > 0 and Core.AHFresh(item, noSniper) then return v end
 end
 -- What your Enchanting route still has to buy: { [item] = units }. One Enchanting plan
 -- (to your Enchanting target) per change of prices, bags or recipes, not per tooltip.
@@ -2513,5 +2515,7 @@ SkillRouteAPI = {
     return out
   end,
   -- SkillRoute's AH price per unit when it is fresh, else nil.
-  AHPrice = function(item) return freshAH(item) end,
+  -- opts.noSniper: from every source except ForeverSniper (what ForeverSniper itself asks
+  -- for, so it never gets its own reading back).
+  AHPrice = function(item, opts) return freshAH(item, type(opts) == "table" and opts.noSniper == true) end,
 }

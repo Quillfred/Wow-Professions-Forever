@@ -3869,6 +3869,100 @@ do
   pf.OnEvent(pf, "PLAYER_LOGIN")
   print("AH looks in quick succession: 11 looks, 2 re-plans")
 end
+-- ForeverSniper's prices (its read-only ForeverSniperAPI) as a third source
+do
+  local P = ns.Prices
+  local PB = P.Book()
+  local saved = { PB.items, PB.t, PB.seen, PB.depth, _G.ForeverSniperAPI, Auctionator, C_Timer.After, _G.GetTime }
+  _G.Auctionator = nil
+  local T = time()
+  local sn -- what the sniper answers: { p, t, listed }
+  local updated = 1
+  _G.ForeverSniperAPI = { version = 1,
+    Price = function() if sn then return sn[1], sn[2], sn[3] end end,
+    Updated = function() return updated end }
+  local function scan(p, ago, depth) PB.items, PB.t, PB.seen, PB.depth = { [4338] = p }, T - ago, nil, depth or {} end
+  -- newest wins, by exact time
+  scan(400, 3600); sn = { 380, T - 60 }
+  local p, age, src = P.Freshest(4338)
+  assert(p == 380 and src == "ForeverSniper" and age == 0, "sniper newer than our scan: " .. tostring(src))
+  sn = { 380, T - 7200 }
+  p, age, src = P.Freshest(4338)
+  assert(p == 400 and src == "SkillRoute scan", "our scan newer: ours")
+  sn = { 380, T - 2 * 86400 }; scan(400, 86400 * 5)
+  assert(select(3, P.Freshest(4338)) == "ForeverSniper", "fewer days wins")
+  -- Auctionator's age is in days: a newer day wins; on the same day the exact newer time
+  sn = { 380, T - 3 * 86400 }
+  assert(select(3, P.Freshest(4338, 390, 1)) == "Auctionator", "Auctionator a day old beats the sniper's 3 days")
+  sn = { 380, T - 60 }
+  assert(select(3, P.Freshest(4338, 390, 0)) == "ForeverSniper", "same day: the sniper's exact time beats an unknown scan time")
+  assert(select(3, P.Freshest(4338, 390, nil)) == "ForeverSniper", "Auctionator's unknown age loses to a known one")
+  -- each missing
+  PB.items = {}
+  assert(select(3, P.Freshest(4338)) == "ForeverSniper", "only the sniper")
+  sn = nil
+  assert(P.Freshest(4338) == nil, "none")
+  scan(400, 3600)
+  assert(select(3, P.Freshest(4338)) == "SkillRoute scan", "no sniper reading: ours")
+  _G.ForeverSniperAPI = nil
+  assert(select(3, P.Freshest(4338)) == "SkillRoute scan", "no sniper loaded: as before")
+  _G.ForeverSniperAPI = { version = 2, Price = function() return 1, T end }
+  assert(select(3, P.Freshest(4338)) == "SkillRoute scan", "another API version: not read")
+  -- garbage answers are ignored
+  for _, bad in ipairs({ { 0 / 0, T }, { -5, T }, { 0, T }, { 1 / 0, T }, { 380, T + 3600 }, { 380, 0 / 0 }, { "380", T },
+                         { 380, nil } }) do
+    _G.ForeverSniperAPI = { version = 1, Price = function() return bad[1], bad[2] end }
+    assert(select(3, P.Freshest(4338)) == "SkillRoute scan", "garbage ignored: " .. tostring(bad[1]) .. " @ " .. tostring(bad[2]))
+  end
+  _G.ForeverSniperAPI = { version = 1, Price = function() error("boom") end }
+  assert(select(3, P.Freshest(4338)) == "SkillRoute scan", "an error inside it: ignored")
+  _G.ForeverSniperAPI = { version = 1, Price = function() if sn then return sn[1], sn[2], sn[3] end end,
+                          Updated = function() return updated end }
+  -- the amount your routes need, priced along today's listings: kept over a single reading
+  -- unless that reading has enough listed
+  scan(400, 3600, { [4338] = { p = 450, n = 40 } })
+  sn = { 380, T - 60 }
+  assert(P.Freshest(4338) == 450, "ladder for 40 kept over one listing's price")
+  sn = { 380, T - 60, 12 }
+  assert(P.Freshest(4338) == 450, "12 listed at that price: still not enough for 40")
+  sn = { 380, T - 60, 60 }
+  assert(P.Freshest(4338) == 380, "60 listed: enough, the sniper's price")
+  scan(400, 86400 + 3600, { [4338] = { p = 450, n = 40 } }); sn = { 380, T - 60 }
+  assert(P.Freshest(4338) == 380, "yesterday's ladder: the sniper's today wins")
+  -- the loop guard: ForeverSniper asking SkillRoute never gets its own reading back
+  scan(400, 3600); sn = { 380, T - 60 }
+  local savedFresh = Core.AHFresh
+  assert(Core.AHPrice(4338) == 380, "SkillRoute itself uses it")
+  assert(SkillRouteAPI.AHPrice(4338, { noSniper = true }) == 400, "noSniper: every other source")
+  PB.items = {}
+  assert(SkillRouteAPI.AHPrice(4338, { noSniper = true }) == nil, "noSniper and nothing else: nil")
+  assert(SkillRouteAPI.AHPrice(4338) == 380, "without it: the freshest, as before")
+  -- off switch
+  scan(400, 3600)
+  SkillRouteDB.settings.sniper = false
+  assert(select(3, P.Freshest(4338)) == "SkillRoute scan" and not P.SniperOn(), "/sr sniper off: not used")
+  SkillRouteDB.settings.sniper = nil
+  assert(Core.PriceSource():find("AH addon", 1, true), "the header counts it as an AH addon: " .. Core.PriceSource())
+  -- re-plans: polled, at most one per 3 minutes, the newest prices still picked up later
+  local clock, replans = 1000, 0
+  _G.GetTime = function() return clock end
+  local savedInv = Core.InvalidatePatterns
+  Core.InvalidatePatterns = function(...) replans = replans + 1; return savedInv(...) end
+  P.SniperPoll()                               -- first poll: what plans already used
+  assert(replans == 0, "first poll: nothing new")
+  updated = 2; clock = clock + 30; P.SniperPoll()
+  assert(replans == 1, "its prices changed: re-plan")
+  updated = 3; clock = clock + 30; P.SniperPoll()
+  assert(replans == 1, "changed again 30 s later: waits")
+  clock = clock + 180; P.SniperPoll()
+  assert(replans == 2, "after the gap: the newest prices")
+  clock = clock + 30; P.SniperPoll()
+  assert(replans == 2, "no change: no re-plan")
+  Core.InvalidatePatterns = savedInv
+  PB.items, PB.t, PB.seen, PB.depth, _G.ForeverSniperAPI, _G.Auctionator, C_Timer.After, _G.GetTime =
+    saved[1], saved[2], saved[3], saved[4], saved[5], saved[6], saved[7], saved[8]
+  print("sniper prices: newest of three by time, garbage ignored, loop guard, 2 re-plans for 3 updates")
+end
 -- SkillRouteAPI: read-only answers for other addons
 do
   local A = SkillRouteAPI
