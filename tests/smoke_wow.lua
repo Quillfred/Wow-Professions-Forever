@@ -4079,6 +4079,8 @@ do
   -- one version's own listings (an item search by its key): not the item's price
   pf.OnEvent(pf, "ITEM_SEARCH_RESULTS_UPDATED", { itemID = GEAR, itemSuffix = 7 })
   assert(not PB.seen[GEAR], "one version's search: not recorded as the item's")
+  assert(P.SeenVersion("900001:7").p == 4000 and P.SeenVersion("900001:7").at == 1, "but as that version's own")
+  PB.seenVer = nil
   -- C: the full scan keeps no pooled price for gear in versions; one row keeps its price
   local items, listed, versions = P._tally({
     { itemKey = { itemID = GEAR, itemSuffix = 7 }, minPrice = 5000, totalQuantity = 1 },
@@ -4386,6 +4388,77 @@ do
   PB.items, PB.t, PB.seen, PB.depth, PB.versions, PB.listed, PB.mayBid, _G.ForeverSniperAPI, _G.Auctionator, _G.TSM_API,
     Core.Skills = unpack(saved, 1, 11)
   print("market value: caps the sell price, skips a dump of a few, early values and the pricing addon's as fallbacks")
+end
+-- One random-suffix version's own listings (the Sell tab lists the version you post):
+-- recorded under that version, your own auctions left out, the newest of them and the AH
+-- addon's reading wins, and a shown tooltip for it is built again
+do
+  local P, TT = ns.Prices, ns.Tooltip
+  local PB = P.Book()
+  local pf
+  for _, f in ipairs(frames) do local e = rawget(f, "events"); if e and e.AUCTION_HOUSE_BROWSE_RESULTS_ADDED then pf = f end end
+  local G = 990020
+  local saved = { PB.seenVer, PB.seen, _G.ForeverSniperAPI, _G.Auctionator, _G.TSM_API, _G.C_AuctionHouse, _G.C_Item,
+                  Core.Skills, C_Timer.After, _G.ItemLocation, Core.InBags }
+  local T = time()
+  _G.Auctionator, _G.TSM_API, PB.seenVer = nil, nil, nil
+  Core.Skills = function() return {} end
+  Core.InBags = function() return 1 end
+  C_Timer.After = function() end
+  _G.C_Item = setmetatable({
+    GetItemInfoInstant = function(id) if id == G then return id, "", "", "", 0, 4, 2 end end,
+    GetItemInfo = function(id) if id == G then return "Twilight Gloves", "l", 2, 30, 0, "", "", 1, "", 0, 1684, 4, 2 end end },
+    { __index = saved[7] })
+  local rows = {}
+  _G.C_AuctionHouse = { GetItemSearchResultInfo = function(_, i) return rows[i] end,
+    GetNumItemSearchResults = function() return #rows end,
+    GetItemKeyFromItem = function(loc) return { itemID = G, itemSuffix = loc.slot == 3 and -55 or -60 } end }
+  _G.ItemLocation = { CreateFromBagAndSlot = function(_, bag, slot) return { bag = bag, slot = slot } end }
+  pf.OnEvent(pf, "PLAYER_LOGIN")
+  local function row(p, q, own) return { buyoutAmount = p * q, quantity = q, containsOwnerItem = own or nil } end
+  -- the Sell tab's list of "of the Eagle": yours at 15s is left out; 20 at 17s 98c, more above
+  rows = { row(1500, 1, true), row(1798, 20), row(2266, 40) }
+  pf.OnEvent(pf, "ITEM_SEARCH_RESULTS_UPDATED", { itemID = G, itemSuffix = -55 })
+  local x = P.SeenVersion(G .. ":-55")
+  assert(x and x.p == 1798 and x.at == 20 and x.listed == 60, "lowest not yours, 20 at it, 60 listed: " .. tostring(x and x.p))
+  assert(not (PB.seen and PB.seen[G]), "not the item's price")
+  -- another version's list doesn't touch it
+  rows = { row(9000, 1) }
+  pf.OnEvent(pf, "ITEM_SEARCH_RESULTS_ADDED", { itemID = G, itemSuffix = -60 })
+  assert(P.SeenVersion(G .. ":-55").p == 1798 and P.SeenVersion(G .. ":-60").p == 9000, "each version its own")
+  -- newer than the AH addon's reading an hour ago (74s 10c): the list's price, crowded, the vendor
+  _G.ForeverSniperAPI = { version = 2, Price = function() end, IsVersioned = function(id) return id == G end,
+    PriceLink = function() return 7410, T - 3600, 1 end }
+  local link = "|cff1eff00|Hitem:990020::::::-55::::::|h[Twilight Gloves of the Eagle]|h|r"
+  local a = Core.ItemAdvice(G, nil, 1, nil, { vendor = 1684, link = link, verKey = G .. ":-55" })
+  assert(a.ah == 1708 and a.listed == 20 and a.crowded and a.best == "vendor",
+    "17s 98c (20 at it) beats the hour-old 74s 10c; crowded; the vendor: " .. tostring(a.ah) .. " " .. tostring(a.best))
+  assert(Core.SourceNote(G, link, a) == "(AH search, just now, sources disagree)", tostring(Core.SourceNote(G, link, a)))
+  -- an AH addon reading newer than the list: it wins
+  P.SeenVersion(G .. ":-55").t = T - 7200
+  assert(Core.ItemAdvice(G, nil, 1, nil, { vendor = 1684, link = link, verKey = G .. ":-55" }).ah == 7039, "newer reading wins")
+  P.SeenVersion(G .. ":-55").t = T
+  -- the version's key from the bag slot (the game's own), over the link's number
+  local said = {}
+  local owner = { GetBagID = function() return 0 end, GetID = function() return 3 end }
+  local refreshed = 0
+  local tip = { GetItem = function() return "x", "|cff1eff00|Hitem:990020::::::-99::::::|h[Twilight Gloves of the Eagle]|h|r" end,
+    NumLines = function() return 1 end, GetName = function() return "VerTip" end, GetOwner = function() return owner end,
+    AddLine = function(_, t) said[#said + 1] = coins(tostring(t)) end, AddDoubleLine = function(_, t) said[#said + 1] = coins(tostring(t)) end,
+    Show = function() end, IsShown = function() return true end, RefreshData = function() refreshed = refreshed + 1 end }
+  TT._add(tip)
+  local all = table.concat(said, "\n")
+  assert(all:find("AH 17s 8c (20 listed: crowded", 1, true), "priced by the slot's key (-55), not the link's (-99): " .. all)
+  -- new listings for the shown item: the tooltip is built again; for another item: not
+  rows = { row(1700, 2) }
+  pf.OnEvent(pf, "ITEM_SEARCH_RESULTS_UPDATED", { itemID = G, itemSuffix = -55 })
+  assert(refreshed == 1, "its listings: rebuilt")
+  pf.OnEvent(pf, "ITEM_SEARCH_RESULTS_UPDATED", { itemID = 4338 })
+  assert(refreshed == 1, "another item's: not")
+  PB.seenVer, PB.seen, _G.ForeverSniperAPI, _G.Auctionator, _G.TSM_API, _G.C_AuctionHouse, _G.C_Item, Core.Skills,
+    C_Timer.After, _G.ItemLocation, Core.InBags = unpack(saved, 1, 11)
+  pf.OnEvent(pf, "PLAYER_LOGIN")
+  print("version listings: own auctions left out, each version its own, newest wins, by the slot's key, tooltip rebuilt")
 end
 -- SkillRouteAPI: read-only answers for other addons
 do

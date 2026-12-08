@@ -98,7 +98,7 @@ end
 
 -- The lines for one item, as { {left, right, r, g, b}, ... }; nil if it can't be
 -- disenchanted. bound: soulbound (no AH option). link: the hovered item's (its version).
-function TT.Lines(item, bound, vendorPrice, link)
+function TT.Lines(item, bound, vendorPrice, link, verKey)
   local key, skill, unverified = Core.DisenchantOf(item)
   if not key then
     if unverified then
@@ -122,7 +122,7 @@ function TT.Lines(item, bound, vendorPrice, link)
   end
   -- the advice, as on the route: counts what your Enchanting route needs, and soulbound
   local a = Core.ItemAdvice(item, ench and ench.rank, 1, ench and Core.EnchantingNeeds() or nil,
-                            { bound = bound, vendor = vendorPrice, link = link })
+                            { bound = bound, vendor = vendorPrice, link = link, verKey = verKey })
   if a.de then
     -- the same value "Best" decides on
     local used = {}
@@ -153,7 +153,7 @@ end
 -- AH can take - not soulbound, not bind-on-pickup or quest items - and that SkillRoute's AH
 -- prices have seen recently; nil otherwise.
 local BIND_ON_PICKUP, BIND_QUEST = 1, 4
-function TT.SellLines(item, bound, vendorPrice, link)
+function TT.SellLines(item, bound, vendorPrice, link, verKey)
   local live = vendorPrice -- nil: the game hasn't sent it yet
   vendorPrice = Core.VendorValue(item, live) -- 0: no vendor buys it (or not known)
   -- gear the game won't disenchant still gets advice (other gear gets the disenchant
@@ -165,7 +165,7 @@ function TT.SellLines(item, bound, vendorPrice, link)
   local have = math.max(1, Core.InBags and Core.InBags(item) or 1)
   -- one random-suffix version: its own price only
   local version = not bound and Core.IsVersionLink(item, link)
-  local a = version and Core.ItemAdvice(item, nil, have, nil, { vendor = live, link = link }) or nil
+  local a = version and Core.ItemAdvice(item, nil, have, nil, { vendor = live, link = link, verKey = verKey }) or nil
   local fresh = not bound and (a and a.ah or not version and Core.AHPrice(item) and Core.AHFresh(item))
   if not fresh then
     if not (noDE and vendorPrice and vendorPrice > 0) then return nil end
@@ -273,6 +273,24 @@ TT._insideRecipe = insideRecipe
 
 -- link: from the setter's own arguments when known (some Forever tooltips don't fill in
 -- GetItem on those paths); else asked from the tooltip.
+-- A bag item's random-suffix version, as the AH keys it ("id:suffix"): from the slot the
+-- tooltip is for (the game's own key, not a guess from the name). nil: not a bag slot, or
+-- no version.
+local function versionKeyOf(tt)
+  local ok, owner = pcall(tt.GetOwner, tt)
+  if not (ok and type(owner) == "table" and type(owner.GetBagID) == "function" and type(owner.GetID) == "function") then return nil end
+  local AH = C_AuctionHouse
+  if not (AH and AH.GetItemKeyFromItem and ItemLocation and ItemLocation.CreateFromBagAndSlot) then return nil end
+  local okk, key = pcall(function()
+    return AH.GetItemKeyFromItem(ItemLocation:CreateFromBagAndSlot(owner:GetBagID(), owner:GetID()))
+  end)
+  return okk and ns.Prices.VersionKey(key) or nil
+end
+
+-- The tooltip showing an item, and how it was set, so new AH results for that item can
+-- redo its lines (TT.Refresh).
+local shown = { tt = nil, item = nil, setter = nil, args = nil }
+
 local function addLines(tt, link)
   if tt[MARK] or fromSkillRoute(tt) or not (enabled() or needsEnabled() or sellEnabled()) then return end
   if not link then
@@ -290,6 +308,8 @@ local function addLines(tt, link)
   end
   local item = itemIDFromLink(link)
   if not item then return end
+  shown.tt, shown.item = tt, item
+  local verKey = Core.IsVersionLink(item, link) and versionKeyOf(tt) or nil
   local need = needsEnabled() and TT.NeedLine(item) or nil
   local crate = TT.CrateLines(item)
   local lines
@@ -297,11 +317,11 @@ local function addLines(tt, link)
   local vendor = info and select(11, info(item)) or nil
   local bound = isSoulbound(tt)
   if Core.DisenchantOf(item) and saysNoDisenchant(tt) then Core.NoDisenchant(item) end
-  if enabled() then lines = TT.Lines(item, bound, vendor, link) end
+  if enabled() then lines = TT.Lines(item, bound, vendor, link, verKey) end
   -- not something to disenchant: list it or sell it to a vendor?
   -- your route needs it: "keep it" says what to do, so no advice to sell it as well
   if not lines and not need and sellEnabled() and not Core.DisenchantOf(item) then
-    lines = TT.SellLines(item, bound, vendor, link)
+    lines = TT.SellLines(item, bound, vendor, link, verKey)
   end
   if not (lines or need or crate) then return end
   tt[MARK] = true
@@ -339,12 +359,26 @@ function TT.Install()
       for setter, linkOf in pairs(LINK_OF) do
         if tt[setter] then
           pcall(hooksecurefunc, tt, setter, function(self, ...)
+            shown.setter, shown.args = setter, { n = select("#", ...), ... }
             local ok, link = pcall(linkOf, ...)
             pcall(addLines, self, ok and link or nil)
           end)
         end
       end
     end
+  end
+end
+
+-- New AH listings for the item a shown tooltip is about (the Sell tab's list for the item
+-- you're posting): build the tooltip again, so its advice follows them at once.
+function TT.Refresh(item)
+  local tt = shown.tt
+  if not (tt and item and shown.item == item and tt.IsShown and tt:IsShown()) then return end
+  if type(tt.RefreshData) == "function" then
+    pcall(tt.RefreshData, tt)
+  elseif shown.setter and type(tt[shown.setter]) == "function" then
+    local args = shown.args
+    pcall(tt[shown.setter], tt, unpack(args, 1, args.n))
   end
 end
 

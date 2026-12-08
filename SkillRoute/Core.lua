@@ -2095,11 +2095,14 @@ local function freshAH(item, noSniper)
   if v and v > 0 and Core.AHFresh(item, noSniper) then return v end
 end
 
+-- an item link's random-suffix field (after the enchant and four gem fields)
+local versionSources -- (below)
+local SUFFIX_FIELD = "item:%-?%d+:%-?%d*:%-?%d*:%-?%d*:%-?%d*:%-?%d*:(%-?%d+)"
 -- Is this link one random-suffix version of a weapon or armour ("Bandit Cloak of the
 -- Monkey")? By the link's suffix field, else by a name longer than the item's own.
 function Core.IsVersionLink(item, link)
   if type(link) ~= "string" or not (ns.Prices and ns.Prices.IsGear(item)) then return false end
-  local sfx = tonumber(link:match("item:%-?%d+:%-?%d*:%-?%d*:%-?%d*:%-?%d*:%-?%d*:(%-?%d+)") or "")
+  local sfx = tonumber(link:match(SUFFIX_FIELD) or "")
   if sfx and sfx ~= 0 then return true end
   local full = link:match("|h%[(.-)%]|h")
   local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
@@ -2112,7 +2115,7 @@ end
 -- buyout: a real buyout (not a browse row that may be a bid; not a market value). A
 -- random-suffix version (link) has only the AH addon's price for that version.
 local function ageOf(t) return t and math.max(0, math.floor((time() - t) / 86400)) or nil end
-function Core.PriceSources(item, link)
+function Core.PriceSources(item, link, vkey)
   local out, P = {}, ns.Prices
   local function add(key, label, detail, p, t, age, buyout, market)
     if type(p) == "number" and p > 0 then
@@ -2122,9 +2125,7 @@ function Core.PriceSources(item, link)
   end
   if not P then return out end
   if Core.IsVersionLink(item, link) then
-    local sp, st, units = P.SniperLinkQuote(link)
-    add("sniper", "AH addon", "AH addon (sniping), this version", sp, st, nil, true)
-    if out[#out] then out[#out].units = units end
+    out = versionSources(item, link, vkey)
     Core.AddMarket(out, add, link)
     return out
   end
@@ -2230,10 +2231,10 @@ end
 -- "sources disagree" when another source differs from it by more than 2x. nil: nothing.
 function Core.SourceNote(item, link, a)
   if not a.ah then return nil end
-  local sources = Core.PriceSources(item, link)
+  local sources = Core.PriceSources(item, link, a.verKey)
   if a.capped then return "(market value: the lowest listing is above it)" end
   if a.dumpSkipped then return "(market value: a few listed far below it skipped)" end
-  local used = a.version and sources[1] or usedSource(item, sources, a)
+  local used = usedSource(item, sources, a)
   if not used then return nil end
   local parts = { used.label }
   parts[#parts + 1] = Core.AgeText(used.t, used.age)
@@ -2248,9 +2249,30 @@ end
 
 -- That version's own fresh AH price (ForeverSniper's, by the link: no other source prices
 -- versions apart). nil: none.
-local function versionAH(link)
-  local p, t = ns.Prices.SniperLinkQuote(link)
-  if p and math.floor((time() - t) / 86400) <= MAX_AH_AGE_DAYS then return p end
+-- That version's newest fresh AH price, as a source entry (see PriceSources): its listings
+-- as the AH last showed them (the Sell tab's list), or the AH addon's reading, whichever is
+-- newer. vkey: the version's AH key "id:suffix" (from the bag slot), else from the link.
+function versionSources(item, link, vkey)
+  local out = {}
+  local sfx = tonumber(link:match(SUFFIX_FIELD) or "")
+  local x = ns.Prices.SeenVersion(vkey or (sfx and sfx ~= 0 and (item .. ":" .. sfx)) or nil)
+  if x then
+    out[#out + 1] = { key = "search", label = "AH search", detail = "your AH search, this version", p = x.p, t = x.t,
+                      age = math.floor((time() - x.t) / 86400), units = x.at, listed = x.listed, buyout = true }
+  end
+  local p, t, units = ns.Prices.SniperLinkQuote(link)
+  if p then
+    out[#out + 1] = { key = "sniper", label = "AH addon", detail = "AH addon (sniping), this version", p = p, t = t,
+                      age = math.floor((time() - t) / 86400), units = units, buyout = true }
+  end
+  return out
+end
+local function versionAH(item, link, vkey)
+  local best
+  for _, x in ipairs(versionSources(item, link, vkey)) do
+    if not best or x.t > best.t then best = x end
+  end
+  if best and best.age <= MAX_AH_AGE_DAYS then return best end
 end
 -- What your Enchanting route still has to buy: { [item] = units }. One Enchanting plan
 -- (to your Enchanting target) per change of prices, bags or recipes, not per tooltip.
@@ -2365,8 +2387,10 @@ function Core.ItemAdvice(item, enchantSkill, n, needs, opts)
   local version = not a.bound and opts and Core.IsVersionLink(item, opts.link)
   local p
   if version then
-    p = versionAH(opts.link)
-    a.noVersionPrice, a.version = not p or nil, true
+    local from = versionAH(item, opts.link, opts.verKey)
+    p = from and from.p
+    a.noVersionPrice, a.version, a.ahFrom, a.verKey = not p or nil, true, from, opts.verKey
+    a.versionListed = from and from.units -- how many at that price: crowded when many
   elseif not a.bound then -- soulbound: no AH
     p = freshAH(item)
     -- sold one per auction and priced only by the full scan's browse row (may be a bid):
@@ -2398,10 +2422,10 @@ function Core.ItemAdvice(item, enchantSkill, n, needs, opts)
   -- how many are already listed (SkillRoute's scan): a crowded market means undercutting
   -- and unsold items, so the AH counts for less when choosing (shown at its real price).
   -- Not for a version: the count is of all of them.
-  a.listed = not version and ns.Prices and ns.Prices.Listed(item) or nil
+  a.listed = version and a.versionListed or not version and ns.Prices and ns.Prices.Listed(item) or nil
   a.crowded = a.ah and a.listed and a.listed >= math.max(CROWDED_MIN, CROWDED_TIMES * n) or nil
   if a.crowded then
-    local _, _, rate = ns.Prices.SniperMarket(item)
+    local _, _, rate = ns.Prices.SniperMarket(version and opts.link or item)
     if rate and a.listed <= rate * CROWDED_DAYS then a.crowded, a.sellsFast = nil, rate end
   end
   local dKey, dSkill = Core.DisenchantOf(item)

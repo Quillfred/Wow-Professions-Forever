@@ -578,16 +578,44 @@ local function readCommodity(item)
   end
   return tiers
 end
-local function readItems(key)
+-- skipOwn: leave out your own auctions (you can't sell against yourself, nor buy them)
+local function readItems(key, skipOwn)
   if not AH.GetNumItemSearchResults then return nil end
   local n = AH.GetNumItemSearchResults(key) or 0
   if n == 0 then return nil end
   local tiers = {}
   for i = 1, math.min(100, n) do
     local r = AH.GetItemSearchResultInfo(key, i)
-    if r and r.buyoutAmount and r.quantity and r.quantity > 0 then tiers[#tiers + 1] = { r.buyoutAmount / r.quantity, r.quantity } end
+    if r and r.buyoutAmount and r.quantity and r.quantity > 0 and not (skipOwn and r.containsOwnerItem) then
+      tiers[#tiers + 1] = { r.buyoutAmount / r.quantity, r.quantity }
+    end
   end
   return tiers
+end
+
+-- One random-suffix version's listings as the AH showed them (the Sell tab lists exactly
+-- the version you're posting): { ["id:suffix"] = { p = lowest buyout, at = units at it,
+-- listed = all units, t } }. Entries over 2 days old are dropped as new ones come.
+function Prices.VersionKey(itemKey)
+  local sfx = type(itemKey) == "table" and itemKey.itemSuffix
+  return sfx and sfx ~= 0 and itemKey.itemID and (itemKey.itemID .. ":" .. sfx) or nil
+end
+function Prices.SawVersion(key, tiers)
+  if not (key and tiers and #tiers > 0) then return end
+  local low, at, q = nil, 0, 0
+  for _, t in ipairs(tiers) do
+    if not low or t[1] < low then low = t[1] end
+    q = q + t[2]
+  end
+  for _, t in ipairs(tiers) do if t[1] == low then at = at + t[2] end end
+  local b = Prices.Book()
+  b.seenVer = b.seenVer or {}
+  for k, x in pairs(b.seenVer) do if now() - x.t > 2 * 86400 then b.seenVer[k] = nil end end
+  b.seenVer[key] = { p = math.floor(low + 0.5), at = at, listed = q, t = now() }
+end
+function Prices.SeenVersion(key)
+  local b = Prices.Book()
+  return key and b.seenVer and b.seenVer[key] or nil
 end
 Prices._readCommodity, Prices._readItems = readCommodity, readItems
 
@@ -913,12 +941,20 @@ f:SetScript("OnEvent", function(_, ev, a, b)
     local item = a
     if scan and scan.current and scan.current.item == item then Prices.DepthResult(item, readCommodity(item) or {})
     elseif item then Prices.Saw(item, readCommodity(item)); sawSome() end -- your own look at its listings
-  elseif ev == "ITEM_SEARCH_RESULTS_UPDATED" then
+  elseif ev == "ITEM_SEARCH_RESULTS_UPDATED" or ev == "ITEM_SEARCH_RESULTS_ADDED" then
     local key = a
     local item = type(key) == "table" and key.itemID
-    if item and scan and scan.current and scan.current.item == item then Prices.DepthResult(item, readItems(key) or {})
-    elseif item and not (key.itemSuffix and key.itemSuffix ~= 0) then -- not one version's listings
-      Prices.Saw(item, readItems(key)); sawSome()
+    local vkey = Prices.VersionKey(key)
+    if vkey then -- one version's listings: kept under that version, not as the item's price
+      if not scan then
+        Prices.SawVersion(vkey, readItems(key, true))
+        if ns.Tooltip and ns.Tooltip.Refresh then ns.Tooltip.Refresh(item) end
+      end
+    elseif item and scan and scan.current and scan.current.item == item then
+      if ev == "ITEM_SEARCH_RESULTS_UPDATED" then Prices.DepthResult(item, readItems(key) or {}) end
+    elseif item then
+      Prices.Saw(item, readItems(key, true)); sawSome()
+      if ns.Tooltip and ns.Tooltip.Refresh then ns.Tooltip.Refresh(item) end
     end
   elseif ev == "AUCTION_HOUSE_BROWSE_FAILURE" then
     if scan and scan.phase == "read" then stop("the auction house refused the scan; nothing saved. Try again in a moment.") end
