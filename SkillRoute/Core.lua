@@ -2155,7 +2155,7 @@ function Core.AddMarket(out, add, itemOrLink)
   if not v then return end
   local basis = {}
   if days then basis[#basis + 1] = ("%d days of data"):format(days) end
-  if rate then basis[#basis + 1] = ("%.1f sold a day"):format(rate) end
+  if rate then basis[#basis + 1] = (rate >= 10 and "%d sold a day" or "%.1f sold a day"):format(rate >= 10 and math.floor(rate + 0.5) or rate) end
   basis[#basis + 1] = trusted and "trusted" or "early"
   add("sniperMarket", "market value", "AH addon (sniping), 14-day market value (" .. table.concat(basis, ", ") .. ")",
       v, nil, nil, false, true)
@@ -2332,7 +2332,9 @@ function Core.DisenchantOf(item)
   return key, skill, unverified
 end
 
-local CROWDED_MIN, CROWDED_TIMES = 20, 3
+-- CROWDED_DAYS: when the AH addon knows how fast it sells, a market isn't crowded while
+-- what's listed would sell within that many days (24,000 Runecloth at 58,000 sold a day)
+local CROWDED_MIN, CROWDED_TIMES, CROWDED_DAYS = 20, 3, 3
 -- How much of the AH price a crowded listing counts for when choosing (Options slider,
 -- /sr crowded; 100 = full price, i.e. ignore crowding).
 function Core.CrowdedShare()
@@ -2398,6 +2400,10 @@ function Core.ItemAdvice(item, enchantSkill, n, needs, opts)
   -- Not for a version: the count is of all of them.
   a.listed = not version and ns.Prices and ns.Prices.Listed(item) or nil
   a.crowded = a.ah and a.listed and a.listed >= math.max(CROWDED_MIN, CROWDED_TIMES * n) or nil
+  if a.crowded then
+    local _, _, rate = ns.Prices.SniperMarket(item)
+    if rate and a.listed <= rate * CROWDED_DAYS then a.crowded, a.sellsFast = nil, rate end
+  end
   local dKey, dSkill = Core.DisenchantOf(item)
   if dKey then
     a.deSkill = dSkill

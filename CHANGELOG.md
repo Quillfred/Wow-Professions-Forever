@@ -63,6 +63,9 @@
   high asking price that never sells isn't a price), and a few units dumped at under half
   of it are skipped. The note then says "(market value: ...)". Buying and routes are
   unchanged.
+- **Busy markets aren't "crowded":** when your AH sniping addon knows how fast an item
+  sells, many listed only counts as crowded if they'd take over 3 days to sell (24,000
+  Runecloth listed at 58,000 sold a day is not).
 - **New `/sr price <item>`** (shift-click it, or its id or name): every price SkillRoute
   sees for the item with its age, the vendor price and where it's from, disenchanting,
   and the advice, in chat. Send it when a price looks wrong.
