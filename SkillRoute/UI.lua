@@ -103,9 +103,11 @@ function UI.Compared(a, item, noDE)
       math.floor(Core.CrowdedShare() * 100 + 0.5))
   end
   if a.best ~= "ah" and a.ah and a.ah < a.vendor then listed = listed .. " (below vendor)" end -- a bid or a dump
+  if a.best ~= "ah" and a.closeToVendor then listed = listed .. " (too close to vendor)" end
   if a.best ~= "ah" then
     parts[#parts + 1] = a.bound and "soulbound: no AH" or a.ah and ("AH " .. money(a.ah) .. listed)
-      or a.noVersionPrice and "AH: no price for this version" or "AH: no fresh price"
+      or a.noVersionPrice and "AH: no price for this version"
+      or a.mayBid and ("lowest listing " .. money(a.mayBid) .. " (may be a bid)") or "AH: no fresh price"
   end
   if a.best ~= "de" and not noDE then
     if a.de then parts[#parts + 1] = "disenchant ~" .. money(a.de)
@@ -116,6 +118,49 @@ function UI.Compared(a, item, noDE)
   end
   if a.best ~= "vendor" then parts[#parts + 1] = a.vendor > 0 and ("vendor " .. money(a.vendor)) or "vendor: won't buy it" end
   return table.concat(parts, " · "), listed
+end
+
+-- /sr price <item>: every price there is for it, the vendor value and where it's from,
+-- disenchanting, and the advice, as chat lines. link: the item's link (its version), if given.
+local REPORT_WORDS = { ah = "list it on the AH", de = "disenchant it", vendor = "sell it to a vendor" }
+function UI.PriceReport(item, link)
+  local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local name, ilink, sell
+  if info then
+    local r = { info(item) }
+    name, ilink, sell = r[1], r[2], r[11]
+  end
+  name = link and link:match("|h%[(.-)%]|h") or name -- a random-suffix version's own name
+  link = link or ilink
+  local out = { ("%s (item %d)"):format(name or "an item not loaded yet", item) }
+  local sources = Core.PriceSources(item, link)
+  if #sources == 0 then out[#out + 1] = "  AH: no price from any source" end
+  for _, x in ipairs(sources) do
+    local age = Core.AgeText(x.t, x.age)
+    out[#out + 1] = ("  %s: %s%s"):format(x.detail, money(x.p), age and (" (" .. age .. ")") or "")
+  end
+  local vsrc = SkillRouteData.noVendorValue and SkillRouteData.noVendorValue[item] and "a vendor won't buy it"
+    or sell and "the game's item info" or SkillRouteData.items[item] and "SkillRoute's data" or "not known yet"
+  local ench = Core.Skills()[333]
+  local a = Core.ItemAdvice(item, ench and ench.rank, 1, nil, { vendor = sell, link = link })
+  out[#out + 1] = ("  vendor: %s (%s)"):format(money(a.vendor), vsrc)
+  if a.ah then
+    out[#out + 1] = ("  AH used: %s after the 5%% cut %s"):format(money(a.ah), Core.SourceNote(item, link, a) or "")
+  elseif a.noVersionPrice then out[#out + 1] = "  AH used: none (no price for this random-suffix version)"
+  elseif a.mayBid then out[#out + 1] = ("  AH used: none (only the scan's lowest listing, %s, which may be a bid)"):format(money(a.mayBid))
+  else out[#out + 1] = "  AH used: none fresh (today or yesterday)" end
+  if a.de then
+    local mats = {}
+    local loot = a.deLoot or {}
+    for i = 1, #loot, 4 do mats[#mats + 1] = ("%s %d%%"):format(UI.ItemName(loot[i]), loot[i + 1]) end
+    out[#out + 1] = ("  disenchant: ~%s each after the AH cut (%s)"):format(money(a.de), table.concat(mats, ", "))
+  elseif Core.DisenchantOf(item) then
+    out[#out + 1] = not ench and "  disenchant: needs Enchanting" or "  disenchant: no fresh AH prices for its materials"
+  end
+  local why = a.crowded and (" (%d listed: crowded, counted as %d%%)"):format(a.listed, math.floor(Core.CrowdedShare() * 100 + 0.5))
+    or a.closeToVendor and " (the AH isn't 10% or 1s more than the vendor)" or ""
+  out[#out + 1] = ("  advice: %s, %s each%s"):format(REPORT_WORDS[a.best], money(a.bestValue), why)
+  return out
 end
 
 local function afterCrafting(item, n)
@@ -1595,6 +1640,20 @@ SlashCmdList.SKILLROUTE = function(msg)
     else
       print("SkillRoute: /sr resale <0-100>  (0 = off; e.g. 50 to count half the AH price - selling many lowers it)")
     end
+  elseif cmd == "price" then
+    local raw = (msg or ""):match("^%S*%s*(.-)%s*$") or "" -- as typed: a link or a name keeps its case
+    local item = tonumber(raw:match("item:(%d+)")) or tonumber(raw)
+    local link = raw:find("|Hitem:", 1, true) and raw or nil
+    if not item and raw ~= "" then -- a name: the game knows it once it's been seen this session
+      local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+      local l = info and select(2, info(raw))
+      item, link = l and tonumber(l:match("item:(%d+)")), l
+    end
+    if item then
+      for i, l in ipairs(UI.PriceReport(item, link)) do print((i == 1 and "|cff33ccffSkillRoute price:|r " or "") .. l) end
+    else
+      print("SkillRoute: /sr price <item>  (shift-click an item, or its id or name): every price SkillRoute sees for it")
+    end
   elseif cmd == "sniper" and settings then
     settings.sniper = (arg ~= "off")
     print("SkillRoute: prices from your AH sniping addon are " .. (settings.sniper and "used when newer" or "not used"))
@@ -1647,7 +1706,7 @@ SlashCmdList.SKILLROUTE = function(msg)
     print("SkillRoute: open with the profession window is " .. (settings.auto and "ON" or "OFF"))
     return
   elseif cmd == "help" then
-    print("SkillRoute: /sr - open/close   /sr options   /sr minimap on|off   /sr check   /sr auto on|off   /sr overtime <pct>   /sr estimate on|off   /sr cdmats on|off   /sr margin <50-99>   /sr craftcost <copper>   /sr alts on|off   /sr sniper on|off   /sr resale <pct>   /sr crowded <pct>   /sr ah   /sr scan   /sr log on|off|skip|boat   /sr unskip   (right-click a step to skip it)")
+    print("SkillRoute: /sr - open/close   /sr options   /sr minimap on|off   /sr check   /sr auto on|off   /sr overtime <pct>   /sr estimate on|off   /sr cdmats on|off   /sr margin <50-99>   /sr craftcost <copper>   /sr alts on|off   /sr sniper on|off   /sr price <item>   /sr resale <pct>   /sr crowded <pct>   /sr ah   /sr scan   /sr log on|off|skip|boat   /sr unskip   (right-click a step to skip it)")
     return
   else
     UI.Toggle()

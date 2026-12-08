@@ -138,8 +138,10 @@ function TT.Lines(item, bound, vendorPrice, link)
     lines[#lines + 1] = { "Disenchanting", ("at least ~%s"):format(UI.Money(total)) .. " |cff999999after the AH cut|r" }
     lines[#lines + 1] = { "", "|cff999999no price: " .. table.concat(missing, ", ") .. "|r" }
   end
+  local note = a.best == "ah" and Core.SourceNote(item, link, a)
   lines[#lines + 1] = { "|cffffd100Best: " .. WORDS[a.best] .. ", " .. UI.Money(a.bestValue) .. "|r"
-    .. (a.best == "ah" and a.vendorUnknown and " |cff9d9d9d(vendor price not loaded yet)|r" or ""), "" }
+    .. (a.best == "ah" and a.vendorUnknown and " |cff9d9d9d(vendor price not loaded yet)|r" or "")
+    .. (note and (" |cff9d9d9d" .. note .. "|r") or ""), "" }
   -- what it beat (disenchanting is shown above)
   local compared = UI.Compared(a, item, true)
   if compared ~= "" then lines[#lines + 1] = { "|cff999999compared: " .. compared .. "|r", "", wrap = true } end
@@ -179,6 +181,8 @@ function TT.SellLines(item, bound, vendorPrice, link)
   if not a.ah then return nil end
   local each = UI.Money(a.bestValue) .. " each" .. (a.best == "ah" and " after the AH cut" or "")
     .. (a.best == "ah" and a.vendorUnknown and " |cff9d9d9d(vendor price not loaded yet)|r" or "")
+  local note = a.best == "ah" and Core.SourceNote(item, link, a)
+  if note then each = each .. " |cff9d9d9d" .. note .. "|r" end
   -- then what all you have brings, laid out like the game's own "Sell Price:" line, named as ours
   return {
     { "|cff33ccffSkillRoute:|r |cffffd100" .. (a.best == "ah" and "list it on the AH" or "sell it to a vendor") .. ", " .. each .. "|r", "" },

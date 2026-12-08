@@ -2632,17 +2632,22 @@ do
     local cmp = UI.Compared(ca, 900001, true)
     assert(cmp:find("47 listed: crowded, counted as", 1, true) and cmp:find(UI.Money(ca.ahCounted, "ff8040"), 1, true), cmp)
     assert(cmp:find("(70%))", 1, true), "the share used, after the amount: " .. cmp)
-    -- the slider's setting decides it: at 90% the same listing beats the vendor
+    -- the slider's setting decides it: at 100% the same listing beats the vendor by over 10%
+    -- (at 90% its 21s 37c is too close to the vendor's 21s 30c)
     ns.Options.Set("crowded", 90)
     local ca90 = Core.ItemAdvice(900001, 170, 1, {}, { vendor = 2130 })
-    assert(ca90.best == "ah", "at 90% the crowded AH wins: " .. tostring(ca90.best))
+    assert(ca90.best == "vendor" and ca90.closeToVendor, "at 90%: too close to the vendor: " .. tostring(ca90.best))
+    assert(UI.Compared(ca90, 900001, true):find("(too close to vendor)", 1, true), "and the compared line says so")
+    ns.Options.Set("crowded", 100)
+    local ca100 = Core.ItemAdvice(900001, 170, 1, {}, { vendor = 2130 })
+    assert(ca100.best == "ah", "at 100% the AH wins: " .. tostring(ca100.best))
     ns.Options.Set("crowded", 50)
     local cmp50 = UI.Compared(Core.ItemAdvice(900001, 170, 1, {}, { vendor = 2130 }), 900001, true)
     assert(cmp50:find("(50%))", 1, true), cmp50)
     ns.Options.Set("crowded", nil)
     -- the slider's live example follows the same rule
-    assert(coins(ns.Options.CrowdedExample(70)):find("count as 17s, less than a vendor's 20s", 1, true), coins(ns.Options.CrowdedExample(70)))
-    assert(coins(ns.Options.CrowdedExample(90)):find("still more than a vendor's 20s", 1, true), coins(ns.Options.CrowdedExample(90)))
+    assert(coins(ns.Options.CrowdedExample(70)):find("count as 17s, not 10% more than a vendor's 20s", 1, true), coins(ns.Options.CrowdedExample(70)))
+    assert(coins(ns.Options.CrowdedExample(95)):find("over 10% more than a vendor's 20s", 1, true), coins(ns.Options.CrowdedExample(95)))
     assert(coins(ns.Options.CrowdedExample(100)):find("crowding is ignored", 1, true))
     print("crowded: " .. cmp:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
     print("crowded slider: " .. coins(ns.Options.CrowdedExample(70)))
@@ -3744,7 +3749,8 @@ do
   local plain = coins
   -- 87c each at a vendor, 3s 25c on the AH (3s 8c after the cut); 11 in your bags
   local l = TT.SellLines(12184, false, 87)
-  assert(l and plain(l[1][1]) == "SkillRoute: list it on the AH, 3s 8c each after the AH cut", tostring(l and plain(l[1][1])))
+  assert(l and plain(l[1][1]):find("SkillRoute: list it on the AH, 3s 8c each after the AH cut", 1, true) == 1,
+    tostring(l and plain(l[1][1]))) -- then where the price is from (tested below)
   assert(plain(l[2][1]) == "SkillRoute Sell Price: 33s 88c", "the total for what you have: " .. plain(l[2][1]))
   assert(#l == 2, "just those two lines")
   ahp = 60 -- 57c after the cut: the vendor pays more
@@ -4183,6 +4189,115 @@ do
   PB.seen, _G.ForeverSniperAPI, _G.C_AuctionHouse, C_Timer.After, P.hooked = saved[1], saved[2], saved[3], saved[5], saved[6]
   pf.OnEvent(pf, "PLAYER_LOGIN")
   print("browse lists: read once per list, pages from the event, a sniping addon's rounds skipped, your searches kept")
+end
+-- Sell advice: the AH must beat the vendor by 10% or 1s (whichever is more); where the price
+-- is from and how old; a full scan's browse price for a one-per-auction item (may be a bid)
+-- never decides it alone; /sr price lists it all
+do
+  local P = ns.Prices
+  local PB = P.Book()
+  local X, BP = 990010, 990011 -- a stackable good, a blueprint (one per auction)
+  local saved = { PB.items, PB.t, PB.seen, PB.depth, PB.versions, PB.listed, PB.mayBid, _G.ForeverSniperAPI,
+                  _G.Auctionator, _G.TSM_API, _G.C_Item, Core.Skills }
+  local T = time()
+  _G.ForeverSniperAPI, _G.Auctionator, _G.TSM_API = nil, nil, nil
+  Core.Skills = function() return {} end
+  local class = { [X] = 7, [BP] = 9 }
+  _G.C_Item = setmetatable({
+    GetItemInfoInstant = function(id) if class[id] then return id, "", "", "", 0, class[id], 0 end end,
+    GetItemInfo = function(id)
+      if id == X or id == "Test Good" then return "Test Good", "|Hitem:990010::|h[Test Good]|h", 1, 1, 0, "", "", 20, "", 0, 400, 7, 0 end
+      if id == BP then return "Blueprint: Test", "|Hitem:990011::|h[Blueprint: Test]|h", 2, 30, 0, "", "", 1, "", 0, 4000, 9, 0 end
+    end }, { __index = saved[11] })
+  local function scan(prices, ago) PB.items, PB.t, PB.seen, PB.depth, PB.versions, PB.listed, PB.mayBid = prices, T - (ago or 240), nil, {}, nil, {}, nil end
+  local function advise(item, vendor) return Core.ItemAdvice(item, nil, 1, nil, { vendor = vendor }) end
+  -- 1. the margin: 10% or 1s, whichever is more; no margin against a vendor that pays nothing
+  scan({ [X] = 4316 })                                  -- 41s after the cut: 4s 10c on 4s
+  assert(advise(X, 400).best == "ah", "41s against 4s: the AH")
+  scan({ [X] = 432 })                                   -- 4s 10c after the cut
+  local a = advise(X, 400)
+  assert(a.best == "vendor" and a.closeToVendor, "4s 10c against 4s: the vendor")
+  assert(UI.Compared(a, X):find("(too close to vendor)", 1, true), UI.Compared(a, X))
+  scan({ [X] = 62 })
+  assert(advise(X, 6).best == "vendor", "62c against 6c: under the 1s margin, the vendor")
+  scan({ [X] = 5000 })                                  -- 47s 50c after the cut: beats 43s by 4s 30c, not 44s by 4s 40c
+  assert(advise(X, 4300).best == "ah" and advise(X, 4400).best == "vendor", "10% of the vendor's price when that's more")
+  assert(advise(X, 0).best == "ah", "a vendor that pays nothing: the AH")
+  -- 2. where from and how old; each source alone gives the same advice
+  local function note(item) local x = advise(item, 400); return x.best, Core.SourceNote(item, nil, x) end
+  scan({ [X] = 5000 })
+  local best, n = note(X)
+  assert(best == "ah" and n == "(SkillRoute scan, 4 min ago)", "own scan: " .. tostring(n))
+  P.Saw(X, { { 5000, 3 } })
+  assert(select(2, note(X)) == "(AH search, just now)", "your search: " .. tostring(select(2, note(X))))
+  scan({})
+  _G.Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(_, id) return id == X and 5000 or nil end,
+                                    GetAuctionAgeByItemID = function() return 2 end } } }
+  best, n = note(X)
+  assert(best == "vendor" and n == nil, "AH addon 2 days old: not fresh, no advice to list: " .. tostring(best))
+  _G.Auctionator.API.v1.GetAuctionAgeByItemID = function() return 0 end
+  best, n = note(X)
+  assert(best == "ah" and n == "(AH addon, today)", "AH addon: " .. tostring(n))
+  _G.Auctionator = nil
+  _G.TSM_API = { GetCustomPriceValue = function(src, key) if key == "i:" .. X then return src == "DBMinBuyout" and 5000 or 5200 end end }
+  best, n = note(X)
+  assert(best == "ah" and n == "(AH addon)", "pricing addon: " .. tostring(n))
+  _G.TSM_API = { GetCustomPriceValue = function(src, key) if key == "i:" .. X and src == "DBMarket" then return 5000 end end }
+  best, n = note(X)
+  assert(best == "vendor" and n == nil, "a market value alone is no price for sale now: " .. tostring(n))
+  _G.TSM_API = nil
+  _G.ForeverSniperAPI = { version = 2, Price = function(id) if id == X then return 5000, T - 240 end end }
+  best, n = note(X)
+  assert(best == "ah" and n == "(AH addon, 4 min ago)", "sniping addon: " .. tostring(n))
+  -- sources more than 2x apart
+  _G.TSM_API = { GetCustomPriceValue = function(src, key) if key == "i:" .. X and src == "DBMarket" then return 20000 end end }
+  assert(select(2, note(X)) == "(AH addon, 4 min ago, sources disagree)", select(2, note(X)))
+  _G.TSM_API, _G.ForeverSniperAPI = nil, nil
+  -- the tooltip line carries it
+  scan({ [X] = 5000 })
+  local l = TT and TT.SellLines(X, false, 400) or ns.Tooltip.SellLines(X, false, 400)
+  assert(coins(l[1][1]):find("after the AH cut (SkillRoute scan, 4 min ago)", 1, true), coins(l[1][1]))
+  -- 4. a blueprint priced only by the full scan's browse row: shown, not counted
+  local items, _, _, mayBid = P._tally({ { itemKey = { itemID = BP }, minPrice = 30000, totalQuantity = 1 },
+                                         { itemKey = { itemID = X }, minPrice = 5000, totalQuantity = 20 } })
+  assert(mayBid[BP] and not mayBid[X] and items[BP] == 30000, "the scan flags one-per-auction items (price kept)")
+  scan({ [BP] = 30000 }); PB.mayBid = { [BP] = true }
+  a = advise(BP, 4000)
+  assert(a.ah == nil and a.mayBid == 28500 and a.best == "vendor", "may be a bid: vendor, not the AH's 28s 50c")
+  assert(UI.Compared(a, BP):find("lowest listing", 1, true) and UI.Compared(a, BP):find("(may be a bid)", 1, true), UI.Compared(a, BP))
+  assert(Core.AHPrice(BP) == 30000, "still the price for buying and planning")
+  _G.Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(_, id) return id == BP and 26000 or nil end,
+                                    GetAuctionAgeByItemID = function() return 0 end } } }
+  a = advise(BP, 4000)
+  assert(a.ah == 24700 and a.best == "ah" and Core.SourceNote(BP, nil, a) == "(AH addon, today)",
+    "another source's real buyout: used, and named: " .. tostring(a.ah))
+  _G.Auctionator = nil
+  P.Saw(BP, { { 29000, 1 } }) -- an item search's buyout
+  a = advise(BP, 4000)
+  assert(a.ah == 27550 and not a.mayBid, "after an item search: a real buyout")
+  -- /sr price
+  scan({ [BP] = 30000 }); PB.mayBid = { [BP] = true }
+  local rep = coins(table.concat(UI.PriceReport(BP), "\n"))
+  for _, want in ipairs({ "Blueprint: Test (item 990011)", "SkillRoute scan (lowest listing, may be a bid): 3g 0s 0c (4 min ago)",
+                          "vendor: 40s 0c (the game's item info)", "AH used: none (only the scan's lowest listing",
+                          "advice: sell it to a vendor, 40s 0c each" }) do
+    assert(rep:find(want, 1, true), "report has '" .. want .. "':\n" .. rep)
+  end
+  for _, bad in ipairs({ "auctionator", "tsm", "tradeskillmaster" }) do assert(not rep:lower():find(bad, 1, true), "no addon names") end
+  local said = {}
+  local realPrint = print
+  _G.print = function(t) said[#said + 1] = coins(tostring(t)) end
+  SlashCmdList.SKILLROUTE("price |cff1eff00|Hitem:990011::|h[Blueprint: Test]|h|r")
+  SlashCmdList.SKILLROUTE("price Test Good")
+  SlashCmdList.SKILLROUTE("price")
+  _G.print = realPrint
+  local all = table.concat(said, "\n")
+  assert(said[1]:find("SkillRoute price: Blueprint: Test", 1, true) and all:find("SkillRoute price: Test Good", 1, true)
+    and said[#said]:find("/sr price <item>", 1, true), all)
+  PB.items, PB.t, PB.seen, PB.depth, PB.versions, PB.listed, PB.mayBid, _G.ForeverSniperAPI, _G.Auctionator, _G.TSM_API,
+    _G.C_Item, Core.Skills = unpack(saved, 1, 12)
+  print("sell advice: 10%/1s margin, source and age, sources disagree, may-be-a-bid not counted, /sr price")
+  realPrint(rep:gsub("\n", " | "))
 end
 -- SkillRouteAPI: read-only answers for other addons
 do

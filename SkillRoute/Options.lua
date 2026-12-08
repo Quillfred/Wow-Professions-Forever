@@ -305,14 +305,15 @@ end
 -- that a vendor buys for 20s, with 47 already listed. Mirrors Core.ItemAdvice.
 function Options.CrowdedExample(pct)
   if pct >= 100 then
-    return "Full price: crowding is ignored. 47 listed at 24s: the AH's 24s beats a vendor's 20s."
+    return "Full price: crowding is ignored. 47 listed at 24s: over 10% more than a vendor's 20s, so list it."
   end
   local counted = 24 * pct / 100
   local shown = silver(counted)
-  if counted > 20 then
-    return ("At %d%%: 47 listed at 24s count as %s, still more than a vendor's 20s, so list it."):format(pct, shown)
+  if counted > 22 then -- the AH has to beat the vendor by 10% (Core's SELL_MARGIN)
+    return ("At %d%%: 47 listed at 24s count as %s, over 10%% more than a vendor's 20s, so list it."):format(pct, shown)
   end
-  return ("At %d%%: 47 listed at 24s count as %s, less than a vendor's 20s, so sell it to the vendor."):format(pct, shown)
+  return ("At %d%%: 47 listed at 24s count as %s, not 10%% more than a vendor's 20s, so sell it to the vendor.")
+    :format(pct, shown)
 end
 
 -- the examples' written amounts ("a 30s craft") with the coin icons, like every other price

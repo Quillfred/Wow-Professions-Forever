@@ -58,6 +58,25 @@ function Prices.Own(item)
   return d and d.p or p, math.floor((now() - (b.t or 0)) / 86400), b.t
 end
 
+-- SkillRoute's own prices apart: a search's (yours: item or commodity search; or a browse
+-- list's goods) and its time; the full scan's (its ladder price when the second pass
+-- priced the amount) and time; and whether that scan price may be a bid (MayBid).
+function Prices.OwnParts(item)
+  local b = Prices.Book()
+  local x = seen(item)
+  local p = b.items and b.items[item]
+  local d = p and b.depth and b.depth[item]
+  return x and x.p, x and x.t, d and d.p or p, p and b.t, p and Prices.MayBid(item) or nil
+end
+-- The full scan's price is a browse row's for an item sold one per auction (patterns,
+-- blueprints, gear): it may be a bid, not a buyout, and no item search priced it since.
+-- Fine for buying (the buy re-reads the real listings) and route planning; not for
+-- advice to sell.
+function Prices.MayBid(item)
+  local b = Prices.Book()
+  return b.mayBid ~= nil and b.mayBid[item] == true and not seen(item) and not (b.depth and b.depth[item])
+end
+
 -- The last full scan's price, ignoring anything looked at since (a search in the AH
 -- window, yours or another addon's, records today's lowest listing). nil: never scanned.
 function Prices.ScanPrice(item)
@@ -109,6 +128,16 @@ local function browsePriced(id)
   return c == nil
 end
 Prices._browsePriced = browsePriced
+-- Sold one per auction (patterns, blueprints, gear, anything that doesn't stack): a browse
+-- row's minPrice may be a bid. Not known (not cached, no class): no.
+local function onePerAuction(id)
+  local c = itemClass(id)
+  if c == 2 or c == 4 or c == 9 then return true end
+  if c == 7 then return false end
+  local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  local stack = info and select(8, info(id))
+  return stack == 1
+end
 
 -- Note what a search of your own showed: tiers = { {unit price, quantity}, ... }.
 -- browse: from a browse list (the AH's, or another addon's rounds): one row's cheapest
@@ -246,23 +275,23 @@ end
 function Prices.Freshest(item, aucPrice, aucAge, noSniper)
   local lazyAge = type(aucAge) == "function" and aucAge or nil
   local p, age, src, t = ownOrAuc(item, aucPrice, aucAge)
-  if noSniper then return p, age, src end
+  if noSniper then return p, age, src, t end
   local sp, st, listed = Prices.SniperQuote(item)
-  if not sp then return p, age, src end
+  if not sp then return p, age, src, t end
   local sAge = math.max(0, math.floor((now() - st) / 86400))
-  if not p then return sp, sAge, "ForeverSniper" end
+  if not p then return sp, sAge, "ForeverSniper", st end
   if src == "Auctionator" and age == nil and lazyAge then age = lazyAge() end -- needed now
-  if age == nil or sAge < age then return sp, sAge, "ForeverSniper" end -- unknown age loses to a known one
-  if sAge > age then return p, age, src end
+  if age == nil or sAge < age then return sp, sAge, "ForeverSniper", st end -- unknown age loses to a known one
+  if sAge > age then return p, age, src, t end
   local otherT = t or auctionatorScanTime()
-  if st <= otherT then return p, age, src end
+  if st <= otherT then return p, age, src, t end
   if src == "SkillRoute scan" then
     local d = Prices.Book().depth and Prices.Book().depth[item]
     if d and d.n and d.n > 1 and not (listed and listed >= d.n) and Prices.Own(item) == d.p then
-      return p, age, src -- the amount you need, from a ladder of today's listings
+      return p, age, src, t -- the amount you need, from a ladder of today's listings
     end
   end
-  return sp, sAge, "ForeverSniper"
+  return sp, sAge, "ForeverSniper", st
 end
 
 -- What you last paid per unit on the AH, if within PAID_DAYS: copper, days ago.
@@ -354,6 +383,7 @@ local function tally(acc, results, from, to)
       local p = r.minPrice
       if p and p > 0 and (not acc.items[id] or p < acc.items[id]) then acc.items[id] = p end
       if r.totalQuantity then acc.listed[id] = (acc.listed[id] or 0) + r.totalQuantity end
+      if not acc.rows[id] and onePerAuction(id) then acc.mayBid[id] = true end -- once per item
       acc.rows[id] = (acc.rows[id] or 0) + 1
     end
   end
@@ -363,20 +393,21 @@ end
 local function versionsOf(acc)
   local versions = {}
   for id, n in pairs(acc.rows) do
-    if n > 1 and isGear(id) then acc.items[id], versions[id] = nil, n end
+    if n > 1 and isGear(id) then acc.items[id], acc.mayBid[id], versions[id] = nil, nil, n end
   end
   return versions
 end
 function Prices._tally(results)
-  local acc = { items = {}, listed = {}, rows = {} }
+  local acc = { items = {}, listed = {}, rows = {}, mayBid = {} }
   tally(acc, results, 1, #results)
-  return acc.items, acc.listed, versionsOf(acc)
+  local versions = versionsOf(acc)
+  return acc.items, acc.listed, versions, acc.mayBid
 end
 
 local function store()
   scan.phase = "store"
   local results = AH.GetBrowseResults() or {}
-  local acc, i, n = { items = {}, listed = {}, rows = {} }, 1, #results
+  local acc, i, n = { items = {}, listed = {}, rows = {}, mayBid = {} }, 1, #results
   local function step()
     if not scan then return end
     local last = math.min(n, i + CHUNK - 1)
@@ -392,6 +423,7 @@ local function store()
     for _ in pairs(items) do count = count + 1 end
     b.items, b.t, b.count, b.depth, b.listed, b.seen = items, now(), count, {}, acc.listed, nil
     b.versions = next(versions) and versions or nil
+    b.mayBid = next(acc.mayBid) and acc.mayBid or nil
     scan.count, scan.readTime = count, GetTime() - scan.started
     Core.InvalidatePatterns()
     Core.Changed()

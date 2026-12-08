@@ -1064,17 +1064,17 @@ local function ahQuote(item, wantAge, noSniper)
   local p, age
   if not versioned then p, age = aucQuote(item) end
   if wantAge and age then age = age() end
-  local src
-  if ns.Prices then p, age, src = ns.Prices.Freshest(item, p, age, noSniper)
+  local src, t
+  if ns.Prices then p, age, src, t = ns.Prices.Freshest(item, p, age, noSniper)
   else
     if type(age) == "function" then age = nil end
     src = p and "Auctionator" or nil
   end
   if not p and not versioned then -- neither has it: TSM's, if installed
-    local t, tAge = tsmQuote(item)
-    if t then return t, tAge, "TSM" end
+    local tp, tAge = tsmQuote(item)
+    if tp then return tp, tAge, "TSM" end
   end
-  return p, age, src
+  return p, age, src, t
 end
 
 -- Seen on the AH today or yesterday? For one-off listings such as patterns, an old
@@ -2106,6 +2106,104 @@ function Core.IsVersionLink(item, link)
   local base = full and info and info(item)
   return type(base) == "string" and #full > #base and full:sub(1, #base) == base
 end
+-- Every AH price there is for an item, for the tooltip's "where from" and /sr price:
+-- { { key, label, detail, p, t (exact time, nil unknown), age (days, nil unknown), buyout,
+-- market }, ... }. label: as tooltips name it (no addon names); detail: for /sr price.
+-- buyout: a real buyout (not a browse row that may be a bid; not a market value). A
+-- random-suffix version (link) has only the AH addon's price for that version.
+local function ageOf(t) return t and math.max(0, math.floor((time() - t) / 86400)) or nil end
+function Core.PriceSources(item, link)
+  local out, P = {}, ns.Prices
+  local function add(key, label, detail, p, t, age, buyout, market)
+    if type(p) == "number" and p > 0 then
+      out[#out + 1] = { key = key, label = label, detail = detail, p = math.floor(p + 0.5), t = t, age = age or ageOf(t),
+                        buyout = buyout, market = market }
+    end
+  end
+  if not P then return out end
+  if Core.IsVersionLink(item, link) then
+    local sp, st = P.SniperLinkQuote(link)
+    add("sniper", "AH addon", "AH addon (sniping), this version", sp, st, nil, true)
+    return out
+  end
+  local seenP, seenT, scanP, scanT, mayBid = P.OwnParts(item)
+  add("search", "AH search", "your AH search", seenP, seenT, nil, true)
+  add("scan", "SkillRoute scan", mayBid and "SkillRoute scan (lowest listing, may be a bid)" or "SkillRoute scan",
+      scanP, scanT, nil, not mayBid)
+  local sp, st = P.SniperQuote(item)
+  add("sniper", "AH addon", "AH addon (sniping)", sp, st, nil, true)
+  if not P.Versioned(item) then -- these pool the versions
+    local ap, aAge = aucQuote(item)
+    if ap then add("auctionator", "AH addon", "AH addon (scan data)", ap, nil, aAge and aAge(), true) end
+    local api = TSM_API
+    if api and api.GetCustomPriceValue then
+      local ok, v = pcall(api.GetCustomPriceValue, "DBMinBuyout", "i:" .. item)
+      if ok then add("tsm", "AH addon", "pricing addon (lowest buyout)", v, nil, nil, true) end
+      ok, v = pcall(api.GetCustomPriceValue, "DBMarket", "i:" .. item)
+      if ok then add("market", "market value", "pricing addon (14-day market value)", v, nil, nil, false, true) end
+    end
+  end
+  return out
+end
+-- The freshest real buyout among them, fresh enough to sell on (today or yesterday; an
+-- unknown age counts, as elsewhere). nil: none.
+local function freshBuyout(sources, skip)
+  local best
+  for _, x in ipairs(sources) do
+    if x.buyout and x.key ~= skip and (x.age == nil or x.age <= MAX_AH_AGE_DAYS) then
+      local older = best and ((x.age or 99) > (best.age or 99)
+        or (x.age or 99) == (best.age or 99) and (x.t or 0) <= (best.t or 0))
+      if not best or not older then best = x end
+    end
+  end
+  return best
+end
+
+-- How old a price is, as a tooltip says it: "4 min ago", "3 h ago", "2 days old", "today".
+function Core.AgeText(t, age)
+  if t then
+    local s = math.max(0, time() - t)
+    if s < 60 then return "just now" end
+    if s < 3600 then return ("%d min ago"):format(math.floor(s / 60)) end
+    if s < 86400 then return ("%d h ago"):format(math.floor(s / 3600)) end
+    age = math.floor(s / 86400)
+  end
+  if age == nil then return nil end
+  if age == 0 then return "today" end
+  return age == 1 and "1 day old" or ("%d days old"):format(age)
+end
+
+-- Which of the sources the advice's AH price came from: the entry, from ahQuote's answer.
+local SRC_KEY = { ["ForeverSniper"] = "sniper", ["Auctionator"] = "auctionator" }
+local function usedSource(item, sources, a)
+  if a.ahFrom then return a.ahFrom end
+  local _, age, src = ahQuote(item, true)
+  local key = SRC_KEY[src]
+  if src == "SkillRoute scan" then
+    key = "scan"
+    for _, x in ipairs(sources) do if x.key == "search" then key = "search" end end
+  elseif src == "TSM" then key = age == TSM_OLD and "market" or "tsm" end
+  for _, x in ipairs(sources) do if x.key == key then return x end end
+end
+
+-- The grey note after "list it on the AH": where the price is from and how old it is, and
+-- "sources disagree" when another source differs from it by more than 2x. nil: nothing.
+function Core.SourceNote(item, link, a)
+  if not a.ah then return nil end
+  local sources = Core.PriceSources(item, link)
+  local used = a.version and sources[1] or usedSource(item, sources, a)
+  if not used then return nil end
+  local parts = { used.label }
+  parts[#parts + 1] = Core.AgeText(used.t, used.age)
+  for _, x in ipairs(sources) do
+    if x ~= used and (x.p > 2 * used.p or used.p > 2 * x.p) then
+      parts[#parts + 1] = "sources disagree"
+      break
+    end
+  end
+  return "(" .. table.concat(parts, ", ") .. ")"
+end
+
 -- That version's own fresh AH price (ForeverSniper's, by the link: no other source prices
 -- versions apart). nil: none.
 local function versionAH(link)
@@ -2209,6 +2307,7 @@ function Core.VendorValue(item, live)
   local it = Data.items[item]
   return it and it[2] or 0
 end
+local SELL_MARGIN, SELL_MIN = 0.10, 100
 function Core.ItemAdvice(item, enchantSkill, n, needs, opts)
   n = math.max(1, n or 1)
   local it = Data.items[item]
@@ -2223,8 +2322,17 @@ function Core.ItemAdvice(item, enchantSkill, n, needs, opts)
   local p
   if version then
     p = versionAH(opts.link)
-    a.noVersionPrice = not p or nil
-  elseif not a.bound then p = freshAH(item) end -- soulbound: no AH
+    a.noVersionPrice, a.version = not p or nil, true
+  elseif not a.bound then -- soulbound: no AH
+    p = freshAH(item)
+    -- sold one per auction and priced only by the full scan's browse row (may be a bid):
+    -- not enough to sell on. Another source's real buyout, else shown but not counted.
+    if p and ns.Prices and ns.Prices.MayBid(item) and select(3, ahQuote(item, true)) == "SkillRoute scan" then
+      local real = freshBuyout(Core.PriceSources(item), "scan")
+      a.mayBid = math.floor(p * 0.95)
+      p, a.ahFrom = real and real.p, real
+    end
+  end
   if p then a.ah = math.floor(p * 0.95) end
   -- how many are already listed (SkillRoute's scan): a crowded market means undercutting
   -- and unsold items, so the AH counts for less when choosing (shown at its real price).
@@ -2258,7 +2366,12 @@ function Core.ItemAdvice(item, enchantSkill, n, needs, opts)
   if a.de and a.de > bestV then best, bestV = "de", a.de end
   local ahV = a.ah and (a.crowded and a.ah * Core.CrowdedShare() or a.ah)
   a.ahCounted = a.crowded and ahV and math.floor(ahV) or nil -- what a crowded AH counted for
-  if ahV and ahV > bestV then best, bestV = "ah", ahV end
+  -- the AH has to beat a vendor's sure money by SELL_MARGIN (10%) or SELL_MIN (1s),
+  -- whichever is more; a vendor that pays nothing is no competition
+  local beat = bestV
+  if best == "vendor" and bestV > 0 then beat = bestV + math.max(bestV * SELL_MARGIN, SELL_MIN) end
+  if ahV and ahV > beat then best, bestV = "ah", ahV
+  elseif ahV and ahV > bestV then a.closeToVendor = true end
   a.best, a.bestValue = best, best == "ah" and a.ah or bestV
   return a
 end

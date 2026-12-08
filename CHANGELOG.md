@@ -45,6 +45,22 @@
 - An AH price under what a vendor pays is marked "(below vendor)" in the compared line
   (usually a bid or a dump), and when the game hasn't sent an item's vendor price yet, the
   AH advice says "(vendor price not loaded yet)" instead of claiming it beats the vendor.
+- **The AH has to clearly beat the vendor:** "list it on the AH" now needs at least 10% or
+  1s more than a vendor pays, whichever is more (a vendor's money is certain). Closer
+  calls say "sell it to a vendor", with "(too close to vendor)" in the compared line. This
+  applies in tooltips and in the route window's crafted list.
+- **Where the AH price comes from:** the advice to list it says where its price is from
+  and how old it is, in grey: "(SkillRoute scan, 4 min ago)", "(AH addon, today)",
+  "(AH search, just now)", with "sources disagree" when another price is over twice or
+  under half of it.
+- **Patterns, blueprints and gear priced only by your full scan** (the AH list's lowest
+  listing, which can be a bid) no longer drive advice to sell them on the AH: that needs a
+  real buyout from an AH addon or a search of the item. Until then the tooltip shows
+  "lowest listing X (may be a bid)" and picks between the vendor and disenchanting. The
+  scan's price is still used to plan routes and to buy.
+- **New `/sr price <item>`** (shift-click it, or its id or name): every price SkillRoute
+  sees for the item with its age, the vendor price and where it's from, disenchanting,
+  and the advice, in chat. Send it when a price looks wrong.
 - **Lighter while a sniping addon runs:** SkillRoute no longer re-reads the whole AH list
   on every page of its rounds (thousands of rows, each a new table). When it shares its
   prices, its rounds aren't read at all; your own searches in the AH window still are.
