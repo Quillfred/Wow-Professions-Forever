@@ -2679,6 +2679,21 @@ do
     AddDoubleLine = function() added = added + 1 end, Show = function() end, GetOwner = function() return nil end }
   TT._add(blind, "|Hitem:900001::|h[x]|h")
   assert(added > 3, "lines from the setter's link")
+  -- a recipe's tooltip ("Blueprint: Loom") with the item it makes inside: no lines for the
+  -- inner item, and the tooltip is left for the recipe's own call
+  local title
+  _G.RecipeTipTextLeft1 = { GetText = function() return title end }
+  local function recipeTip() added = 0; return { GetItem = function() return nil end, NumLines = function() return 3 end,
+    GetName = function() return "RecipeTip" end, AddLine = function() added = added + 1 end,
+    AddDoubleLine = function() added = added + 1 end, Show = function() end, GetOwner = function() return nil end } end
+  title = "Pattern: x"
+  local rt = recipeTip(); TT._add(rt, "|Hitem:900001::|h[x]|h")
+  assert(added == 0 and rt.SkillRouteDE == nil, "the inner item of a recipe: nothing added, not marked")
+  for _, t in ipairs({ "x", "Currently Equipped", "Pattern of x", ": x" }) do
+    title = t; TT._add(recipeTip(), "|Hitem:900001::|h[x]|h")
+    assert(added > 3, "titled '" .. t .. "': its own lines")
+  end
+  _G.RecipeTipTextLeft1 = nil
   -- the game's "Cannot be disenchanted" line wins over the data
   assert(Core.DisenchantOf(900002), "a green the data thinks disenchants")
   local said = {}

@@ -37,6 +37,9 @@
   or say "AH: no price for this version" and leave the AH out of Best. Your full scan
   keeps no shared price for such gear, and browse lists only record goods (cloth,
   herbs, anything that stacks), keeping the lowest listing.
+- **Recipe tooltips advise on the recipe:** a recipe's tooltip shows the item it makes, and
+  the advice could be for that item instead: Blueprint: Loom said to list it on the AH for
+  3g, the Loom's price, when a vendor pays 12g for the blueprint.
 - **Lighter while a sniping addon runs:** SkillRoute no longer re-reads the whole AH list
   on every page of its rounds (thousands of rows, each a new table). When it shares its
   prices, its rounds aren't read at all; your own searches in the AH window still are.
