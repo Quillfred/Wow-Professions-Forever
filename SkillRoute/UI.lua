@@ -168,10 +168,8 @@ function UI.PriceReport(item, link)
   local why = {}
   if a.crowded then
     why[#why + 1] = ("%d listed: crowded, counted as %d%%"):format(a.listed, math.floor(Core.CrowdedShare() * 100 + 0.5))
-  elseif a.sellsFast then
-    why[#why + 1] = ("%d listed, under %d days of sales: not crowded"):format(a.listed, 3)
   end
-  if a.best == "vendor" and a.ah and a.ah > a.vendor and a.vendor > 0 then
+  if a.best == "vendor" and a.ah and (a.ahCounted or a.ah) > a.vendor and a.vendor > 0 then
     why[#why + 1] = ("the AH's %s isn't 10%% or 1s more than the vendor's"):format(money(a.ahCounted or a.ah))
   end
   out[#out + 1] = ("  advice: %s, %s each%s"):format(REPORT_WORDS[a.best], money(a.bestValue),

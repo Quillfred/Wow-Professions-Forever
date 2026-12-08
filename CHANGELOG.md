@@ -71,9 +71,6 @@
   newer of those listings and your AH addon's reading is used, so a 74s reading from an
   hour ago no longer beats the 17s 98c on screen. Many listed at the lowest price counts
   as crowded. Bag items are matched by the game's own AH key for the slot.
-- **Busy markets aren't "crowded":** when your AH sniping addon knows how fast an item
-  sells, many listed only counts as crowded if they'd take over 3 days to sell (24,000
-  Runecloth listed at 58,000 sold a day is not).
 - **New `/sr price <item>`** (shift-click it, or its id or name): every price SkillRoute
   sees for the item with its age, the vendor price and where it's from, disenchanting,
   and the advice, in chat. Send it when a price looks wrong.

@@ -4370,21 +4370,28 @@ do
   local rep = coins(table.concat(UI.PriceReport(X), "\n"))
   assert(rep:find("AH addon (sniping), 14-day market value (9 days of data, 3.0 sold a day, trusted): 1g 0s 0c", 1, true)
     and rep:find("what units sold for: 90s 0c", 1, true) and rep:find("market value: the lowest listing is above it", 1, true), rep)
-  -- crowded is measured against how fast it sells (Runecloth: 24,352 listed, 58,834 sold a day)
+  -- crowded is not measured against the AH addon's "sold a day" (it counts expiries and
+  -- reposts): 24,352 Runecloth listed is crowded whatever it says
   local rate = 58833.7
   PB.listed = { [X] = 24352 }
   _G.ForeverSniperAPI = { version = 3, Price = function(id) if id == X then return 465, T - 120, 500 end end,
     Market = function(x) if x == X then return 499, 5, rate, true, T end end }
   a = Core.ItemAdvice(X, nil, 1, nil, { vendor = 400 })
-  assert(not a.crowded and a.sellsFast and a.best == "vendor" and a.closeToVendor, "sells fast: not crowded; 4s 41c on 4s: vendor")
+  assert(a.crowded and a.best == "vendor", "many listed: crowded, whatever the sale speed")
   local savedCI = _G.C_Item
   _G.C_Item = setmetatable({ GetItemInfo = function(id) if id == X then return "Runecloth", "l", 1, 1, 0, "", "", 20, "", 0, 400 end end },
     { __index = savedCI })
   rep = coins(table.concat(UI.PriceReport(X), "\n"))
   _G.C_Item = savedCI
-  assert(rep:find("58834 sold a day", 1, true) and rep:find("24352 listed, under 3 days of sales: not crowded; the AH's 4s 41c isn't 10% or 1s more than the vendor's", 1, true), rep)
-  rate = 5000
-  assert(Core.ItemAdvice(X, nil, 1, nil, { vendor = 400 }).crowded, "five days of sales listed: crowded")
+  assert(rep:find("58834 sold a day", 1, true) and rep:find("(24352 listed: crowded, counted as 70%)", 1, true)
+    and not rep:find("isn't 10%", 1, true), "crowded alone explains it (counted under the vendor): " .. rep)
+  -- not crowded, just under the margin: that's the reason given
+  PB.listed = { [X] = 5 }
+  _G.C_Item = setmetatable({ GetItemInfo = function(id) if id == X then return "Runecloth", "l", 1, 1, 0, "", "", 20, "", 0, 400 end end },
+    { __index = savedCI })
+  rep = coins(table.concat(UI.PriceReport(X), "\n"))
+  _G.C_Item = savedCI
+  assert(rep:find("(the AH's 4s 41c isn't 10% or 1s more than the vendor's)", 1, true), rep)
   PB.items, PB.t, PB.seen, PB.depth, PB.versions, PB.listed, PB.mayBid, _G.ForeverSniperAPI, _G.Auctionator, _G.TSM_API,
     Core.Skills = unpack(saved, 1, 11)
   print("market value: caps the sell price, skips a dump of a few, early values and the pricing addon's as fallbacks")
