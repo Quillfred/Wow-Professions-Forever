@@ -4434,6 +4434,25 @@ do
   assert(a.ah == 1708 and a.listed == 20 and a.crowded and a.best == "vendor",
     "17s 98c (20 at it) beats the hour-old 74s 10c; crowded; the vendor: " .. tostring(a.ah) .. " " .. tostring(a.best))
   assert(Core.SourceNote(G, link, a) == "(AH search, just now, sources disagree)", tostring(Core.SourceNote(G, link, a)))
+  -- its market value far above the list (78s): 20 of 60 at 17s 98c is the going price, not a dump
+  _G.ForeverSniperAPI.version = 3
+  _G.ForeverSniperAPI.Market = function(x) if type(x) == "string" then return 7800, 5, 2, true, T, 7800 end end
+  local savedListed, savedT = PB.listed, PB.t
+  PB.listed, PB.t = { [G] = 300 }, T - 600 -- all versions together, from the full scan
+  a = Core.ItemAdvice(G, nil, 1, nil, { vendor = 1684, link = link, verKey = G .. ":-55" })
+  assert(a.ah == 1708 and not a.dumpSkipped and a.best == "vendor", "not a dump: " .. tostring(a.ah))
+  -- 2 of 60 at 17s 98c with the rest far above: a dump, skipped
+  P.SeenVersion(G .. ":-55").at = 2
+  a = Core.ItemAdvice(G, nil, 1, nil, { vendor = 1684, link = link, verKey = G .. ":-55" })
+  assert(a.dumpSkipped and a.ah == 7410, "2 of 60: a dump: " .. tostring(a.ah))
+  P.SeenVersion(G .. ":-55").at = 20
+  -- the AH addon's own reading of a version has no total listed: never called a dump
+  PB.seenVer = nil
+  assert(not Core.ItemAdvice(G, nil, 1, nil, { vendor = 1684, link = link }).dumpSkipped, "no total: no dump")
+  rows = { row(1500, 1, true), row(1798, 20), row(2266, 40) }
+  pf.OnEvent(pf, "ITEM_SEARCH_RESULTS_UPDATED", { itemID = G, itemSuffix = -55 })
+  _G.ForeverSniperAPI.version, _G.ForeverSniperAPI.Market = 2, nil
+  PB.listed, PB.t = savedListed, savedT
   -- an AH addon reading newer than the list: it wins
   P.SeenVersion(G .. ":-55").t = T - 7200
   assert(Core.ItemAdvice(G, nil, 1, nil, { vendor = 1684, link = link, verKey = G .. ":-55" }).ah == 7039, "newer reading wins")

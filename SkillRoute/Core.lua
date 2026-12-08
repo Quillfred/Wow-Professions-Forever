@@ -2408,14 +2408,19 @@ function Core.ItemAdvice(item, enchantSkill, n, needs, opts)
     a.market = m
     if p > m then p, a.capped = m, true
     elseif p < DUMP_BELOW * m then
-      local _, _, units
-      if version then _, _, units = ns.Prices.SniperLinkQuote(opts.link)
+      -- both counts from the same list as the price: a version's own listings (all versions
+      -- together are no measure: 20 of one at its going price looked like "a few")
+      local units, listed
+      if version then
+        local from = a.ahFrom
+        units, listed = from and from.units, from and from.listed -- the AH addon's reading has no total: never a dump
       else
-        local sp
+        local sp, _
         sp, _, units = ns.Prices.SniperQuote(item)
         if sp ~= p then units = nil end -- the count is for the AH addon's price, not this one
+        listed = ns.Prices.Listed(item)
       end
-      if isDump(p, m, units, ns.Prices.Listed(item)) then p, a.dumpSkipped = m, true end
+      if isDump(p, m, units, listed) then p, a.dumpSkipped = m, true end
     end
   end
   if p then a.ah = math.floor(p * 0.95) end
