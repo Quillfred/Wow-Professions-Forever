@@ -4299,6 +4299,69 @@ do
   print("sell advice: 10%/1s margin, source and age, sources disagree, may-be-a-bid not counted, /sr price")
   realPrint(rep:gsub("\n", " | "))
 end
+-- The market value (the AH addon's, API version 3; else the pricing addon's): sell advice
+-- never counts more than it, and a few units dumped far below it aren't the price
+do
+  local P = ns.Prices
+  local PB = P.Book()
+  local X = 990012
+  local saved = { PB.items, PB.t, PB.seen, PB.depth, PB.versions, PB.listed, PB.mayBid, _G.ForeverSniperAPI,
+                  _G.Auctionator, _G.TSM_API, Core.Skills }
+  local T = time()
+  _G.Auctionator, _G.TSM_API = nil, nil
+  Core.Skills = function() return {} end
+  PB.items, PB.t, PB.seen, PB.depth, PB.versions, PB.listed, PB.mayBid = {}, T - 600, nil, {}, nil, { [X] = 40 }, nil
+  local q, mk -- the AH addon's price { p, units } and market { value, days, rate, trusted, seen, resale }
+  _G.ForeverSniperAPI = { version = 3, Updated = function() return 1 end,
+    Price = function(id) if id == X and q then return q[1], T - 120, q[2] end end,
+    Market = function(x) if x == X and mk then return unpack(mk, 1, 6) end end }
+  local function advise() return Core.ItemAdvice(X, nil, 1, nil, { vendor = 100 }) end
+  -- capped: one high ask over the market isn't what yours would fetch
+  q, mk = { 12000, 1 }, { 10000, 9, 3.0, true, T, 9000 }
+  local a = advise()
+  assert(a.ah == 8550 and a.capped and Core.SourceNote(X, nil, a) == "(market value: the lowest listing is above it)",
+    "capped at the trusted resale value: " .. tostring(a.ah))
+  mk = { 10000, 2, nil, false, T, 9000 }
+  assert(advise().ah == 9500, "an early (untrusted) value: its 14-day value, not the resale one")
+  -- under the market: the listing, as before
+  q, mk = { 8000, 3 }, { 10000, 9, 3.0, true, T, 10000 }
+  a = advise()
+  assert(a.ah == 7600 and not a.capped and not a.dumpSkipped, "under the market: the listing's price")
+  -- a dump: 2 far below the market, of 40 listed
+  q = { 3000, 2 }
+  a = advise()
+  assert(a.ah == 9500 and a.dumpSkipped and Core.SourceNote(X, nil, a):find("a few listed far below it skipped", 1, true),
+    "two dumped at 30% of the market: skipped: " .. tostring(a.ah))
+  q = { 3000, 10 }
+  assert(advise().ah == 2850, "ten that cheap: that's the price now")
+  PB.listed = {}
+  q = { 3000, 2 }
+  assert(advise().ah == 2850, "how many are listed not known: not skipped (can't tell)")
+  PB.listed = { [X] = 40 }
+  -- garbage from the market call: ignored
+  for _, bad in ipairs({ { 0 / 0 }, { -5 }, { "10000" }, { 1 / 0 } }) do
+    mk = bad
+    assert(advise().ah == 2850 and not P.SniperMarket(X), "garbage market ignored: " .. tostring(bad[1]))
+  end
+  _G.ForeverSniperAPI.Market = function() error("boom") end
+  assert(advise().ah == 2850, "an error inside it: ignored")
+  -- API version 2: no market call; the pricing addon's market value instead
+  _G.ForeverSniperAPI = { version = 2, Price = function(id) if id == X then return 12000, T - 120, 1 end end }
+  _G.TSM_API = { GetCustomPriceValue = function(src, key) if key == "i:" .. X and src == "DBMarket" then return 10000 end end }
+  a = advise()
+  assert(a.ah == 9500 and a.capped, "pricing addon's market value caps it: " .. tostring(a.ah))
+  _G.TSM_API = nil
+  assert(advise().ah == 11400, "no market value anywhere: the listing, as before")
+  -- /sr price shows the market value and its basis
+  _G.ForeverSniperAPI = { version = 3, Price = function(id) if id == X then return 12000, T - 120, 1 end end,
+    Market = function(x) if x == X then return 10000, 9, 3, true, T, 9000 end end }
+  local rep = coins(table.concat(UI.PriceReport(X), "\n"))
+  assert(rep:find("AH addon (sniping), 14-day market value (9 days of data, 3.0 sold a day, trusted): 1g 0s 0c", 1, true)
+    and rep:find("what units sold for: 90s 0c", 1, true) and rep:find("market value: the lowest listing is above it", 1, true), rep)
+  PB.items, PB.t, PB.seen, PB.depth, PB.versions, PB.listed, PB.mayBid, _G.ForeverSniperAPI, _G.Auctionator, _G.TSM_API,
+    Core.Skills = unpack(saved, 1, 11)
+  print("market value: caps the sell price, skips a dump of a few, early values and the pricing addon's as fallbacks")
+end
 -- SkillRouteAPI: read-only answers for other addons
 do
   local A = SkillRouteAPI

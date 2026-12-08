@@ -2122,16 +2122,20 @@ function Core.PriceSources(item, link)
   end
   if not P then return out end
   if Core.IsVersionLink(item, link) then
-    local sp, st = P.SniperLinkQuote(link)
+    local sp, st, units = P.SniperLinkQuote(link)
     add("sniper", "AH addon", "AH addon (sniping), this version", sp, st, nil, true)
+    if out[#out] then out[#out].units = units end
+    Core.AddMarket(out, add, link)
     return out
   end
   local seenP, seenT, scanP, scanT, mayBid = P.OwnParts(item)
   add("search", "AH search", "your AH search", seenP, seenT, nil, true)
   add("scan", "SkillRoute scan", mayBid and "SkillRoute scan (lowest listing, may be a bid)" or "SkillRoute scan",
       scanP, scanT, nil, not mayBid)
-  local sp, st = P.SniperQuote(item)
+  local sp, st, units = P.SniperQuote(item)
   add("sniper", "AH addon", "AH addon (sniping)", sp, st, nil, true)
+  if sp and out[#out].key == "sniper" then out[#out].units = units end
+  Core.AddMarket(out, add, item)
   if not P.Versioned(item) then -- these pool the versions
     local ap, aAge = aucQuote(item)
     if ap then add("auctionator", "AH addon", "AH addon (scan data)", ap, nil, aAge and aAge(), true) end
@@ -2145,6 +2149,42 @@ function Core.PriceSources(item, link)
   end
   return out
 end
+-- The AH addon's 14-day market value, as a source (/sr price shows its basis).
+function Core.AddMarket(out, add, itemOrLink)
+  local v, days, rate, trusted, resale = ns.Prices.SniperMarket(itemOrLink)
+  if not v then return end
+  local basis = {}
+  if days then basis[#basis + 1] = ("%d days of data"):format(days) end
+  if rate then basis[#basis + 1] = ("%.1f sold a day"):format(rate) end
+  basis[#basis + 1] = trusted and "trusted" or "early"
+  add("sniperMarket", "market value", "AH addon (sniping), 14-day market value (" .. table.concat(basis, ", ") .. ")",
+      v, nil, nil, false, true)
+  if resale and resale < v then
+    add("sniperResale", "market value", "AH addon (sniping), what units sold for", resale, nil, nil, false, true)
+  end
+end
+-- What one more listed would fetch, by the market: the AH addon's resale value when it's
+-- trusted, else its 14-day value, else the pricing addon's market value (not for a
+-- random-suffix version: that pools them). nil: none.
+local function marketValue(item, link, version)
+  local key = version and link or item
+  local v, _, _, _, resale = ns.Prices.SniperMarket(key)
+  if v then return resale or v end
+  if version or (ns.Prices.Versioned(item)) then return nil end
+  local api = TSM_API
+  if not (api and api.GetCustomPriceValue) then return nil end
+  local ok, m = pcall(api.GetCustomPriceValue, "DBMarket", "i:" .. item)
+  return ok and type(m) == "number" and m > 0 and m or nil
+end
+-- A dump: the cheapest listing far below the market (under DUMP_BELOW of it) and only a few
+-- units (at most DUMP_UNITS, and under DUMP_SHARE of all listed): it'll be bought up, so
+-- it isn't what yours would fetch. Needs the AH addon's count at that price.
+local DUMP_BELOW, DUMP_UNITS, DUMP_SHARE = 0.5, 5, 0.1
+local function isDump(p, m, units, listed)
+  return m and units and listed and p < DUMP_BELOW * m and units <= DUMP_UNITS and units < DUMP_SHARE * listed
+end
+Core._isDump = isDump
+
 -- The freshest real buyout among them, fresh enough to sell on (today or yesterday; an
 -- unknown age counts, as elsewhere). nil: none.
 local function freshBuyout(sources, skip)
@@ -2191,6 +2231,8 @@ end
 function Core.SourceNote(item, link, a)
   if not a.ah then return nil end
   local sources = Core.PriceSources(item, link)
+  if a.capped then return "(market value: the lowest listing is above it)" end
+  if a.dumpSkipped then return "(market value: a few listed far below it skipped)" end
   local used = a.version and sources[1] or usedSource(item, sources, a)
   if not used then return nil end
   local parts = { used.label }
@@ -2331,6 +2373,23 @@ function Core.ItemAdvice(item, enchantSkill, n, needs, opts)
       local real = freshBuyout(Core.PriceSources(item), "scan")
       a.mayBid = math.floor(p * 0.95)
       p, a.ahFrom = real and real.p, real
+    end
+  end
+  -- what yours would realistically fetch: not over the market value (a single high asking
+  -- price that never sells isn't a price), and not a dump's
+  local m = p and marketValue(item, opts and opts.link, version)
+  if m then
+    a.market = m
+    if p > m then p, a.capped = m, true
+    elseif p < DUMP_BELOW * m then
+      local _, _, units
+      if version then _, _, units = ns.Prices.SniperLinkQuote(opts.link)
+      else
+        local sp
+        sp, _, units = ns.Prices.SniperQuote(item)
+        if sp ~= p then units = nil end -- the count is for the AH addon's price, not this one
+      end
+      if isDump(p, m, units, ns.Prices.Listed(item)) then p, a.dumpSkipped = m, true end
     end
   end
   if p then a.ah = math.floor(p * 0.95) end

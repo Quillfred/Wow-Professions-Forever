@@ -58,6 +58,11 @@
   real buyout from an AH addon or a search of the item. Until then the tooltip shows
   "lowest listing X (may be a bid)" and picks between the vendor and disenchanting. The
   scan's price is still used to plan routes and to buy.
+- **Sell advice follows the market value:** when your AH sniping addon (or pricing addon)
+  knows an item's 14-day market value, the AH price used to decide is never above it (one
+  high asking price that never sells isn't a price), and a few units dumped at under half
+  of it are skipped. The note then says "(market value: ...)". Buying and routes are
+  unchanged.
 - **New `/sr price <item>`** (shift-click it, or its id or name): every price SkillRoute
   sees for the item with its age, the vendor price and where it's from, disenchanting,
   and the advice, in chat. Send it when a price looks wrong.

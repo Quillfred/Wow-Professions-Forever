@@ -220,6 +220,19 @@ function Prices.SniperLinkQuote(link)
   return sniperAnswer(pcall(ForeverSniperAPI.PriceLink, link))
 end
 
+-- version 3 and later: the 14-day market value of an item, or of one version by its link
+-- (only that version's own history): value, days of history, units sold a day (nil:
+-- unknown), trusted (it would resell on it), the value a resale is judged at (when trusted).
+-- nil: no history, or anything that isn't a sane answer.
+local function sane(x) return type(x) == "number" and x == x and x > 0 and x ~= math.huge end
+function Prices.SniperMarket(itemOrLink)
+  if not (Prices.SniperOn() and ForeverSniperAPI.version >= 3 and type(ForeverSniperAPI.Market) == "function") then return nil end
+  local ok, value, days, rate, trusted, _, resale = pcall(ForeverSniperAPI.Market, itemOrLink)
+  if not ok or not sane(value) then return nil end
+  return math.floor(value + 0.5), sane(days) and days or nil, sane(rate) and rate or nil, trusted == true,
+    trusted == true and sane(resale) and math.floor(resale + 0.5) or nil
+end
+
 -- Does the item come in random-suffix versions? Then a price by its id is the cheapest
 -- version's (Auctionator, TSM and a browse list pool them), not this one's. From the last
 -- full scan (gear listed as more than one row) or ForeverSniper.
