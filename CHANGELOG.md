@@ -39,7 +39,9 @@
   herbs, anything that stacks), keeping the lowest listing.
 - **Recipe tooltips advise on the recipe:** a recipe's tooltip shows the item it makes, and
   the advice could be for that item instead: Blueprint: Loom said to list it on the AH for
-  3g, the Loom's price, when a vendor pays 12g for the blueprint.
+  3g, the Loom's price, when a vendor pays 12g for the blueprint. Where the game only
+  reports the inner item, the recipe is found by the tooltip's title.
+- The compared line puts its notes in one bracket: "AH 1g 13s (4 listed, below vendor)".
 - **"Keep it" or sell, never both:** when your route needs an item (Vision Dust for
   Enchanting), its tooltip says "keep it" and no longer also says to list it on the AH.
 - An AH price under what a vendor pays is marked "(below vendor)" in the compared line

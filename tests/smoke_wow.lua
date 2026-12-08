@@ -2637,7 +2637,7 @@ do
     ns.Options.Set("crowded", 90)
     local ca90 = Core.ItemAdvice(900001, 170, 1, {}, { vendor = 2130 })
     assert(ca90.best == "vendor" and ca90.closeToVendor, "at 90%: too close to the vendor: " .. tostring(ca90.best))
-    assert(UI.Compared(ca90, 900001, true):find("(too close to vendor)", 1, true), "and the compared line says so")
+    assert(UI.Compared(ca90, 900001, true):find(", too close to vendor)", 1, true), "and the compared line says so")
     ns.Options.Set("crowded", 100)
     local ca100 = Core.ItemAdvice(900001, 170, 1, {}, { vendor = 2130 })
     assert(ca100.best == "ah", "at 100% the AH wins: " .. tostring(ca100.best))
@@ -2698,6 +2698,16 @@ do
     title = t; TT._add(recipeTip(), "|Hitem:900001::|h[x]|h")
     assert(added > 3, "titled '" .. t .. "': its own lines")
   end
+  -- the tooltip only reported the inner item: the recipe's lines, found by its name
+  title = "Pattern: x"
+  local savedGII = _G.C_Item.GetItemInfo
+  _G.C_Item.GetItemInfo = function(id)
+    if id == "Pattern: x" then return "Pattern: x", "|cff1eff00|Hitem:900001::|h[Pattern: x]|h|r" end
+    return savedGII(id)
+  end
+  rt = recipeTip(); TT._add(rt, "|Hitem:12345::|h[x]|h")
+  assert(added > 3 and rt.SkillRouteDE, "the recipe's own lines, by its name: " .. added)
+  _G.C_Item.GetItemInfo = savedGII
   _G.RecipeTipTextLeft1 = nil
   -- the game's "Cannot be disenchanted" line wins over the data
   assert(Core.DisenchantOf(900002), "a green the data thinks disenchants")
@@ -3803,7 +3813,7 @@ do
   ahp = 60
   local a = Core.ItemAdvice(12184, nil, 1, nil, { vendor = 87 })
   local compared = UI.Compared(a, 12184)
-  assert(a.best == "vendor" and compared:find("(below vendor)", 1, true), "AH under vendor flagged: " .. compared)
+  assert(a.best == "vendor" and plain(compared):find("AH 57c (3 listed, below vendor)", 1, true), "AH under vendor flagged: " .. compared)
   ahp = 325
   assert(not UI.Compared(Core.ItemAdvice(12184, nil, 1, nil, { vendor = 87 }), 12184):find("below vendor", 1, true),
     "AH above: no flag")

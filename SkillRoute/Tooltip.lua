@@ -258,16 +258,16 @@ end
 TT._saysNoDE = saysNoDisenchant
 
 -- A recipe's tooltip shows the item it makes inside it ("Blueprint: Loom", then "Loom"), and
--- the item hooks can fire for that inner item first. Its advice doesn't belong there (the
--- Loom sells for nothing, its blueprint for 12g): the recipe's own call adds the lines.
--- True when the tooltip's title is another item's ending in this one's name.
+-- the item hooks can fire for that inner item (on some tooltips only for it). Its advice
+-- doesn't belong there (the Loom sells for nothing, its blueprint for 12g): the lines are
+-- the recipe's. The tooltip's title when it's another item's ending in this one's name.
 local function insideRecipe(tt, link)
   local name = link:match("|h%[(.-)%]|h")
   local tn = name and tt.GetName and tt:GetName()
   local fs = tn and _G[tn .. "TextLeft1"]
   local title = fs and fs.GetText and fs:GetText()
   if type(title) ~= "string" or (issecretvalue and issecretvalue(title)) then return false end
-  return #title > #name + 2 and title:sub(-#name - 2) == ": " .. name
+  return #title > #name + 2 and title:sub(-#name - 2) == ": " .. name and title or nil
 end
 TT._insideRecipe = insideRecipe
 
@@ -281,7 +281,13 @@ local function addLines(tt, link)
   end
   if not link then return end
   if issecretvalue and issecretvalue(link) then return end
-  if insideRecipe(tt, link) then return end
+  local recipe = insideRecipe(tt, link)
+  if recipe then -- the recipe itself, by its name (known: it's on the tooltip); else nothing
+    local info = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+    local outer = info and select(2, info(recipe))
+    if type(outer) ~= "string" or outer:match("|h%[(.-)%]|h") ~= recipe then return end
+    link = outer
+  end
   local item = itemIDFromLink(link)
   if not item then return end
   local need = needsEnabled() and TT.NeedLine(item) or nil

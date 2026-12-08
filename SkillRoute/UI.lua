@@ -102,8 +102,15 @@ function UI.Compared(a, item, noDE)
     listed = (" |cffff8040(%d listed: crowded, counted as %s (%d%%))|r"):format(a.listed, money(a.ahCounted, "ff8040"),
       math.floor(Core.CrowdedShare() * 100 + 0.5))
   end
-  if a.best ~= "ah" and a.ah and a.ah < a.vendor then listed = listed .. " (below vendor)" end -- a bid or a dump
-  if a.best ~= "ah" and a.closeToVendor then listed = listed .. " (too close to vendor)" end
+  -- a note joins the listed count's brackets: "(4 listed, below vendor)"
+  local function note(s)
+    if listed == "" then listed = " (" .. s .. ")"; return end
+    local n
+    listed, n = listed:gsub("%)(|r)$", ", " .. s .. ")%1")
+    if n == 0 then listed = listed:gsub("%)$", ", " .. s .. ")") end
+  end
+  if a.best ~= "ah" and a.ah and a.ah < a.vendor then note("below vendor") end -- a bid or a dump
+  if a.best ~= "ah" and a.closeToVendor then note("too close to vendor") end
   if a.best ~= "ah" then
     parts[#parts + 1] = a.bound and "soulbound: no AH" or a.ah and ("AH " .. money(a.ah) .. listed)
       or a.noVersionPrice and "AH: no price for this version"
@@ -142,7 +149,8 @@ function UI.PriceReport(item, link)
   local vsrc = SkillRouteData.noVendorValue and SkillRouteData.noVendorValue[item] and "a vendor won't buy it"
     or sell and "the game's item info" or SkillRouteData.items[item] and "SkillRoute's data" or "not known yet"
   local ench = Core.Skills()[333]
-  local a = Core.ItemAdvice(item, ench and ench.rank, 1, nil, { vendor = sell, link = link })
+  -- as its tooltip: what your Enchanting route needs counts at buy price
+  local a = Core.ItemAdvice(item, ench and ench.rank, 1, ench and Core.EnchantingNeeds() or nil, { vendor = sell, link = link })
   out[#out + 1] = ("  vendor: %s (%s)"):format(money(a.vendor), vsrc)
   if a.ah then
     out[#out + 1] = ("  AH used: %s after the 5%% cut %s"):format(money(a.ah), Core.SourceNote(item, link, a) or "")
