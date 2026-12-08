@@ -102,6 +102,7 @@ function UI.Compared(a, item, noDE)
     listed = (" |cffff8040(%d listed: crowded, counted as %s (%d%%))|r"):format(a.listed, money(a.ahCounted, "ff8040"),
       math.floor(Core.CrowdedShare() * 100 + 0.5))
   end
+  if a.best ~= "ah" and a.ah and a.ah < a.vendor then listed = listed .. " (below vendor)" end -- a bid or a dump
   if a.best ~= "ah" then
     parts[#parts + 1] = a.bound and "soulbound: no AH" or a.ah and ("AH " .. money(a.ah) .. listed)
       or a.noVersionPrice and "AH: no price for this version" or "AH: no fresh price"

@@ -3784,6 +3784,40 @@ do
   assert(l and plain(l[1][1]):find("list it on the AH", 1, true), "an AH price: the usual comparison")
   assert(TT.SellLines(217287, true, 0) == nil, "no vendor price either: nothing")
   print("can't disenchant: " .. plain(TT.SellLines(217287, true, 600)[1][1]))
+  -- the vendor price not sent yet (an item the data hasn't): the AH isn't said to beat it
+  Core.AHFresh, ahp, bind = function() return true end, 325, 0
+  local unknown = 990001
+  assert(not SkillRouteData.items[unknown], "an item the data hasn't")
+  l = TT.SellLines(unknown, false, nil)
+  assert(l and plain(l[1][1]):find("list it on the AH, 3s 8c each after the AH cut (vendor price not loaded yet)", 1, true),
+    "unknown vendor price: said so: " .. tostring(l and plain(l[1][1])))
+  l = TT.SellLines(unknown, false, 50)
+  assert(not plain(l[1][1]):find("not loaded", 1, true), "known (50c): no note")
+  -- an AH price under the vendor's: the vendor, the AH flagged
+  ahp = 60
+  local a = Core.ItemAdvice(12184, nil, 1, nil, { vendor = 87 })
+  local compared = UI.Compared(a, 12184)
+  assert(a.best == "vendor" and compared:find("(below vendor)", 1, true), "AH under vendor flagged: " .. compared)
+  ahp = 325
+  assert(not UI.Compared(Core.ItemAdvice(12184, nil, 1, nil, { vendor = 87 }), 12184):find("below vendor", 1, true),
+    "AH above: no flag")
+  -- your route needs it: "keep it" and no advice to sell it
+  local savedNeeds = Core.RouteNeeds
+  Core.RouteNeeds = function() return { [12184] = { { "Cooking", 20 } } } end
+  local said = {}
+  local tip = { GetItem = function() return "x", "|Hitem:12184::|h[Raptor Flesh]|h" end, NumLines = function() return 1 end,
+    GetName = function() return "KeepTip" end, AddLine = function(_, t) said[#said + 1] = plain(tostring(t)) end,
+    AddDoubleLine = function(_, t) said[#said + 1] = plain(tostring(t)) end, Show = function() end,
+    GetOwner = function() return nil end }
+  TT._add(tip)
+  local all = table.concat(said, "\n")
+  assert(all:find("keep it.", 1, true) and not all:find("list it", 1, true) and not all:find("Sell Price", 1, true),
+    "keep it, and nothing about selling: " .. all)
+  Core.RouteNeeds = function() return {} end
+  said = {}; TT._add({ GetItem = tip.GetItem, NumLines = tip.NumLines, GetName = function() return "SellTip" end,
+    AddLine = tip.AddLine, AddDoubleLine = tip.AddDoubleLine, Show = tip.Show, GetOwner = tip.GetOwner })
+  assert(table.concat(said, "\n"):find("list it on the AH", 1, true), "not needed: the sell advice as before")
+  Core.RouteNeeds = savedNeeds
   Core.AHPrice, Core.AHFresh, ns.Prices.Listed, _G.GetItemInfo, Core.InBags = savedAH, savedFresh, savedListed, savedInfo, savedBags
 end
 

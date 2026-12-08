@@ -2215,6 +2215,9 @@ function Core.ItemAdvice(item, enchantSkill, n, needs, opts)
   -- the game's own sell price (each) when it's given, else the data's
   local live = opts and opts.vendor
   local a = { vendor = Core.VendorValue(item, live), bound = opts and opts.bound or nil }
+  -- the game hasn't sent the item's sell price yet and the data hasn't it: 0 here is a
+  -- guess, so the AH isn't said to beat the vendor
+  a.vendorUnknown = live == nil and not it and not (Data.noVendorValue and Data.noVendorValue[item]) or nil
   -- opts.link: the hovered item; one random-suffix version is priced on its own or not at all
   local version = not a.bound and opts and Core.IsVersionLink(item, opts.link)
   local p

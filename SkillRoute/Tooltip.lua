@@ -138,7 +138,8 @@ function TT.Lines(item, bound, vendorPrice, link)
     lines[#lines + 1] = { "Disenchanting", ("at least ~%s"):format(UI.Money(total)) .. " |cff999999after the AH cut|r" }
     lines[#lines + 1] = { "", "|cff999999no price: " .. table.concat(missing, ", ") .. "|r" }
   end
-  lines[#lines + 1] = { "|cffffd100Best: " .. WORDS[a.best] .. ", " .. UI.Money(a.bestValue) .. "|r", "" }
+  lines[#lines + 1] = { "|cffffd100Best: " .. WORDS[a.best] .. ", " .. UI.Money(a.bestValue) .. "|r"
+    .. (a.best == "ah" and a.vendorUnknown and " |cff9d9d9d(vendor price not loaded yet)|r" or ""), "" }
   -- what it beat (disenchanting is shown above)
   local compared = UI.Compared(a, item, true)
   if compared ~= "" then lines[#lines + 1] = { "|cff999999compared: " .. compared .. "|r", "", wrap = true } end
@@ -151,7 +152,8 @@ end
 -- prices have seen recently; nil otherwise.
 local BIND_ON_PICKUP, BIND_QUEST = 1, 4
 function TT.SellLines(item, bound, vendorPrice, link)
-  vendorPrice = Core.VendorValue(item, vendorPrice) -- 0: no vendor buys it
+  local live = vendorPrice -- nil: the game hasn't sent it yet
+  vendorPrice = Core.VendorValue(item, live) -- 0: no vendor buys it (or not known)
   -- gear the game won't disenchant still gets advice (other gear gets the disenchant
   -- comparison instead): the vendor when it's soulbound or has no AH price
   local noDE = Core.NeverDisenchant(item)
@@ -161,7 +163,7 @@ function TT.SellLines(item, bound, vendorPrice, link)
   local have = math.max(1, Core.InBags and Core.InBags(item) or 1)
   -- one random-suffix version: its own price only
   local version = not bound and Core.IsVersionLink(item, link)
-  local a = version and Core.ItemAdvice(item, nil, have, nil, { vendor = vendorPrice, link = link }) or nil
+  local a = version and Core.ItemAdvice(item, nil, have, nil, { vendor = live, link = link }) or nil
   local fresh = not bound and (a and a.ah or not version and Core.AHPrice(item) and Core.AHFresh(item))
   if not fresh then
     if not (noDE and vendorPrice and vendorPrice > 0) then return nil end
@@ -173,9 +175,10 @@ function TT.SellLines(item, bound, vendorPrice, link)
   end
   -- prices are each; how many you have in your bags is what you'd sell or list (and what a
   -- crowded market is measured against)
-  a = a or Core.ItemAdvice(item, nil, have, nil, { vendor = vendorPrice })
+  a = a or Core.ItemAdvice(item, nil, have, nil, { vendor = live })
   if not a.ah then return nil end
   local each = UI.Money(a.bestValue) .. " each" .. (a.best == "ah" and " after the AH cut" or "")
+    .. (a.best == "ah" and a.vendorUnknown and " |cff9d9d9d(vendor price not loaded yet)|r" or "")
   -- then what all you have brings, laid out like the game's own "Sell Price:" line, named as ours
   return {
     { "|cff33ccffSkillRoute:|r |cffffd100" .. (a.best == "ah" and "list it on the AH" or "sell it to a vendor") .. ", " .. each .. "|r", "" },
@@ -286,7 +289,10 @@ local function addLines(tt, link)
   if Core.DisenchantOf(item) and saysNoDisenchant(tt) then Core.NoDisenchant(item) end
   if enabled() then lines = TT.Lines(item, bound, vendor, link) end
   -- not something to disenchant: list it or sell it to a vendor?
-  if not lines and sellEnabled() and not Core.DisenchantOf(item) then lines = TT.SellLines(item, bound, vendor, link) end
+  -- your route needs it: "keep it" says what to do, so no advice to sell it as well
+  if not lines and not need and sellEnabled() and not Core.DisenchantOf(item) then
+    lines = TT.SellLines(item, bound, vendor, link)
+  end
   if not (lines or need or crate) then return end
   tt[MARK] = true
   if need then tt:AddLine(need, 1, 1, 1, true) end

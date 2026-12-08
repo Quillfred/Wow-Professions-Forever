@@ -40,6 +40,11 @@
 - **Recipe tooltips advise on the recipe:** a recipe's tooltip shows the item it makes, and
   the advice could be for that item instead: Blueprint: Loom said to list it on the AH for
   3g, the Loom's price, when a vendor pays 12g for the blueprint.
+- **"Keep it" or sell, never both:** when your route needs an item (Vision Dust for
+  Enchanting), its tooltip says "keep it" and no longer also says to list it on the AH.
+- An AH price under what a vendor pays is marked "(below vendor)" in the compared line
+  (usually a bid or a dump), and when the game hasn't sent an item's vendor price yet, the
+  AH advice says "(vendor price not loaded yet)" instead of claiming it beats the vendor.
 - **Lighter while a sniping addon runs:** SkillRoute no longer re-reads the whole AH list
   on every page of its rounds (thousands of rows, each a new table). When it shares its
   prices, its rounds aren't read at all; your own searches in the AH window still are.
