@@ -37,6 +37,9 @@
   or say "AH: no price for this version" and leave the AH out of Best. Your full scan
   keeps no shared price for such gear, and browse lists only record goods (cloth,
   herbs, anything that stacks), keeping the lowest listing.
+- **Lighter while a sniping addon runs:** SkillRoute no longer re-reads the whole AH list
+  on every page of its rounds (thousands of rows, each a new table). When it shares its
+  prices, its rounds aren't read at all; your own searches in the AH window still are.
 - **Bought cloth for bolts shows on the mini panel:** when you're short of a material the
   route makes itself (Bolt of Silk Cloth, bars), its row says what it's made from is
   waiting in the mail, e.g. "78 Silk Cloth in the mail", on a line under the row. The

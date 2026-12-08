@@ -718,11 +718,48 @@ end
 
 -- What you pay on the AH (stackable goods: cloth, herbs, meat...) ---------------------
 local pending -- { item, qty, total, money }
+-- One browse list's rows, a page at a time: each item's lowest row so far in the list,
+-- with the units of all its rows. Goods only (browsePriced). true: something was noted.
+local listLow, listUnits = {}, {}
+local function sawBrowse(rows)
+  local changed
+  for _, r in ipairs(rows) do
+    local id = r.itemKey and r.itemKey.itemID
+    local p = r.minPrice
+    if id and p and p > 0 then
+      local low = listLow[id]
+      if low == nil then low = browsePriced(id) and math.huge or false; listLow[id] = low end -- once per item
+      if low then
+        listUnits[id] = (listUnits[id] or 0) + (r.totalQuantity or 0)
+        if p < low then listLow[id] = p end
+        changed = changed or {}
+        changed[id] = true
+      end
+    end
+  end
+  for id in pairs(changed or {}) do Prices.Saw(id, { { listLow[id], listUnits[id] } }, true) end
+  return changed ~= nil
+end
+
+-- Whose browse list the AH holds: the AH window's own search (yours) or another addon's
+-- (a sniper's rounds, every few seconds). Every new list starts with
+-- C_AuctionHouse.SendBrowseQuery; the window's goes through AuctionHouseFrame:SendBrowseQuery,
+-- which marks it as yours just after.
+local windowBrowse, hookedWindow = false, nil
+local function hookWindow()
+  local w = AuctionHouseFrame
+  if not w or hookedWindow == w or type(w.SendBrowseQuery) ~= "function" then return end
+  hookedWindow = w
+  hooksecurefunc(w, "SendBrowseQuery", function() windowBrowse = true end)
+end
+
 local function hookAH()
   AH = C_AuctionHouse
   if not AH or Prices.hooked then return end
   Prices.hooked = true
-  if AH.SendBrowseQuery then hooksecurefunc(AH, "SendBrowseQuery", foreignSearch) end
+  if AH.SendBrowseQuery then
+    hooksecurefunc(AH, "SendBrowseQuery", function(q) windowBrowse = false; foreignSearch(q) end)
+  end
   if AH.SendSearchQuery then hooksecurefunc(AH, "SendSearchQuery", function() foreignSearch({ searchString = "x" }) end) end
   if AH.StartCommoditiesPurchase then
     hooksecurefunc(AH, "StartCommoditiesPurchase", function(item, qty)
@@ -789,6 +826,7 @@ f:SetScript("OnEvent", function(_, ev, a, b)
     if ev == "AUCTION_HOUSE_SHOW" then
       local ok, err = pcall(attachButton)
       if not ok then Core.ReportError("AH scan button", err) end
+      hookWindow()
     end
   elseif ev == "AUCTION_HOUSE_CLOSED" then
     if scan and scan.phase == "depth" then
@@ -798,21 +836,18 @@ f:SetScript("OnEvent", function(_, ev, a, b)
     pending = nil
   elseif ev == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" or ev == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" then
     if scan then nextPage()
-    elseif AH.GetBrowseResults then -- a search (yours or another addon's): goods it lists, at today's price
-      local low, units = {}, {}
-      for _, r in ipairs(AH.GetBrowseResults() or {}) do
-        local id = r.itemKey and r.itemKey.itemID
-        local p = r.minPrice
-        if id and p and p > 0 then
-          if low[id] == nil then low[id] = browsePriced(id) and p or false end -- once per item
-          if low[id] and p < low[id] then low[id] = p end
-          units[id] = (units[id] or 0) + (r.totalQuantity or 0)
-        end
+    -- A search (yours, or another addon's when no sniping addon shares its prices: then its
+    -- rounds' prices come from it, buyouts only): goods it lists, at today's price. A new
+    -- list is read once; each page after it from the event's own rows (the whole list
+    -- is a new table per row each time: thousands in a gear round).
+    elseif not Prices.SniperOn() or windowBrowse then
+      local rows
+      if ev == "AUCTION_HOUSE_BROWSE_RESULTS_ADDED" and type(a) == "table" then rows = a
+      elseif AH.GetBrowseResults then
+        rows = AH.GetBrowseResults()
+        if ev == "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED" then listLow, listUnits = {}, {} end
       end
-      for id, p in pairs(low) do
-        if p then Prices.Saw(id, { { p, units[id] } }, true) end
-      end
-      sawSome()
+      if rows and sawBrowse(rows) then sawSome() end
     end
   elseif ev == "AUCTION_HOUSE_THROTTLED_SYSTEM_READY" then
     fire()

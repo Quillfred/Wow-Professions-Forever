@@ -4081,6 +4081,60 @@ do
   pf.OnEvent(pf, "PLAYER_LOGIN")
   print("random-suffix gear: browse skips gear and keeps the lowest goods row, scan keeps no pooled price, tooltips by version")
 end
+-- Browse lists while not scanning: a new list is read once, each page after it from the
+-- event's own rows; a sniping addon's rounds aren't read at all (its prices come from it),
+-- a search in the AH window still is
+do
+  local P = ns.Prices
+  local PB = P.Book()
+  local pf
+  for _, f in ipairs(frames) do local e = rawget(f, "events"); if e and e.AUCTION_HOUSE_BROWSE_RESULTS_ADDED then pf = f end end
+  local saved = { PB.seen, _G.ForeverSniperAPI, _G.C_AuctionHouse, _G.AuctionHouseFrame, C_Timer.After, P.hooked }
+  C_Timer.After = function() end
+  local reads, list = 0, {}
+  _G.C_AuctionHouse = { GetBrowseResults = function() reads = reads + 1; return list end,
+                        SendBrowseQuery = function() end }
+  _G.ForeverSniperAPI = nil
+  P.hooked = nil
+  pf.OnEvent(pf, "PLAYER_LOGIN") -- hooks this AH
+  local function row(id, p, q) return { itemKey = { itemID = id }, minPrice = p, totalQuantity = q } end
+  PB.seen = nil
+  list = { row(4338, 410, 20) }
+  pf.OnEvent(pf, "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+  pf.OnEvent(pf, "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", { row(4338, 380, 5), row(4306, 900, 3) })
+  pf.OnEvent(pf, "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", { row(4338, 500, 7) })
+  assert(reads == 1, "the whole list read once, for the new list: " .. reads)
+  assert(PB.seen[4338].p == 380 and PB.seen[4338].listed == 32, "lowest over all its pages, every unit counted: "
+    .. PB.seen[4338].p .. " / " .. PB.seen[4338].listed)
+  assert(PB.seen[4306].p == 900, "a later page's item")
+  -- a new list starts over
+  list = { row(4338, 450, 4) }
+  pf.OnEvent(pf, "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+  assert(PB.seen[4338].p == 450 and PB.seen[4338].listed == 4, "a new list: its own prices")
+  -- with a sniping addon sharing its prices: its rounds aren't read
+  _G.ForeverSniperAPI = { version = 2, Price = function() end }
+  _G.AuctionHouseFrame = { SendBrowseQuery = function() C_AuctionHouse.SendBrowseQuery({ searchString = "cloth" }) end }
+  pf.OnEvent(pf, "AUCTION_HOUSE_SHOW") -- hooks the window's own search
+  PB.seen, reads = nil, 0
+  C_AuctionHouse.SendBrowseQuery({ searchString = "" }) -- a round
+  list = { row(4338, 300, 9) }
+  pf.OnEvent(pf, "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+  pf.OnEvent(pf, "AUCTION_HOUSE_BROWSE_RESULTS_ADDED", { row(4338, 290, 1) })
+  assert(reads == 0 and not PB.seen, "the sniping addon's round: nothing read, nothing noted")
+  -- you search in the AH window: noted, read once
+  AuctionHouseFrame:SendBrowseQuery("cloth")
+  pf.OnEvent(pf, "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+  assert(reads == 1 and PB.seen and PB.seen[4338].p == 300, "your own search: noted")
+  -- the next round replaces your list: not read again
+  C_AuctionHouse.SendBrowseQuery({ searchString = "" })
+  pf.OnEvent(pf, "AUCTION_HOUSE_BROWSE_RESULTS_UPDATED")
+  assert(reads == 1, "a round after your search: not read")
+  _G.AuctionHouseFrame = saved[4]
+  pf.OnEvent(pf, "AUCTION_HOUSE_SHOW") -- (the window hook stays on the fake; harmless)
+  PB.seen, _G.ForeverSniperAPI, _G.C_AuctionHouse, C_Timer.After, P.hooked = saved[1], saved[2], saved[3], saved[5], saved[6]
+  pf.OnEvent(pf, "PLAYER_LOGIN")
+  print("browse lists: read once per list, pages from the event, a sniping addon's rounds skipped, your searches kept")
+end
 -- SkillRouteAPI: read-only answers for other addons
 do
   local A = SkillRouteAPI
