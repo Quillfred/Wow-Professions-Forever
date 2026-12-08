@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.38.11 (not released yet)
+## 0.38.11
 
 - **For other addons:** a read-only `SkillRouteAPI` (disenchant result of an item, its loot,
   whether it can't be disenchanted, and SkillRoute's fresh AH price), so other addons can
