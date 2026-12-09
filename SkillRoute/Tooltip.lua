@@ -77,8 +77,7 @@ local function qualityName(item)
 end
 TT._qualityName = qualityName
 
--- Per material: { item, chance, min, max, price (copper each, after the cut, or nil),
--- listed (copper each as the AH shows it, or nil) },
+-- Per material: { item, chance, min, max, price (copper each, after the cut, or nil) },
 -- the expected value of one disenchant (sum over priced materials), and the names of
 -- materials with no fresh price (the value is then a lower bound).
 function TT.Value(key)
@@ -90,7 +89,7 @@ function TT.Value(key)
     local p = Core.AHPrice(mat)
     if p and not Core.AHFresh(mat) then p = nil end
     local each = p and p * CUT or nil
-    rows[#rows + 1] = { item = mat, chance = chance, min = lo, max = hi, price = each, listed = p }
+    rows[#rows + 1] = { item = mat, chance = chance, min = lo, max = hi, price = each }
     if each then total = total + chance / 100 * (lo + hi) / 2 * each
     else missing[#missing + 1] = UI.ItemName(mat) end
   end
@@ -113,13 +112,12 @@ function TT.Lines(item, bound, vendorPrice, link, verKey)
   lines[#lines + 1] = { "|cff33ccffSkillRoute: disenchants into|r", not ench and "|cffff4040you don't have Enchanting|r" or "" }
   local rows, total, missing = TT.Value(key)
   for _, r in ipairs(rows) do
-    -- left: icon, the name in its quality colour, the chance; right: how many x the price as the
-    -- AH shows it (the total below is after the cut)
+    -- left: icon, the name in its quality colour, the chance; right: how many x the price
     local qty = r.min == r.max and tostring(r.min) or ("%d-%d"):format(r.min, r.max)
     local icon = (C_Item and C_Item.GetItemIconByID and C_Item.GetItemIconByID(r.item)) or (GetItemIcon and GetItemIcon(r.item))
     lines[#lines + 1] = { ("%s%s |cff999999(%d%%)|r"):format(icon and ("|T" .. icon .. ":0|t ") or "", qualityName(r.item),
                             math.floor(r.chance + 0.5)),
-                          r.listed and ("%s x %s"):format(qty, UI.Money(r.listed)) or ("%s x |cff999999no price|r"):format(qty),
+                          r.price and ("%s x %s"):format(qty, UI.Money(r.price)) or ("%s x |cff999999no price|r"):format(qty),
                           1, 1, 1 }
   end
   -- the advice, as on the route: counts what your Enchanting route needs, and soulbound

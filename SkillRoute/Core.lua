@@ -2398,7 +2398,7 @@ function Core.ItemAdvice(item, enchantSkill, n, needs, opts)
     -- not enough to sell on. Another source's real buyout, else shown but not counted.
     if p and ns.Prices and ns.Prices.MayBid(item) and select(3, ahQuote(item, true)) == "SkillRoute scan" then
       local real = freshBuyout(Core.PriceSources(item), "scan")
-      a.mayBid = math.floor(p + 0.5) -- as listed (no cut): it's shown, not counted
+      a.mayBid = math.floor(p * 0.95)
       p, a.ahFrom = real and real.p, real
     end
   end
@@ -2424,7 +2424,7 @@ function Core.ItemAdvice(item, enchantSkill, n, needs, opts)
       if isDump(p, m, units, listed) then p, a.dumpSkipped = m, true end
     end
   end
-  if p then a.ah, a.ahGross = math.floor(p * 0.95), math.floor(p + 0.5) end -- after the cut; as listed
+  if p then a.ah = math.floor(p * 0.95) end
   -- how many are already listed (SkillRoute's scan): a crowded market means undercutting
   -- and unsold items, so the AH counts for less when choosing (shown at its real price).
   -- Not for a version: the count is of all of them.

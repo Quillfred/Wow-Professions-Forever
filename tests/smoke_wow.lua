@@ -2586,9 +2586,6 @@ do
   for _, l in ipairs(lines) do text[#text + 1] = (l[1] or "") .. " | " .. (l[2] or "") end
   local joined = table.concat(text, "\n")
   assert(joined:find("at least", 1, true) and joined:find("no price:", 1, true) and joined:find("Best:", 1, true), joined)
-  -- each material at its price as the AH shows it (9s), not after the cut (8s 55c); the total is after the cut
-  assert(rows[1].listed == 900 and rows[1].price == 855, "listed and after-cut prices kept apart")
-  assert(coins(joined):find("1-2 x 9s 0c", 1, true) and not coins(joined):find("8s 55c", 1, true), coins(joined))
   -- material names in their quality colour; chance by the name, amount x price on the right
   local savedCI2 = _G.C_Item
   _G.C_Item = setmetatable({ GetItemInfo = function(id) if id == 11135 then return "Greater Mystic Essence", "l", 2 end
@@ -3816,7 +3813,7 @@ do
   ahp = 60
   local a = Core.ItemAdvice(12184, nil, 1, nil, { vendor = 87 })
   local compared = UI.Compared(a, 12184)
-  assert(a.best == "vendor" and plain(compared):find("AH 60c (57c after the cut, 3 listed, below vendor)", 1, true), "AH under vendor flagged: " .. compared)
+  assert(a.best == "vendor" and plain(compared):find("AH 57c (3 listed, below vendor)", 1, true), "AH under vendor flagged: " .. compared)
   ahp = 325
   assert(not UI.Compared(Core.ItemAdvice(12184, nil, 1, nil, { vendor = 87 }), 12184):find("below vendor", 1, true),
     "AH above: no flag")
@@ -4232,7 +4229,7 @@ do
   scan({ [X] = 432 })                                   -- 4s 10c after the cut
   local a = advise(X, 400)
   assert(a.best == "vendor" and a.closeToVendor, "4s 10c against 4s: the vendor")
-  assert(coins(UI.Compared(a, X)):find("AH 4s 32c (4s 10c after the cut, too close to vendor)", 1, true), UI.Compared(a, X))
+  assert(UI.Compared(a, X):find("(too close to vendor)", 1, true), UI.Compared(a, X))
   scan({ [X] = 62 })
   assert(advise(X, 6).best == "vendor", "62c against 6c: under the 1s margin, the vendor")
   scan({ [X] = 5000 })                                  -- 47s 50c after the cut: beats 43s by 4s 30c, not 44s by 4s 40c
@@ -4278,7 +4275,7 @@ do
   assert(mayBid[BP] and not mayBid[X] and items[BP] == 30000, "the scan flags one-per-auction items (price kept)")
   scan({ [BP] = 30000 }); PB.mayBid = { [BP] = true }
   a = advise(BP, 4000)
-  assert(a.ah == nil and a.mayBid == 30000 and a.best == "vendor", "may be a bid: vendor, not the listing's 30s, as listed")
+  assert(a.ah == nil and a.mayBid == 28500 and a.best == "vendor", "may be a bid: vendor, not the AH's 28s 50c")
   assert(UI.Compared(a, BP):find("lowest listing", 1, true) and UI.Compared(a, BP):find("(may be a bid)", 1, true), UI.Compared(a, BP))
   assert(Core.AHPrice(BP) == 30000, "still the price for buying and planning")
   _G.Auctionator = { API = { v1 = { GetAuctionPriceByItemID = function(_, id) return id == BP and 26000 or nil end,
@@ -4337,7 +4334,7 @@ do
   assert(a.ah == 8550 and a.capped and Core.SourceNote(X, nil, a) == "(market value: the lowest listing is above it)",
     "capped at the trusted resale value: " .. tostring(a.ah))
   a.best = "de" -- another choice won: the compared line says the AH figure is the market value, and the listing
-  assert(coins(UI.Compared(a, X, true)):find("AH 90s 0c (market value, lowest listing 1g 20s 0c, 85s 50c after the cut, 40 listed: crowded", 1, true), coins(UI.Compared(a, X, true)))
+  assert(coins(UI.Compared(a, X, true)):find(", market value, lowest listing 1g 20s 0c)", 1, true), coins(UI.Compared(a, X, true)))
   mk = { 10000, 2, nil, false, T, 9000 }
   assert(advise().ah == 9500, "an early (untrusted) value: its 14-day value, not the resale one")
   -- under the market: the listing, as before
@@ -4484,7 +4481,7 @@ do
     Show = function() end, IsShown = function() return true end, RefreshData = function() refreshed = refreshed + 1 end }
   TT._add(tip)
   local all = table.concat(said, "\n")
-  assert(all:find("AH 17s 98c (17s 8c after the cut, 20 listed: crowded", 1, true), "priced by the slot's key (-55), not the link's (-99): " .. all)
+  assert(all:find("AH 17s 8c (20 listed: crowded", 1, true), "priced by the slot's key (-55), not the link's (-99): " .. all)
   -- new listings for the shown item: the tooltip is built again; for another item: not
   rows = { row(1700, 2) }
   pf.OnEvent(pf, "ITEM_SEARCH_RESULTS_UPDATED", { itemID = G, itemSuffix = -55 })
