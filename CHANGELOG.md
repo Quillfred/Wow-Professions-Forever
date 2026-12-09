@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.38.12 (not released yet)
+## 0.38.12
 
 - **A clearer disenchant tooltip:** each result shows its AH price as you'd list it (the
   lowest listing minus 1 copper, rounded down to the silver), then "Average DE return".

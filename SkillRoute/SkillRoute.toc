@@ -1,7 +1,7 @@
 ## Interface: 16001
 ## Title: SkillRoute Forever
 ## Notes: Cheapest profession leveling route from WoW Forever's own recipe data and today's AH prices. /sr
-## Version: 0.38.11
+## Version: 0.38.12
 ## SavedVariables: SkillRouteDB
 ## OptionalDeps: Auctionator, TomTom
 ## X-License: GPL-3.0
