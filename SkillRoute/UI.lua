@@ -111,6 +111,8 @@ function UI.Compared(a, item, noDE)
   end
   if a.best ~= "ah" and a.ah and a.ah < a.vendor then note("below vendor") end -- a bid or a dump
   if a.best ~= "ah" and a.closeToVendor then note("too close to vendor") end
+  -- priced at the market value: say so, with the listing it replaced (as the AH shows it)
+  if a.best ~= "ah" and a.capped and a.listing then note("market value, lowest listing " .. money(a.listing)) end
   if a.best ~= "ah" then
     parts[#parts + 1] = a.bound and "soulbound: no AH" or a.ah and ("AH " .. money(a.ah) .. listed)
       or a.noVersionPrice and "AH: no price for this version"

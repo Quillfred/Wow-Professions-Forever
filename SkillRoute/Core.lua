@@ -2407,7 +2407,7 @@ function Core.ItemAdvice(item, enchantSkill, n, needs, opts)
   local m = p and marketValue(item, opts and opts.link, version)
   if m then
     a.market = m
-    if p > m then p, a.capped = m, true
+    if p > m then a.listing, p, a.capped = p, m, true
     elseif p < DUMP_BELOW * m then
       -- both counts from the same list as the price: a version's own listings (all versions
       -- together are no measure: 20 of one at its going price looked like "a few")

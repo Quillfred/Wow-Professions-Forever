@@ -584,7 +584,7 @@ local function readItems(key, skipOwn)
   local n = AH.GetNumItemSearchResults(key) or 0
   if n == 0 then return nil end
   local tiers = {}
-  for i = 1, math.min(100, n) do
+  for i = 1, n do -- every row the AH has sent: the count of listed is the total, not the first 100
     local r = AH.GetItemSearchResultInfo(key, i)
     if r and r.buyoutAmount and r.quantity and r.quantity > 0 and not (skipOwn and r.containsOwnerItem) then
       tiers[#tiers + 1] = { r.buyoutAmount / r.quantity, r.quantity }

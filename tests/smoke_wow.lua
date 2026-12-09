@@ -4333,6 +4333,8 @@ do
   local a = advise()
   assert(a.ah == 8550 and a.capped and Core.SourceNote(X, nil, a) == "(market value: the lowest listing is above it)",
     "capped at the trusted resale value: " .. tostring(a.ah))
+  a.best = "de" -- another choice won: the compared line says the AH figure is the market value, and the listing
+  assert(coins(UI.Compared(a, X, true)):find(", market value, lowest listing 1g 20s 0c)", 1, true), coins(UI.Compared(a, X, true)))
   mk = { 10000, 2, nil, false, T, 9000 }
   assert(advise().ah == 9500, "an early (untrusted) value: its 14-day value, not the resale one")
   -- under the market: the listing, as before
@@ -4433,6 +4435,11 @@ do
   rows = { row(9000, 1) }
   pf.OnEvent(pf, "ITEM_SEARCH_RESULTS_ADDED", { itemID = G, itemSuffix = -60 })
   assert(P.SeenVersion(G .. ":-55").p == 1798 and P.SeenVersion(G .. ":-60").p == 9000, "each version its own")
+  -- a plain item's list of 175 single listings: all of them counted, not the first 100
+  rows = {}
+  for i = 1, 175 do rows[i] = row(10103 + (i > 2 and 1 or 0), 1) end
+  pf.OnEvent(pf, "ITEM_SEARCH_RESULTS_UPDATED", { itemID = G + 1 })
+  assert(P.Listed(G + 1) == 175 and PB.seen[G + 1].p == 10103, "175 listed at 1g 1s 3c: " .. tostring(P.Listed(G + 1)))
   -- newer than the AH addon's reading an hour ago (74s 10c): the list's price, crowded, the vendor
   _G.ForeverSniperAPI = { version = 2, Price = function() end, IsVersioned = function(id) return id == G end,
     PriceLink = function() return 7410, T - 3600, 1 end }

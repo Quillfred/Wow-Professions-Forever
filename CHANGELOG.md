@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.38.12 (not released yet)
+
+- **AH prices on gear tooltips are clearer:** when an item's lowest listing is above what
+  it usually sells for, the "compared" line now says the AH figure is the usual price and
+  shows the lowest listing next to it, so it matches what the auction house shows.
+- **Listed counts for gear are complete:** looking at an item's listings now counts all of
+  them, not only the first 100 (a belt with 175 listed showed "100 listed").
+
 ## 0.38.11
 
 - **For other addons:** a read-only `SkillRouteAPI` (disenchant result of an item, its loot,
