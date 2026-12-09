@@ -8,8 +8,6 @@
 
 ## Waiting on the owner
 Remove an item once the owner reports back.
-- 0.38.10 shipped the recipe pattern on the Buy list; the owner hasn't tried it in game.
-  If it's broken, it needs a same-day hotfix.
 - 0.38.11's "well above usual" fix (a search no longer becomes the usual price) is covered
   by the smoke test but not seen in game: nothing was well above usual when the owner
   checked. Buying itself (amounts, gold) was checked in game before the release.
