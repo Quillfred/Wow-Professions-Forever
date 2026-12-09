@@ -11,6 +11,10 @@
 - **Selling advice uses the price you'd list at:** everywhere SkillRoute chooses between
   listing, disenchanting and the vendor, AH prices count as the lowest listing minus 1
   copper, rounded down to the silver, less the 5% cut.
+- **Fixed: shards, dust and other stackable goods were valued far too low** when their
+  usual price was below today's listings. A Large Glimmering Shard with 489 listed from
+  1g 45s said to list it at 74s. Only items sold one per auction (gear, patterns) are
+  now held to their usual price; a stackable good counts at its lowest listing.
 - **No more "crowded" rule:** how many are listed no longer lowers what a listing counts
   for. The "Crowded AH listings count for" option and `/sr crowded` are gone.
 - **Your Enchanting route no longer changes the advice:** disenchant results it needs

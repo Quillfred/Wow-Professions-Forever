@@ -138,6 +138,7 @@ local function onePerAuction(id)
   local stack = info and select(8, info(id))
   return stack == 1
 end
+Prices.OnePerAuction = onePerAuction
 
 -- Note what a search of your own showed: tiers = { {unit price, quantity}, ... }.
 -- browse: from a browse list (the AH's, or another addon's rounds): one row's cheapest

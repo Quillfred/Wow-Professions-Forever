@@ -2390,12 +2390,15 @@ function Core.ItemAdvice(item, enchantSkill, n, _, opts)
       p, a.ahFrom = real and real.p, real
     end
   end
-  -- what yours would realistically fetch: not over the market value (a single high asking
-  -- price that never sells isn't a price), and not a dump's
+  -- what yours would realistically fetch: not over the market value for an item sold one
+  -- per auction (gear, patterns: a single high asking price that may never sell isn't a
+  -- price); a stackable good's lowest listing is its going rate, with the rest of the book
+  -- behind it (Large Glimmering Shard: 489 listed from 1g 45s, its market value said 77s).
+  -- And not a dump's.
   local m = p and marketValue(item, opts and opts.link, version)
   if m then
     a.market = m
-    if p > m then a.listing, p, a.capped = p, m, true
+    if p > m and (version or ns.Prices.OnePerAuction(item)) then a.listing, p, a.capped = p, m, true
     elseif p < DUMP_BELOW * m then
       -- both counts from the same list as the price: a version's own listings (all versions
       -- together are no measure: 20 of one at its going price looked like "a few")

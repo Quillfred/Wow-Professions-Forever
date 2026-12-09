@@ -4279,6 +4279,25 @@ do
     Price = function(id) if id == X and q then return q[1], T - 120, q[2] end end,
     Market = function(x) if x == X and mk then return unpack(mk, 1, 6) end end }
   local function advise() return Core.ItemAdvice(X, nil, 1, nil, { vendor = 100 }) end
+  -- X is sold one per auction (a recipe, class 9); Y stacks (a trade good, class 7)
+  local Y = 990013
+  local savedCI = _G.C_Item
+  _G.C_Item = setmetatable({ GetItemInfoInstant = function(id)
+    if id == X then return id, "", "", "", 0, 9, 0 elseif id == Y then return id, "", "", "", 0, 7, 0 end
+    return savedCI.GetItemInfoInstant and savedCI.GetItemInfoInstant(id) end }, { __index = savedCI })
+  -- a stackable good's lowest listing is the going rate, whatever its market value says
+  -- (Large Glimmering Shard: 489 listed from 1g 45s 19c, market value 77s -> it said "list at 74s")
+  do
+    local sp = _G.ForeverSniperAPI.Price
+    _G.ForeverSniperAPI.Price = function(id) if id == Y then return 14519, T - 120, 1 end return sp(id) end
+    _G.ForeverSniperAPI.Market = function(x) if x == Y then return 7700, 9, 3.0, true, T, 7700 end end
+    PB.listed[Y] = 489
+    local s = Core.ItemAdvice(Y, nil, 1, nil, { vendor = 100 })
+    assert(not s.capped and s.ahList == 14500 and s.ah == 13700,
+      "a stackable good isn't capped at its market value: " .. tostring(s.ahList) .. " " .. tostring(s.capped))
+    _G.ForeverSniperAPI.Price, PB.listed[Y] = sp, nil
+    _G.ForeverSniperAPI.Market = function(x) if x == X and mk then return unpack(mk, 1, 6) end end
+  end
   -- capped: one high ask over the market isn't what yours would fetch
   q, mk = { 12000, 1 }, { 10000, 9, 3.0, true, T, 9000 }
   local a = advise()
@@ -4338,6 +4357,7 @@ do
   assert(rep:find("(the AH's 4s 75c isn't 10% or 1s more than the vendor's)", 1, true) and not rep:find("crowded", 1, true), rep)
   PB.items, PB.t, PB.seen, PB.depth, PB.versions, PB.listed, PB.mayBid, _G.ForeverSniperAPI, _G.Auctionator, _G.TSM_API,
     Core.Skills = unpack(saved, 1, 11)
+  _G.C_Item = savedCI
   print("market value: caps the sell price, skips a dump of a few, early values and the pricing addon's as fallbacks")
 end
 -- One random-suffix version's own listings (the Sell tab lists the version you post):

@@ -12,10 +12,9 @@ Remove an item once the owner reports back.
   by the smoke test but not seen in game: nothing was well above usual when the owner
   checked. Buying itself (amounts, gold) was checked in game before the release.
 - 0.38.12's disenchant tooltip redesign (Average DE return, Compared to lines, Checked
-  via) hasn't been seen in game yet. Pending owner decision: disenchant results don't go
-  through the market-value check yet, so a result whose lowest listing is above its market
-  value is counted too high (Amy's Blanket: Large Glimmering Shard at 1g 14s, its own
-  tooltip 74s).
+  via) hasn't been seen in game yet.
+- 0.38.12's market-value cap is for one-per-auction items only (the shard fix); not yet
+  seen in game. The 0.38.11 release still caps stackables (shards said "list at 74s").
 
 ## Every change
 - Run `lua5.1 tests/test_planner.lua`, `lua5.1 tests/smoke_wow.lua` and `tools/check_globals.sh`.
