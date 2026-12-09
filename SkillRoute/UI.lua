@@ -96,12 +96,7 @@ local ACTION_SHORT = { ah = "List on the AH", de = "Disenchant", vendor = "Sell 
 function UI.Compared(a, item, noDE)
   local ench = Core.Skills()[333]
   local parts = {}
-  local listed = a.listed and ((a.crowded and " |cffff8040(%d listed: crowded)|r" or " (%d listed)"):format(a.listed)) or ""
-  if a.best ~= "ah" and a.ahCounted then
-    -- crowded: why a higher AH price lost - it counted for less (it may not sell)
-    listed = (" |cffff8040(%d listed: crowded, counted as %s (%d%%))|r"):format(a.listed, money(a.ahCounted, "ff8040"),
-      math.floor(Core.CrowdedShare() * 100 + 0.5))
-  end
+  local listed = a.listed and (" (%d listed)"):format(a.listed) or ""
   -- a note joins the listed count's brackets: "(4 listed, below vendor)"
   local function note(s)
     if listed == "" then listed = " (" .. s .. ")"; return end
@@ -152,7 +147,7 @@ function UI.PriceReport(item, link)
     or sell and "the game's item info" or SkillRouteData.items[item] and "SkillRoute's data" or "not known yet"
   local ench = Core.Skills()[333]
   -- as its tooltip: what your Enchanting route needs counts at buy price
-  local a = Core.ItemAdvice(item, ench and ench.rank, 1, ench and Core.EnchantingNeeds() or nil, { vendor = sell, link = link })
+  local a = Core.ItemAdvice(item, ench and ench.rank, 1, nil, { vendor = sell, link = link })
   out[#out + 1] = ("  vendor: %s (%s)"):format(money(a.vendor), vsrc)
   if a.ah then
     out[#out + 1] = ("  AH used: %s after the 5%% cut %s"):format(money(a.ah), Core.SourceNote(item, link, a) or "")
@@ -168,11 +163,8 @@ function UI.PriceReport(item, link)
     out[#out + 1] = not ench and "  disenchant: needs Enchanting" or "  disenchant: no fresh AH prices for its materials"
   end
   local why = {}
-  if a.crowded then
-    why[#why + 1] = ("%d listed: crowded, counted as %d%%"):format(a.listed, math.floor(Core.CrowdedShare() * 100 + 0.5))
-  end
-  if a.best == "vendor" and a.ah and (a.ahCounted or a.ah) > a.vendor and a.vendor > 0 then
-    why[#why + 1] = ("the AH's %s isn't 10%% or 1s more than the vendor's"):format(money(a.ahCounted or a.ah))
+  if a.best == "vendor" and a.ah and a.ah > a.vendor and a.vendor > 0 then
+    why[#why + 1] = ("the AH's %s isn't 10%% or 1s more than the vendor's"):format(money(a.ah))
   end
   out[#out + 1] = ("  advice: %s, %s each%s"):format(REPORT_WORDS[a.best], money(a.bestValue),
     #why > 0 and (" (" .. table.concat(why, "; ") .. ")") or "")
@@ -181,17 +173,11 @@ end
 
 local function afterCrafting(item, n)
   local ench = Core.Skills()[333]
-  local a = Core.ItemAdvice(item, ench and ench.rank, n, ench and Core.EnchantingNeeds() or nil)
+  local a = Core.ItemAdvice(item, ench and ench.rank, n)
   local compared, listed = UI.Compared(a, item)
-  local used = {}
-  for _, u in ipairs(a.best == "de" and a.deUsed or {}) do
-    used[#used + 1] = (u.units >= 1 and (u.units .. " ") or "") .. itemName(u.item)
-  end
   local action = ("|cff40bf40%s, %s each|r"):format(ACTION_SHORT[a.best], money(a.bestValue))
     .. (a.best == "ah" and listed or "")
-  return action, compared,
-         #used > 0 and ("counts %s at buy price (your Enchanting route needs %s)"):format(table.concat(used, ", "),
-           #used == 1 and "it" or "them") or nil
+  return action, compared
 end
 
 -- A gathering step's zones as shown everywhere (route, mini panel, tracker): your
@@ -624,7 +610,7 @@ local function stepTip(plan, st)
     row("Afterwards", "|cff40bf40Sell on the AH|r")
     sub("brings back", money(st.resale) .. " at your Expect to sell setting")
   elseif r.out then
-    local action, compared, used = afterCrafting(r.out, math.ceil(st.crafts - 1e-9) * (r.outN or 1))
+    local action, compared = afterCrafting(r.out, math.ceil(st.crafts - 1e-9) * (r.outN or 1))
     row("Afterwards", action)
     -- one alternative per line, so the tooltip stays narrow
     local first = true
@@ -632,7 +618,6 @@ local function stepTip(plan, st)
       sub(first and "compared" or "", part)
       first = false
     end
-    if used then sub("", used) end
   end
   gap()
   local hints = {}
@@ -983,17 +968,16 @@ local function craftedRows(plan, add)
   for _, x in ipairs(list) do
     local a = x.advice
     local parts = {}
-    parts[#parts + 1] = a.ah and ("AH " .. money(a.ah) .. (a.listed and ((a.crowded and " |cffff8040(%d listed: crowded)|r" or " (%d listed)"):format(a.listed)) or "")) or "AH: no fresh price"
-    if a.de then parts[#parts + 1] = "disenchant ~" .. money(a.de) .. ((a.deUsed and #a.deUsed > 0) and " (Enchanting route needs the results)" or "")
+    parts[#parts + 1] = a.ah and ("AH " .. money(a.ah) .. (a.listed and (" (%d listed)"):format(a.listed) or "")) or "AH: no fresh price"
+    if a.de then parts[#parts + 1] = "disenchant ~" .. money(a.de)
     elseif a.deSkill then parts[#parts + 1] = Core.Skills()[333] and "disenchant: no fresh prices" or "disenchant: needs Enchanting" end
     parts[#parts + 1] = "vendor " .. money(a.vendor)
     local tip = { { header = "SkillRoute" }, { "Best", ACTION[a.best] .. ", " .. money(a.bestValue) .. " each" },
                   { "AH", a.ah and (money(a.ah) .. " after the 5% cut") or "no fresh price", sub = true } }
     if a.listed then
-      tip[#tip + 1] = { "listed", ("%d now%s"):format(a.listed, a.crowded
-        and (": crowded, so the AH counts for %d%% when choosing"):format(math.floor(Core.CrowdedShare() * 100 + 0.5)) or ""), sub = true }
+      tip[#tip + 1] = { "listed", ("%d now"):format(a.listed), sub = true }
     end
-    if a.de then tip[#tip + 1] = { "disenchant", "~" .. money(a.de) .. ((a.deUsed and #a.deUsed > 0) and " (counts what Enchanting needs)" or ""), sub = true }
+    if a.de then tip[#tip + 1] = { "disenchant", "~" .. money(a.de), sub = true }
     elseif a.deSkill then tip[#tip + 1] = { "disenchant", Core.Skills()[333] and "no fresh prices for what it gives" or "needs Enchanting", sub = true } end
     tip[#tip + 1] = { "vendor", money(a.vendor), sub = true }
     if a.deLoot then
@@ -1686,16 +1670,6 @@ SlashCmdList.SKILLROUTE = function(msg)
     else
       print(("SkillRoute: /sr margin <50-99>  (now %d: buy enough to finish the route that many times in 100)"):format(settings.margin or 90))
     end
-  elseif cmd == "crowded" and settings then
-    local v = tonumber(arg)
-    if v and v >= 30 and v <= 100 then
-      settings.crowded = v
-      Core.InvalidatePatterns()
-      print(("SkillRoute: a crowded AH listing counts as %d%% of its price%s."):format(v, v == 100 and " (crowding ignored)" or ""))
-    else
-      print(("SkillRoute: /sr crowded <30-100>  (now %d: how much of the AH price counts when 20+ are already listed)")
-        :format(math.floor(Core.CrowdedShare() * 100 + 0.5)))
-    end
   elseif cmd == "ah" then
     if lastPlan then Core.ExportToAuctionator(lastPlan) else print("SkillRoute: open the window first (/sr).") end
     return
@@ -1722,7 +1696,7 @@ SlashCmdList.SKILLROUTE = function(msg)
     print("SkillRoute: open with the profession window is " .. (settings.auto and "ON" or "OFF"))
     return
   elseif cmd == "help" then
-    print("SkillRoute: /sr - open/close   /sr options   /sr minimap on|off   /sr check   /sr auto on|off   /sr overtime <pct>   /sr estimate on|off   /sr cdmats on|off   /sr margin <50-99>   /sr craftcost <copper>   /sr alts on|off   /sr sniper on|off   /sr price <item>   /sr resale <pct>   /sr crowded <pct>   /sr ah   /sr scan   /sr log on|off|skip|boat   /sr unskip   (right-click a step to skip it)")
+    print("SkillRoute: /sr - open/close   /sr options   /sr minimap on|off   /sr check   /sr auto on|off   /sr overtime <pct>   /sr estimate on|off   /sr cdmats on|off   /sr margin <50-99>   /sr craftcost <copper>   /sr alts on|off   /sr sniper on|off   /sr price <item>   /sr resale <pct>   /sr ah   /sr scan   /sr log on|off|skip|boat   /sr unskip   (right-click a step to skip it)")
     return
   else
     UI.Toggle()

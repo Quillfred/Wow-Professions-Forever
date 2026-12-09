@@ -1213,37 +1213,25 @@ do
   local loot = D.disenchant.loot[d[1]]
   local savedAge = Auctionator.API.v1.GetAuctionAgeByItemID
   Auctionator.API.v1.GetAuctionAgeByItemID = function() return 0 end -- everything fresh
+  -- each result at its listed price: 10s minus 1c, down to the silver = 9s; the average down
+  -- to the silver; then the 5% cut off that, down to the silver
+  local function down(c) return c >= 100 and math.floor(c / 100) * 100 or math.floor(c) end
   local ev = 0
-  for i = 1, #loot, 4 do prices[loot[i]] = 1000; ev = ev + loot[i + 1] / 100 * (loot[i + 2] + loot[i + 3]) / 2 * 1000 * 0.95 end
+  for i = 1, #loot, 4 do prices[loot[i]] = 1000; ev = ev + loot[i + 1] / 100 * (loot[i + 2] + loot[i + 3]) / 2 * 900 end
   prices[pick] = 1
   local a = Core.ItemAdvice(pick, 130)
-  assert(a.de == math.floor(ev) and a.best == "de", ("disenchant wins: %s vs %d"):format(tostring(a.de), math.floor(ev)))
+  assert(a.deList == down(ev) and a.de == down(down(ev) * 0.95) and a.best == "de",
+    ("disenchant wins: %s (%s listed) vs %d"):format(tostring(a.de), tostring(a.deList), down(down(ev) * 0.95)))
+  assert(Core.ListPrice(1000) == 900 and Core.ListPrice(7099994) == 7099900 and Core.ListPrice(50) == 49 and Core.ListPrice(1) == 1,
+    "listed: minus 1c, down to the silver (under 1s: to the copper)")
+  assert(Core.AfterCut(7099900) == 6744900 and Core.AfterCut(76900) == 73000 and Core.AfterCut(40) == 38, "after the cut: down to the silver")
   assert(Core.ItemAdvice(pick, 0).de == nil, "no disenchant without the skill")
   prices[pick] = 10000000
-  assert(Core.ItemAdvice(pick, 130).best == "ah", "a high AH price wins")
-  -- results your Enchanting route still needs count at what you'd pay (no cut), up to the need
-  do
-    local n = 4
-    local mat = loot[1]
-    local total1 = n * loot[2] / 100 * (loot[3] + loot[4]) / 2
-    local half = math.floor(total1 / 2)
-    local withNeed = Core.ItemAdvice(pick, 130, n, { [mat] = half })
-    local expect = 0
-    for i = 1, #loot, 4 do
-      local t = n * loot[i + 1] / 100 * (loot[i + 2] + loot[i + 3]) / 2
-      local own = (loot[i] == mat) and math.min(t, half) or 0
-      local buy = math.min(1000, (SkillRouteData.items[loot[i]] and SkillRouteData.items[loot[i]][3]) or 1000)
-      expect = expect + own * buy + (t - own) * 1000 * 0.95
-    end
-    assert(withNeed.de == math.floor(expect / n), ("needed results at the buy price: %s vs %d"):format(tostring(withNeed.de), math.floor(expect / n)))
-    assert(withNeed.de > Core.ItemAdvice(pick, 130, n).de, "needed by Enchanting -> disenchanting is worth more")
-    assert(withNeed.deUsed and withNeed.deUsed[1].item == mat and withNeed.deUsed[1].units == half, "says what it counted")
-    -- a big enough need makes disenchanting beat the vendor
-    prices[pick] = nil
-    local big = Core.ItemAdvice(pick, 130, n, { [loot[1]] = 999, [loot[5] or 0] = 999, [loot[9] or 0] = 999 })
-    print(("disenchant for Enchanting: %d each (plain %d, vendor %d) -> %s"):format(big.de, Core.ItemAdvice(pick, 130, n).de, big.vendor, big.best))
-    prices[pick] = 1
-  end
+  local hi = Core.ItemAdvice(pick, 130)
+  assert(hi.best == "ah" and hi.ahList == 9999900 and hi.ah == 9499900 and hi.bestList == 9999900, "a high AH price wins")
+  -- your Enchanting route's needs no longer change the value (the old 4th argument is ignored)
+  prices[pick] = 1
+  assert(Core.ItemAdvice(pick, 130, 4, { [loot[1]] = 999 }).de == Core.ItemAdvice(pick, 130, 4).de, "no route-needs rule")
   Auctionator.API.v1.GetAuctionAgeByItemID = function() return 5 end -- stale
   local stale = Core.ItemAdvice(pick, 130)
   assert(not stale.ah and not stale.de and stale.best == "vendor", "stale prices: no AH or disenchant advice")
@@ -1260,34 +1248,6 @@ do
     if i == 1 then return "Tailoring", 0, 110, 150, 0, 0, 197 end
     return "Enchanting", 0, 130, 150, 0, 0, 333
   end
-  local n1 = Core.EnchantingNeeds()
-  assert(type(n1) == "table" and Core.EnchantingNeeds() == n1, "Enchanting needs cached until something changes")
-  Core.InvalidatePatterns()
-  local t0 = os.clock()
-  assert(Core.EnchantingNeeds() ~= n1, "re-planned after a change")
-  local t1 = os.clock()
-  Core.Changed()
-  Core.EnchantingNeeds()
-  print(("enchanting needs: %.1f ms after a pattern change, %.1f ms after a price/bag change, 0 when cached"):format(
-    (t1 - t0) * 1000, (os.clock() - t1) * 1000))
-  -- a bag change while you hover: the tooltip gets the last answer at once, the re-plan
-  -- runs a second later (once, however many hovers)
-  do
-    local queued, savedAfter = {}, C_Timer.After
-    C_Timer.After = function(d, f) queued[#queued + 1] = { d, f } end
-    local before = Core.EnchantingNeeds()
-    Core.Changed()
-    local th = os.clock()
-    assert(Core.EnchantingNeeds() == before and Core.EnchantingNeeds() == before, "hover after a bag change: last answer, no re-plan")
-    local hoverMs = (os.clock() - th) * 1000
-    local n = 0
-    for _, q in ipairs(queued) do if q[1] == 1 then n = n + 1 end end
-    assert(n == 1, "one re-plan queued, a second later: " .. n)
-    C_Timer.After = savedAfter
-    for _, q in ipairs(queued) do if q[1] == 1 then q[2]() end end
-    assert(Core.EnchantingNeeds() ~= before, "re-planned after the second")
-    print(("enchanting needs on hover after a bag change: %.2f ms (re-plan moved off the tooltip)"):format(hoverMs))
-  end
   local list = Core.CraftedAdvice(Core.Plan(197, 150))
   assert(list[1] and list[1].item == pick and list[1].count == 3 and list[1].advice.best == "de", "crafted item advice from the bags")
   UI.Toggle(197); UI.SetMode("shopping")
@@ -1299,18 +1259,16 @@ do
   UI.SetMode("route"); UI.Toggle()
   assert(row, "shopping list shows 'Disenchant 3 x ...'")
   print("crafted advice: " .. row:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
-  -- a crowded listing's tooltip line says your crowded setting, not a fixed 70%
+  -- a listing's tooltip line is just how many are listed (no crowded rule)
   do
     local savedListed = ns.Prices.Listed
     ns.Prices.Listed = function() return 80 end
-    SkillRouteDB.settings.crowded = 45
     local line
     UI.CraftedRows(Core.Plan(197, 150), function(o)
       for _, l in ipairs(o.tip or {}) do if l[1] == "listed" then line = l[2] end end
     end)
-    SkillRouteDB.settings.crowded, ns.Prices.Listed = nil, savedListed
-    assert(line and line:find("counts for 45% when choosing", 1, true), "crowded at 45%: tooltip says 45%: " .. tostring(line))
-    print("crowded tooltip: " .. line)
+    ns.Prices.Listed = savedListed
+    assert(line == "80 now", "listed: the count alone: " .. tostring(line))
   end
   _G.C_Container, _G.GetItemCount = savedC, savedCount
   GetProfessions, GetProfessionInfo = saved[1], saved[2]

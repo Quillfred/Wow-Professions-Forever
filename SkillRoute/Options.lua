@@ -301,23 +301,8 @@ function Options.FewerExample(v)
     :format(silver(v), WIN, silver(2 * v))
 end
 
--- Live example for "Crowded AH listings count for": an item listed at 24s (after the cut)
--- that a vendor buys for 20s, with 47 already listed. Mirrors Core.ItemAdvice.
-function Options.CrowdedExample(pct)
-  if pct >= 100 then
-    return "Full price: crowding is ignored. 47 listed at 24s: over 10% more than a vendor's 20s, so list it."
-  end
-  local counted = 24 * pct / 100
-  local shown = silver(counted)
-  if counted > 22 then -- the AH has to beat the vendor by 10% (Core's SELL_MARGIN)
-    return ("At %d%%: 47 listed at 24s count as %s, over 10%% more than a vendor's 20s, so list it."):format(pct, shown)
-  end
-  return ("At %d%%: 47 listed at 24s count as %s, not 10%% more than a vendor's 20s, so sell it to the vendor.")
-    :format(pct, shown)
-end
-
 -- the examples' written amounts ("a 30s craft") with the coin icons, like every other price
-for _, name in ipairs({ "ResaleExample", "FewerExample", "CrowdedExample" }) do
+for _, name in ipairs({ "ResaleExample", "FewerExample" }) do
   local f = Options[name]
   if f then Options[name] = function(...) return UI.Coined(f(...)) end end
 end
@@ -412,12 +397,6 @@ local function build()
     function() return S().resale or 0 end, function(v) Options.Set("resale", v) end,
     { ends = { "Ignore sales", "Full AH price" }, example = Options.ResaleExample,
       caution = "You may need to craft many of the same item. Listing them all at once drives the price down, and you lose the deposit on any that don't sell. Set this low unless you know they sell well." })
-  y = separator(pg, y)
-  y = number(pg, y, "Crowded AH listings count for",
-    "When 20 or more of an item are already listed (and at least 3 times as many as you'd sell), the market is crowded: yours may wait behind the others, get undercut, or expire and cost you the deposit. To choose between listing an item, disenchanting it and selling it to a vendor, SkillRoute counts a crowded listing at this share of its AH price. Prices shown stay the real AH price; tooltips say what it counted as.",
-    30, 100, 5, function(v) return v >= 100 and "full price" or ("%d%% of AH price"):format(v) end,
-    function() return math.floor(Core.CrowdedShare() * 100 + 0.5) end, function(v) Options.Set("crowded", v) end,
-    { ends = { "Avoid crowded markets", "Ignore crowding" }, example = Options.CrowdedExample })
   y = separator(pg, y)
   y = number(pg, y, "Prefer fewer crafts",
     "Picks a recipe that skills up more reliably even if its materials cost more for each craft it saves you. Nothing is charged; it only changes which recipe is chosen.",

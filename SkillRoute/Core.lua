@@ -1591,11 +1591,8 @@ end
 -- Any input change, an Auctionator scan, or reopening the window searches again.
 Core.dataVersion = 0
 local patternCache = {}
--- bumped whenever SkillRoute re-plans anyway (prices, bags, recipes): Enchanting's
--- needs for the disenchant advice are recomputed after that
-local needsCache, needsVersion = nil, 0
 local routeVersion = 0 -- recipes, prices or settings changed (not every bag update)
-function Core.InvalidatePatterns() patternCache = {}; needsVersion = needsVersion + 1; routeVersion = routeVersion + 1 end
+function Core.InvalidatePatterns() patternCache = {}; routeVersion = routeVersion + 1 end
 function Core.RouteVersion() return routeVersion end
 
 -- What your routes still use, for item tooltips: { [item] = { {prof, units}, ... } }.
@@ -2247,6 +2244,31 @@ function Core.SourceNote(item, link, a)
   return "(" .. table.concat(parts, ", ") .. ")"
 end
 
+-- For "Checked via": where an AH price shown came from and when, as { label, t, age }.
+-- a: the item's advice (its own price), or nil for any other item (a disenchant result).
+-- A price set to the market value is labelled so. nil: no source known.
+function Core.PriceStamp(item, link, a)
+  local used = usedSource(item, Core.PriceSources(item, link, a and a.verKey), a or {})
+  if not used then return nil end
+  local label = a and (a.capped or a.dumpSkipped) and "market value" or used.label
+  return { label = label, t = used.t, age = used.age }
+end
+-- "AH search, just now", or with several: "AH search and AH addon, just now to 1 day old"
+-- (one age when they all read the same). Sources in the order given, each once.
+function Core.StampText(stamps)
+  local labels, seen, newest, oldest = {}, {}, nil, nil
+  local function when(x) return x.t or (x.age and (time() - x.age * 86400)) or 0 end
+  for _, x in ipairs(stamps) do
+    if not seen[x.label] then seen[x.label] = true; labels[#labels + 1] = x.label end
+    if not newest or when(x) > when(newest) then newest = x end
+    if not oldest or when(x) < when(oldest) then oldest = x end
+  end
+  if not newest then return nil end
+  local a, b = Core.AgeText(newest.t, newest.age), Core.AgeText(oldest.t, oldest.age)
+  local age = (a and b and a ~= b) and (a .. " to " .. b) or a or b
+  return table.concat(labels, " and ") .. (age and (", " .. age) or "")
+end
+
 -- That version's own fresh AH price (ForeverSniper's, by the link: no other source prices
 -- versions apart). nil: none.
 -- That version's newest fresh AH price, as a source entry (see PriceSources): its listings
@@ -2274,42 +2296,6 @@ local function versionAH(item, link, vkey)
   end
   if best and best.age <= MAX_AH_AGE_DAYS then return best end
 end
--- What your Enchanting route still has to buy: { [item] = units }. One Enchanting plan
--- (to your Enchanting target) per change of prices, bags or recipes, not per tooltip.
--- Re-planned once things settle, not inside a tooltip: every loot or craft is a bag
--- change, and a re-plan takes 50-170 ms. Until then tooltips use the last answer (advice
--- only; nothing is bought from it). The first ever call plans straight away.
-local needsPending = false
-local planNeeds
-function Core.EnchantingNeeds()
-  if not Core.Skills()[333] then return nil end
-  if needsCache and needsCache.version == needsVersion then return needsCache.needs end
-  if not needsCache then return planNeeds() end
-  if not needsPending then
-    needsPending = true
-    C_Timer.After(1, function()
-      needsPending = false
-      if Core.Skills()[333] and needsCache.version ~= needsVersion then planNeeds() end
-    end)
-  end
-  return needsCache.needs
-end
-planNeeds = function()
-  local c = Core.Char()
-  local ok, plan = pcall(Core.Plan, 333, (c.targets and c.targets[333]) or 300)
-  local needs = {}
-  if ok and plan and plan.shopping then
-    for _, b in ipairs(plan.shopping.buy) do
-      if b.buy and b.buy > 0 and not b.farm then needs[b.item] = (needs[b.item] or 0) + b.buy end
-    end
-  end
-  needsCache = { version = needsVersion, needs = needs }
-  return needs
-end
-
--- n = how many of the item (the batch: results add up), needs = Core.EnchantingNeeds():
--- disenchant results your Enchanting route still has to buy count at what you'd pay for
--- them (no AH cut), up to the amount it needs; the rest at their AH price minus the cut.
 -- What any item disenchants into: loot key and Enchanting skill needed, or nil. Crafted
 -- items from the data; anything else by quality and item level in Forever's brackets
 -- (weapons and armour, uncommon to epic). Second result "unverified": a new Forever
@@ -2354,16 +2340,13 @@ function Core.DisenchantOf(item)
   return key, skill, unverified
 end
 
--- (Not measured against the AH addon's units "sold" a day: it counts every listing that
--- disappears, 2-hour auctions expiring and reposts included, so busy markets never looked
--- crowded. Revisit if it ever counts sales alone.)
-local CROWDED_MIN, CROWDED_TIMES = 20, 3
--- How much of the AH price a crowded listing counts for when choosing (Options slider,
--- /sr crowded; 100 = full price, i.e. ignore crowding).
-function Core.CrowdedShare()
-  local v = tonumber(db().settings.crowded) or 70
-  return math.max(0, math.min(100, v)) / 100
-end
+-- Prices as the sell advice shows and compares them. down: to a whole silver (under 1s: to
+-- the copper). Listed: the AH price minus 1 copper (undercutting the lowest), then down.
+-- After the cut: the 5% off that listed price, then down - so every "after the 5% cut"
+-- can be checked against the price beside it.
+local function down(c) return c >= 100 and math.floor(c / 100) * 100 or math.floor(c) end
+function Core.ListPrice(p) return down(math.max(1, p - 1)) end
+function Core.AfterCut(listed) return down(listed * 0.95) end
 -- What a vendor pays for one: the game's own figure (live) when it gives one (0 = none),
 -- else the data's (the item info isn't loaded yet). 0 for an item with no vendor value:
 -- the game's item info still gives those a sell price (Blinding Powder: 1s 25c), but no
@@ -2375,7 +2358,9 @@ function Core.VendorValue(item, live)
   return it and it[2] or 0
 end
 local SELL_MARGIN, SELL_MIN = 0.10, 100
-function Core.ItemAdvice(item, enchantSkill, n, needs, opts)
+-- a.ah / a.de: after the cut (what's compared); a.ahList / a.deList: as listed (shown).
+-- (The 4th argument, once your Enchanting route's needs, is no longer used.)
+function Core.ItemAdvice(item, enchantSkill, n, _, opts)
   n = math.max(1, n or 1)
   local it = Data.items[item]
   -- the game's own sell price (each) when it's given, else the data's
@@ -2391,14 +2376,14 @@ function Core.ItemAdvice(item, enchantSkill, n, needs, opts)
     local from = versionAH(item, opts.link, opts.verKey)
     p = from and from.p
     a.noVersionPrice, a.version, a.ahFrom, a.verKey = not p or nil, true, from, opts.verKey
-    a.versionListed = from and from.units -- how many at that price: crowded when many
+    a.versionListed = from and from.units -- how many at that price
   elseif not a.bound then -- soulbound: no AH
     p = freshAH(item)
     -- sold one per auction and priced only by the full scan's browse row (may be a bid):
     -- not enough to sell on. Another source's real buyout, else shown but not counted.
     if p and ns.Prices and ns.Prices.MayBid(item) and select(3, ahQuote(item, true)) == "SkillRoute scan" then
       local real = freshBuyout(Core.PriceSources(item), "scan")
-      a.mayBid = math.floor(p * 0.95)
+      a.mayBid = Core.ListPrice(p) -- as listed: shown, not counted
       p, a.ahFrom = real and real.p, real
     end
   end
@@ -2424,39 +2409,27 @@ function Core.ItemAdvice(item, enchantSkill, n, needs, opts)
       if isDump(p, m, units, listed) then p, a.dumpSkipped = m, true end
     end
   end
-  if p then a.ah = math.floor(p * 0.95) end
-  -- how many are already listed (SkillRoute's scan): a crowded market means undercutting
-  -- and unsold items, so the AH counts for less when choosing (shown at its real price).
-  -- Not for a version: the count is of all of them.
+  if p then a.ahList = Core.ListPrice(p); a.ah = Core.AfterCut(a.ahList) end
+  -- how many are listed (a version: its own listings; the item's count is of all of them)
   a.listed = version and a.versionListed or not version and ns.Prices and ns.Prices.Listed(item) or nil
-  a.crowded = a.ah and a.listed and a.listed >= math.max(CROWDED_MIN, CROWDED_TIMES * n) or nil
   local dKey, dSkill = Core.DisenchantOf(item)
   if dKey then
     a.deSkill = dSkill
     local loot = Data.disenchant.loot[dKey]
     if loot and enchantSkill and enchantSkill >= (dSkill or 0) then
-      local ev, ok, used = 0, true, nil
+      -- the average return: each result at its listed price (as the tooltip lists them)
+      local ev, ok = 0, true
       for i = 1, #loot, 4 do
-        local mat = loot[i]
-        local mp = freshAH(mat)
+        local mp = freshAH(loot[i])
         if not mp then ok = false; break end
-        local total = n * loot[i + 1] / 100 * (loot[i + 2] + loot[i + 3]) / 2 -- expected units from the batch
-        local need = needs and needs[mat] or 0
-        local own = math.min(total, need)
-        local buyPrice = math.min(mp, (Data.items[mat] and Data.items[mat][3]) or mp)
-        ev = ev + own * buyPrice + (total - own) * mp * 0.95
-        if own > 0 then -- named in the tooltips whenever it changed the value
-          used = used or {}
-          used[#used + 1] = { item = mat, units = math.floor(own + 0.5) }
-        end
+        ev = ev + loot[i + 1] / 100 * (loot[i + 2] + loot[i + 3]) / 2 * Core.ListPrice(mp)
       end
-      if ok then a.de, a.deLoot, a.deUsed = math.floor(ev / n), loot, used end
+      if ok then a.deList = down(ev); a.de, a.deLoot = Core.AfterCut(a.deList), loot end
     end
   end
   local best, bestV = "vendor", a.vendor
   if a.de and a.de > bestV then best, bestV = "de", a.de end
-  local ahV = a.ah and (a.crowded and a.ah * Core.CrowdedShare() or a.ah)
-  a.ahCounted = a.crowded and ahV and math.floor(ahV) or nil -- what a crowded AH counted for
+  local ahV = a.ah
   -- the AH has to beat a vendor's sure money by SELL_MARGIN (10%) or SELL_MIN (1s),
   -- whichever is more; a vendor that pays nothing is no competition
   local beat = bestV
@@ -2464,6 +2437,7 @@ function Core.ItemAdvice(item, enchantSkill, n, needs, opts)
   if ahV and ahV > beat then best, bestV = "ah", ahV
   elseif ahV and ahV > bestV then a.closeToVendor = true end
   a.best, a.bestValue = best, best == "ah" and a.ah or bestV
+  a.bestList = best == "ah" and a.ahList or best == "de" and a.deList or a.vendor -- as shown
   return a
 end
 
@@ -2496,15 +2470,10 @@ function Core.CraftedAdvice(plan)
     end
   end
   local ench = Core.Skills()[333]
-  local needs = {}
-  for k, v in pairs(ench and Core.EnchantingNeeds() or {}) do needs[k] = v end
   local out = {}
   for id in pairs(counts) do
     local n = itemCount(id)
-    local a = Core.ItemAdvice(id, ench and ench.rank, n, needs)
-    if a.best == "de" then -- these results go to Enchanting: later items can't count them again
-      for _, u in ipairs(a.deUsed or {}) do needs[u.item] = math.max(0, (needs[u.item] or 0) - u.units) end
-    end
+    local a = Core.ItemAdvice(id, ench and ench.rank, n)
     if a.ah or a.de then out[#out + 1] = { item = id, count = n, advice = a } end
   end
   table.sort(out, function(x, y) return x.advice.bestValue * x.count > y.advice.bestValue * y.count end)
@@ -2655,7 +2624,6 @@ end
 -- Change notification: coalesce bursts of events into one re-plan.
 local pending = false
 function Core.Changed()
-  needsVersion = needsVersion + 1 -- prices, bags or recipes changed: re-plan Enchanting's needs
   local mini = ns.Mini and ns.Mini.IsShown()
   local tracker = ns.Tracker and (ns.Tracker.Wants() or ns.Tracker.IsShown())
   if pending or not ((ns.UI and ns.UI.IsShown()) or mini or tracker) then return end

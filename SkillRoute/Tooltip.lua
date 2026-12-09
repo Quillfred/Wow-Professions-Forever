@@ -7,7 +7,6 @@ local Core, UI, Data = ns.Core, ns.UI, SkillRouteData
 local TT = {}
 ns.Tooltip = TT
 
-local CUT = 0.95
 -- our total for what you have, labelled as ours: the game's own "Sell Price:" line can be
 -- in the same tooltip
 local SELL = "|cff33ccffSkillRoute|r Sell Price: "
@@ -77,9 +76,10 @@ local function qualityName(item)
 end
 TT._qualityName = qualityName
 
--- Per material: { item, chance, min, max, price (copper each, after the cut, or nil) },
--- the expected value of one disenchant (sum over priced materials), and the names of
--- materials with no fresh price (the value is then a lower bound).
+-- Per material: { item, chance, min, max, price (copper each as listed: the AH price minus
+-- 1c, down to the silver; or nil) }, the average return of one disenchant at those prices
+-- (down to the silver), and the names of materials with no fresh price (the value is then a
+-- lower bound).
 function TT.Value(key)
   local loot = Data.disenchant and Data.disenchant.loot[key]
   if not loot then return nil end
@@ -88,16 +88,23 @@ function TT.Value(key)
     local mat, chance, lo, hi = loot[i], loot[i + 1], loot[i + 2], loot[i + 3]
     local p = Core.AHPrice(mat)
     if p and not Core.AHFresh(mat) then p = nil end
-    local each = p and p * CUT or nil
+    local each = p and Core.ListPrice(p) or nil
     rows[#rows + 1] = { item = mat, chance = chance, min = lo, max = hi, price = each }
     if each then total = total + chance / 100 * (lo + hi) / 2 * each
     else missing[#missing + 1] = UI.ItemName(mat) end
   end
-  return rows, total, missing
+  return rows, total >= 100 and math.floor(total / 100) * 100 or math.floor(total), missing
+end
+
+-- "70g 99s (67g 44s after the 5% cut)": a listed price and what it brings
+local function withCut(listed, after, note)
+  return UI.Money(listed) .. " |cff999999(" .. UI.Money(after) .. " after the 5% cut" .. (note or "") .. ")|r"
 end
 
 -- The lines for one item, as { {left, right, r, g, b}, ... }; nil if it can't be
 -- disenchanted. bound: soulbound (no AH option). link: the hovered item's (its version).
+-- Laid out as: the results at their AH prices, the average return, the best choice, one
+-- "Compared to" line for each other choice there is, and where the AH prices are from.
 function TT.Lines(item, bound, vendorPrice, link, verKey)
   local key, skill, unverified = Core.DisenchantOf(item)
   if not key then
@@ -111,6 +118,7 @@ function TT.Lines(item, bound, vendorPrice, link, verKey)
   -- only a note when it matters: without Enchanting you can't (no skill requirement in Forever)
   lines[#lines + 1] = { "|cff33ccffSkillRoute: disenchants into|r", not ench and "|cffff4040you don't have Enchanting|r" or "" }
   local rows, total, missing = TT.Value(key)
+  local stamps = {}
   for _, r in ipairs(rows) do
     -- left: icon, the name in its quality colour, the chance; right: how many x the price
     local qty = r.min == r.max and tostring(r.min) or ("%d-%d"):format(r.min, r.max)
@@ -120,31 +128,52 @@ function TT.Lines(item, bound, vendorPrice, link, verKey)
                           r.price and ("%s x %s"):format(qty, UI.Money(r.price)) or ("%s x |cff999999no price|r"):format(qty),
                           1, 1, 1 }
   end
-  -- the advice, as on the route: counts what your Enchanting route needs, and soulbound
-  local a = Core.ItemAdvice(item, ench and ench.rank, 1, ench and Core.EnchantingNeeds() or nil,
+  local a = Core.ItemAdvice(item, ench and ench.rank, 1, nil,
                             { bound = bound, vendor = vendorPrice, link = link, verKey = verKey })
-  if a.de then
-    -- the same value "Best" decides on
-    local used = {}
-    for _, u in ipairs(a.deUsed or {}) do used[#used + 1] = UI.ItemName(u.item) end
-    lines[#lines + 1] = { "Disenchanting", "~" .. UI.Money(a.de) }
-    lines[#lines + 1] = { #used > 0
-      and ("|cff999999counts %s at buy price (your Enchanting route needs %s)|r"):format(table.concat(used, ", "),
-        #used == 1 and "it" or "them")
-      or "|cff999999after the AH cut|r", "", wrap = true }
+  -- the average return: what "Best" decides on, at the prices listed above
+  if a.de or #missing == 0 then
+    lines[#lines + 1] = { "Average DE return", "~" .. UI.Money(a.deList or total) }
   elseif #missing == #rows then
-    lines[#lines + 1] = { "Disenchanting", "|cff999999no fresh AH prices: scan the AH|r" }
+    lines[#lines + 1] = { "Average DE return", "|cff999999no fresh AH prices: scan the AH|r" }
   else -- some materials unpriced: what's known, as a lower bound
-    lines[#lines + 1] = { "Disenchanting", ("at least ~%s"):format(UI.Money(total)) .. " |cff999999after the AH cut|r" }
+    lines[#lines + 1] = { "Average DE return", ("at least ~%s"):format(UI.Money(total)) }
     lines[#lines + 1] = { "", "|cff999999no price: " .. table.concat(missing, ", ") .. "|r" }
   end
-  local note = a.best == "ah" and Core.SourceNote(item, link, a)
-  lines[#lines + 1] = { "|cffffd100Best: " .. WORDS[a.best] .. ", " .. UI.Money(a.bestValue) .. "|r"
-    .. (a.best == "ah" and a.vendorUnknown and " |cff9d9d9d(vendor price not loaded yet)|r" or "")
-    .. (note and (" |cff9d9d9d" .. note .. "|r") or ""), "" }
-  -- what it beat (disenchanting is shown above)
-  local compared = UI.Compared(a, item, true)
-  if compared ~= "" then lines[#lines + 1] = { "|cff999999compared: " .. compared .. "|r", "", wrap = true } end
+  local best = "|cffffd100Best: " .. WORDS[a.best] .. ", " .. UI.Money(a.bestList) .. "|r"
+  if a.best ~= "vendor" then best = best .. " " .. "|cff999999(" .. UI.Money(a.bestValue) .. " after the 5% cut)|r" end
+  if a.best == "ah" and a.vendorUnknown then best = best .. " |cff9d9d9d(vendor price not loaded yet)|r" end
+  lines[#lines + 1] = { best, "" }
+  -- the other choices, one line each; none for one there isn't (soulbound: no AH; a vendor
+  -- won't buy it)
+  local function compared(what, text) lines[#lines + 1] = { "|cff999999Compared to " .. what .. ":|r " .. text, "", wrap = true } end
+  for _, other in ipairs({ "ah", "de", "vendor" }) do
+    if other ~= a.best then
+      if other == "ah" and not a.bound then
+        if a.ah then compared("AH listing", withCut(a.ahList, a.ah, a.closeToVendor and "; too close to the vendor's" or nil))
+        elseif a.noVersionPrice then compared("AH listing", "|cff999999no price for this version|r")
+        elseif a.mayBid then compared("AH listing", UI.Money(a.mayBid) .. " |cff999999(may be a bid)|r")
+        else compared("AH listing", "|cff999999no fresh price|r") end
+      elseif other == "de" then
+        if a.de then compared("disenchant", "~" .. withCut(a.deList, a.de))
+        elseif not ench then compared("disenchant", "|cff999999needs Enchanting|r")
+        else compared("disenchant", "|cff999999no fresh prices|r") end
+      elseif other == "vendor" and a.vendor > 0 then
+        compared("vendor", UI.Money(a.vendor))
+      end
+    end
+  end
+  -- where the prices behind the advice are from, and how old (a range when they differ):
+  -- listing wins: the item's; disenchanting wins: its results'; the vendor wins: both
+  if a.best ~= "de" and (a.ah or a.mayBid) and not a.bound then
+    stamps[#stamps + 1] = Core.PriceStamp(item, link, a)
+  end
+  if a.best ~= "ah" then
+    for _, r in ipairs(rows) do
+      if r.price then stamps[#stamps + 1] = Core.PriceStamp(r.item) end
+    end
+  end
+  local via = Core.StampText(stamps)
+  if via then lines[#lines + 1] = { "|cff999999Checked via " .. via .. "|r", "", wrap = true } end
   return lines
 end
 
@@ -175,8 +204,7 @@ function TT.SellLines(item, bound, vendorPrice, link, verKey)
                 { SELL .. UI.Money(vendorPrice * have), "" } } -- what all you have brings, as below
     return t
   end
-  -- prices are each; how many you have in your bags is what you'd sell or list (and what a
-  -- crowded market is measured against)
+  -- prices are each; how many you have in your bags is what you'd sell or list
   a = a or Core.ItemAdvice(item, nil, have, nil, { vendor = live })
   if not a.ah then return nil end
   local each = UI.Money(a.bestValue) .. " each" .. (a.best == "ah" and " after the AH cut" or "")
