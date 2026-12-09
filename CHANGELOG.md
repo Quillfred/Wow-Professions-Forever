@@ -2,9 +2,22 @@
 
 ## 0.38.12 (not released yet)
 
-- **AH prices on gear tooltips are clearer:** when an item's lowest listing is above what
-  it usually sells for, the "compared" line now says the AH figure is the usual price and
-  shows the lowest listing next to it, so it matches what the auction house shows.
+- **A clearer disenchant tooltip:** each result shows its AH price as you'd list it (the
+  lowest listing minus 1 copper, rounded down to the silver), then "Average DE return".
+  The Best line gives that price with what you'd get after the 5% cut in brackets. Under
+  it, one "Compared to" line for each other choice (AH listing, disenchant, vendor), and
+  last, "Checked via" with where the prices came from and how old they are (a range when
+  they differ). The "after the AH cut" and "compared:" lines are gone.
+- **Selling advice uses the price you'd list at:** everywhere SkillRoute chooses between
+  listing, disenchanting and the vendor, AH prices count as the lowest listing minus 1
+  copper, rounded down to the silver, less the 5% cut.
+- **No more "crowded" rule:** how many are listed no longer lowers what a listing counts
+  for. The "Crowded AH listings count for" option and `/sr crowded` are gone.
+- **Your Enchanting route no longer changes the advice:** disenchant results it needs
+  used to count at what you'd pay for them. Every result now counts at its AH price, so
+  the tooltip's numbers always add up.
+- **The route window's "compared" line:** when an item's lowest listing is above what it
+  usually sells for, it says the AH figure is the usual price and shows that listing.
 - **Listed counts for gear are complete:** looking at an item's listings now counts all of
   them, not only the first 100 (a belt with 175 listed showed "100 listed").
 

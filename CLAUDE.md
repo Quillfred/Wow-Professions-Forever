@@ -11,9 +11,11 @@ Remove an item once the owner reports back.
 - 0.38.11's "well above usual" fix (a search no longer becomes the usual price) is covered
   by the smoke test but not seen in game: nothing was well above usual when the owner
   checked. Buying itself (amounts, gold) was checked in game before the release.
-- The sniper's Market() soldPerDay counts expiries and reposts, so the crowded rule
-  doesn't use it. The owner asked the sniper agent for a sales-only speed; use it if it
-  comes.
+- 0.38.12's disenchant tooltip redesign (Average DE return, Compared to lines, Checked
+  via) hasn't been seen in game yet. Pending owner decision: disenchant results don't go
+  through the market-value check yet, so a result whose lowest listing is above its market
+  value is counted too high (Amy's Blanket: Large Glimmering Shard at 1g 14s, its own
+  tooltip 74s).
 
 ## Every change
 - Run `lua5.1 tests/test_planner.lua`, `lua5.1 tests/smoke_wow.lua` and `tools/check_globals.sh`.

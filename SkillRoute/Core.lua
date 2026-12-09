@@ -2342,11 +2342,14 @@ end
 
 -- Prices as the sell advice shows and compares them. down: to a whole silver (under 1s: to
 -- the copper). Listed: the AH price minus 1 copper (undercutting the lowest), then down.
--- After the cut: the 5% off that listed price, then down - so every "after the 5% cut"
--- can be checked against the price beside it.
+-- After the cut: the 5% off that listed price - from 1g up down to the silver, below that to
+-- the copper (a whole silver lost on a 3s item would be a third of it).
 local function down(c) return c >= 100 and math.floor(c / 100) * 100 or math.floor(c) end
 function Core.ListPrice(p) return down(math.max(1, p - 1)) end
-function Core.AfterCut(listed) return down(listed * 0.95) end
+function Core.AfterCut(listed)
+  local c = math.floor(listed * 95 / 100) -- whole numbers: 0.95 itself isn't exact (76900 -> 73054.99...)
+  return c >= 10000 and down(c) or c
+end
 -- What a vendor pays for one: the game's own figure (live) when it gives one (0 = none),
 -- else the data's (the item info isn't loaded yet). 0 for an item with no vendor value:
 -- the game's item info still gives those a sell price (Blinding Powder: 1s 25c), but no
