@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.38.13 (not released yet)
+
+- **Shorter money amounts:** a zero copper is no longer shown, and neither is a zero silver
+  when the copper is zero too, so 97g 48s 0c now reads 97g 48s and 3g 0s 0c reads 3g.
+
 ## 0.38.12
 
 - **A clearer disenchant tooltip:** each result shows its AH price as you'd list it (the

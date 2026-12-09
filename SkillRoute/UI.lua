@@ -37,17 +37,20 @@ local function money(c, resume)
   if not c then return "|cff808080no price|r" .. (resume and ("|cff" .. resume) or "") end
   c = math.floor(c + 0.5)
   local g, s, cp = math.floor(c / 10000), math.floor(c / 100) % 100, c % 100
+  -- Trailing zeros are dropped: no copper when it is 0, no silver when silver and copper
+  -- are both 0 (97g 48s, 12g, 3g 0s 5c). Nothing at all still shows 0c.
   local out = {}
   if g > 0 then out[#out + 1] = g .. COIN.g end
-  if g > 0 or s > 0 then out[#out + 1] = s .. COIN.s end
-  out[#out + 1] = cp .. COIN.c
+  if (g > 0 and cp > 0) or s > 0 then out[#out + 1] = s .. COIN.s end
+  if cp > 0 or #out == 0 then out[#out + 1] = cp .. COIN.c end
   return table.concat(out, " ")
 end
 -- An estimate, shorter: from a gold up, gold and silver only (rounded to the silver).
 local function moneyShort(c)
   if not c or c < 10000 then return money(c) end
   c = math.floor(c / 100 + 0.5) * 100
-  return math.floor(c / 10000) .. COIN.g .. " " .. (math.floor(c / 100) % 100) .. COIN.s
+  local s = math.floor(c / 100) % 100
+  return math.floor(c / 10000) .. COIN.g .. (s > 0 and (" " .. s .. COIN.s) or "")
 end
 local YELLOW = "ffd100"
 -- the cost column (100 wide): from 100g on, gold and silver only, so it stays one line
