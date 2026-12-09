@@ -111,10 +111,17 @@ function UI.Compared(a, item, noDE)
   end
   if a.best ~= "ah" and a.ah and a.ah < a.vendor then note("below vendor") end -- a bid or a dump
   if a.best ~= "ah" and a.closeToVendor then note("too close to vendor") end
-  -- priced at the market value: say so, with the listing it replaced (as the AH shows it)
-  if a.best ~= "ah" and a.capped and a.listing then note("market value, lowest listing " .. money(a.listing)) end
+  if a.best ~= "ah" and a.ah then
+    -- the price as the AH shows it, then first in the brackets what it brings after the 5% cut;
+    -- priced at the market value instead of the lowest listing: say so, with that listing
+    local lead = money(a.ah) .. " after the cut"
+    if a.capped and a.listing then lead = "market value, lowest listing " .. money(a.listing) .. ", " .. lead
+    elseif a.dumpSkipped then lead = "market value, a few far below it skipped, " .. lead end
+    if listed == "" then listed = " (" .. lead .. ")"
+    else listed = listed:gsub("%(", function() return "(" .. lead .. ", " end, 1) end
+  end
   if a.best ~= "ah" then
-    parts[#parts + 1] = a.bound and "soulbound: no AH" or a.ah and ("AH " .. money(a.ah) .. listed)
+    parts[#parts + 1] = a.bound and "soulbound: no AH" or a.ah and ("AH " .. money(a.ahGross or a.ah) .. listed)
       or a.noVersionPrice and "AH: no price for this version"
       or a.mayBid and ("lowest listing " .. money(a.mayBid) .. " (may be a bid)") or "AH: no fresh price"
   end

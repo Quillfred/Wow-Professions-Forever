@@ -2,9 +2,11 @@
 
 ## 0.38.12 (not released yet)
 
-- **AH prices on gear tooltips are clearer:** when an item's lowest listing is above what
-  it usually sells for, the "compared" line now says the AH figure is the usual price and
-  shows the lowest listing next to it, so it matches what the auction house shows.
+- **The AH price on tooltips is the one the auction house shows:** the "compared" line
+  shows the listing price, with what it brings after the 5% cut in brackets ("AH 70g 99s
+  (67g 44s after the cut, 19 listed)"). When the lowest listing is above what the item
+  usually sells for, it says the price is the usual one and shows that listing next to it.
+  A listing that may be a bid is also shown at its listed price.
 - **Listed counts for gear are complete:** looking at an item's listings now counts all of
   them, not only the first 100 (a belt with 175 listed showed "100 listed").
 
