@@ -3709,18 +3709,19 @@ do
   _G.GetItemInfo = function() return "Raptor Flesh", nil, 1, nil, nil, nil, nil, nil, nil, nil, 87, nil, nil, bind end
   local plain = coins
   -- 87c each at a vendor, 3s 25c on the AH (listed at 3s: 2s 85c after the cut); 11 in your bags
+  local function sellLine(ls) for _, x in ipairs(ls) do if plain(x[1]):find("^SkillRoute Sell Price: ") then return plain(x[1]) end end end
   local l = TT.SellLines(12184, false, 87)
-  assert(l and plain(l[1][1]):find("SkillRoute: list it on the AH, 2s 85c each after the AH cut", 1, true) == 1,
-    tostring(l and plain(l[1][1]))) -- then where the price is from (tested below)
-  assert(plain(l[2][1]) == "SkillRoute Sell Price: 31s 35c", "the total for what you have: " .. plain(l[2][1]))
-  assert(#l == 2, "just those two lines")
+  assert(l and plain(l[1][1]) == "SkillRoute: list it on the AH, 3s 0c (2s 85c after the 5% cut)", tostring(l and plain(l[1][1])))
+  assert(plain(l[2][1]) == "Compared to vendor: 87c", "the other choice: " .. plain(l[2][1]))
+  assert(plain(l[3][1]) == "SkillRoute Sell Price: 31s 35c", "the total for what you have: " .. plain(l[3][1]))
+  assert(#l == 3 or plain(l[4][1]):find("^Checked via "), "then only where the price is from, last")
   ahp = 60 -- listed at 59c: 56c after the cut: the vendor pays more
   l = TT.SellLines(12184, false, 87)
-  assert(plain(l[1][1]) == "SkillRoute: sell it to a vendor, 87c each" and plain(l[2][1]) == "SkillRoute Sell Price: 9s 57c",
-    "the game's own figure for your 11: " .. plain(l[2][1]))
+  assert(plain(l[1][1]) == "SkillRoute: sell it to a vendor, 87c each" and plain(l[2][1]) == "Compared to AH listing: 59c (56c after the 5% cut)"
+    and sellLine(l) == "SkillRoute Sell Price: 9s 57c", "the game's own figure for your 11: " .. tostring(sellLine(l)))
   Core.InBags = function() return 1 end
   l = TT.SellLines(12184, false, 87)
-  assert(plain(l[2][1]) == "SkillRoute Sell Price: 87c", "just one: its own price")
+  assert(sellLine(l) == "SkillRoute Sell Price: 87c", "just one: its own price")
   Core.InBags = function() return 11 end
   assert(TT.SellLines(12184, true, 87) == nil, "soulbound: nothing")
   bind = 1; assert(TT.SellLines(12184, false, 87) == nil, "bind on pickup: nothing"); bind = 4
@@ -3732,6 +3733,7 @@ do
   Core.AHFresh, ahp = function() return true end, 120
   l = TT.SellLines(5530, false, 125)
   assert(l and plain(l[1][1]):find("list it on the AH", 1, true), "Blinding Powder: not to a vendor: " .. tostring(l and plain(l[1][1])))
+  for _, x in ipairs(l) do assert(not plain(x[1]):find("Compared to vendor", 1, true), "a vendor won't buy it: no vendor line") end
   assert(Core.ItemAdvice(5530, nil, 1, nil, { vendor = 125 }).vendor == 0, "no vendor value: worth 0 at a vendor")
   Core.AHFresh = function() return false end
   assert(TT.SellLines(5530, false, 125) == nil, "and no AH price: no advice at all")
@@ -3756,7 +3758,7 @@ do
   local unknown = 990001
   assert(not SkillRouteData.items[unknown], "an item the data hasn't")
   l = TT.SellLines(unknown, false, nil)
-  assert(l and plain(l[1][1]):find("list it on the AH, 2s 85c each after the AH cut (vendor price not loaded yet)", 1, true),
+  assert(l and plain(l[1][1]):find("list it on the AH, 3s 0c (2s 85c after the 5% cut) (vendor price not loaded yet)", 1, true),
     "unknown vendor price: said so: " .. tostring(l and plain(l[1][1])))
   l = TT.SellLines(unknown, false, 50)
   assert(not plain(l[1][1]):find("not loaded", 1, true), "known (50c): no note")
@@ -4219,7 +4221,7 @@ do
   -- the tooltip line carries it
   scan({ [X] = 5000 })
   local l = TT and TT.SellLines(X, false, 400) or ns.Tooltip.SellLines(X, false, 400)
-  assert(coins(l[1][1]):find("after the AH cut (SkillRoute scan, 4 min ago)", 1, true), coins(l[1][1]))
+  assert(coins(l[#l][1]) == "Checked via SkillRoute scan, 4 min ago", "last line: " .. coins(l[#l][1]))
   -- 4. a blueprint priced only by the full scan's browse row: shown, not counted
   local items, _, _, mayBid = P._tally({ { itemKey = { itemID = BP }, minPrice = 30000, totalQuantity = 1 },
                                          { itemKey = { itemID = X }, minPrice = 5000, totalQuantity = 20 } })

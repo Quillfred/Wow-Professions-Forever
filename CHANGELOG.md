@@ -8,6 +8,9 @@
   it, one "Compared to" line for each other choice (AH listing, disenchant, vendor), and
   last, "Checked via" with where the prices came from and how old they are (a range when
   they differ). The "after the AH cut" and "compared:" lines are gone.
+- **A narrower selling tooltip** for items that don't disenchant: "list it on the AH, 1g
+  45s (1g 37s after the 5% cut)", a "Compared to" line for the other choice when there is
+  one, the Sell Price total, and "Checked via" last, as on the disenchant tooltip.
 - **Selling advice uses the price you'd list at:** everywhere SkillRoute chooses between
   listing, disenchanting and the vendor, AH prices count as the lowest listing minus 1
   copper, rounded down to the silver, less the 5% cut.

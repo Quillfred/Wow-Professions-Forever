@@ -207,15 +207,24 @@ function TT.SellLines(item, bound, vendorPrice, link, verKey)
   -- prices are each; how many you have in your bags is what you'd sell or list
   a = a or Core.ItemAdvice(item, nil, have, nil, { vendor = live })
   if not a.ah then return nil end
-  local each = UI.Money(a.bestValue) .. " each" .. (a.best == "ah" and " after the AH cut" or "")
-    .. (a.best == "ah" and a.vendorUnknown and " |cff9d9d9d(vendor price not loaded yet)|r" or "")
-  local note = a.best == "ah" and Core.SourceNote(item, link, a)
-  if note then each = each .. " |cff9d9d9d" .. note .. "|r" end
-  -- then what all you have brings, laid out like the game's own "Sell Price:" line, named as ours
-  return {
-    { "|cff33ccffSkillRoute:|r |cffffd100" .. (a.best == "ah" and "list it on the AH" or "sell it to a vendor") .. ", " .. each .. "|r", "" },
-    { SELL .. UI.Money(a.bestValue * have), "" },
-  }
+  -- the advice (the price as you'd list it, what it brings after the cut), the other choice,
+  -- what all you have brings (laid out like the game's own "Sell Price:" line, named as
+  -- ours), and last where the AH price is from, as on the disenchant tooltip
+  local t
+  if a.best == "ah" then
+    t = { { "|cff33ccffSkillRoute:|r |cffffd100list it on the AH, " .. UI.Money(a.ahList) .. "|r "
+            .. "|cff999999(" .. UI.Money(a.ah) .. " after the 5% cut)|r"
+            .. (a.vendorUnknown and " |cff9d9d9d(vendor price not loaded yet)|r" or ""), "" } }
+    if a.vendor > 0 then t[#t + 1] = { "|cff999999Compared to vendor:|r " .. UI.Money(a.vendor), "" } end
+  else
+    t = { { "|cff33ccffSkillRoute:|r |cffffd100sell it to a vendor, " .. UI.Money(a.vendor) .. " each|r", "" },
+          { "|cff999999Compared to AH listing:|r " .. UI.Money(a.ahList) .. " |cff999999(" .. UI.Money(a.ah)
+            .. " after the 5% cut" .. (a.closeToVendor and "; too close to the vendor's" or "") .. ")|r", "", wrap = true } }
+  end
+  t[#t + 1] = { SELL .. UI.Money(a.bestValue * have), "" }
+  local via = Core.StampText({ Core.PriceStamp(item, link, a) })
+  if via then t[#t + 1] = { "|cff999999Checked via " .. via .. "|r", "", wrap = true } end
+  return t
 end
 
 -- A Waylaid Crate: the cheapest way to fill it at today's prices, what you already have,
