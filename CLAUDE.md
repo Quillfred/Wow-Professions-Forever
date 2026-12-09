@@ -11,9 +11,6 @@ Remove an item once the owner reports back.
 - 0.38.11's "well above usual" fix (a search no longer becomes the usual price) is covered
   by the smoke test but not seen in game: nothing was well above usual when the owner
   checked. Buying itself (amounts, gold) was checked in game before the release.
-- 0.38.12's market-value cap is for one-per-auction items only (the shard fix). Seen in
-  game on Amy's Blanket's shard line, not yet on the shard's own tooltip. The 0.38.11
-  release still caps stackables (shards said "list at 74s").
 
 ## Every change
 - Run `lua5.1 tests/test_planner.lua`, `lua5.1 tests/smoke_wow.lua` and `tools/check_globals.sh`.
