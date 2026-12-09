@@ -2586,6 +2586,9 @@ do
   for _, l in ipairs(lines) do text[#text + 1] = (l[1] or "") .. " | " .. (l[2] or "") end
   local joined = table.concat(text, "\n")
   assert(joined:find("at least", 1, true) and joined:find("no price:", 1, true) and joined:find("Best:", 1, true), joined)
+  -- each material at its price as the AH shows it (9s), not after the cut (8s 55c); the total is after the cut
+  assert(rows[1].listed == 900 and rows[1].price == 855, "listed and after-cut prices kept apart")
+  assert(coins(joined):find("1-2 x 9s 0c", 1, true) and not coins(joined):find("8s 55c", 1, true), coins(joined))
   -- material names in their quality colour; chance by the name, amount x price on the right
   local savedCI2 = _G.C_Item
   _G.C_Item = setmetatable({ GetItemInfo = function(id) if id == 11135 then return "Greater Mystic Essence", "l", 2 end

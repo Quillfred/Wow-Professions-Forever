@@ -7,6 +7,9 @@
   (67g 44s after the cut, 19 listed)"). When the lowest listing is above what the item
   usually sells for, it says the price is the usual one and shows that listing next to it.
   A listing that may be a bid is also shown at its listed price.
+- **Disenchant results at their AH price:** each material on a tooltip ("Nexus Crystal
+  1-2 x ...") now shows the price the auction house shows, not that price less the 5%
+  cut. The Disenchanting total below them is still after the cut, as it says.
 - **Listed counts for gear are complete:** looking at an item's listings now counts all of
   them, not only the first 100 (a belt with 175 listed showed "100 listed").
 
