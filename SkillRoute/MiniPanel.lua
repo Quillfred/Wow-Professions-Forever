@@ -109,6 +109,13 @@ function Mini.MatTag(item, have, need, plan)
       local n = Core.InMail(mr.r[i])
       if n > 0 then return (" |cff33ccff%d %s in the mail|r"):format(n, UI.ItemName(mr.r[i])), true end
     end
+    -- what it's made from is in your bags: make it first (that's why nothing is left to buy)
+    local can = math.huge
+    for i = 1, #mr.r, 2 do can = math.min(can, math.floor(Core.InBags(mr.r[i]) / mr.r[i + 1])) end
+    can = can * (mr.outN or 1)
+    if can >= 1 and can < math.huge then
+      return (" |cff40bf40make %d from your %s|r"):format(math.min(need - have, can), UI.ItemName(mr.r[1])), true
+    end
   end
   local it = Data.items[item]
   if it and it[3] then return Core.FromVendor(item) and " |cff999999vendor|r" or " |cff999999AH: cheaper|r" end

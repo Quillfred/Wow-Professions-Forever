@@ -2817,6 +2817,18 @@ do
     "bolts short, silk bought: " .. tag)
   assert(ns.Mini.MatTag(bolt, 5, 5, plan) == "", "enough bolts: no tag")
   assert(not ns.Mini.MatTag(bolt, 0, 5):find(UI.ItemName(raw), 1, true), "no plan: own mail only")
+  -- what it's made from is in your bags (nothing left to buy): the row says to make it
+  Core.Char().mail.items[raw] = nil -- collected
+  local per, savedIB = Data.professions[197].recipes[boltSpell].r[2], Core.InBags
+  local function plain(t) return (t:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")) end
+  Core.InBags = function(it) return it == raw and per * 9 or 0 end -- enough for 9 bolts
+  tag, long = ns.Mini.MatTag(bolt, 1, 6, plan)
+  assert(long and plain(tag) == " make 5 from your " .. UI.ItemName(raw), "bolts short, the cloth in your bags: " .. plain(tag))
+  Core.InBags = function(it) return it == raw and per * 2 or 0 end -- only enough for 2
+  assert(plain(ns.Mini.MatTag(bolt, 1, 6, plan)) == " make 2 from your " .. UI.ItemName(raw), "only as many as you can make")
+  Core.InBags = function(it) return it == raw and per - 1 or 0 end -- not enough for one
+  assert(not ns.Mini.MatTag(bolt, 1, 6, plan):find("make", 1, true), "not enough for one bolt: no make tag")
+  Core.InBags = savedIB
   print("crafted materials: the mail tag names what they're made from")
   -- the step you're on is saved for the next plan, and a bad saved entry is ignored
   do

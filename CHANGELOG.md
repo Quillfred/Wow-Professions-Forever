@@ -4,6 +4,10 @@
 
 - **Shorter money amounts:** a zero copper is no longer shown, and neither is a zero silver
   when the copper is zero too, so 97g 48s 0c now reads 97g 48s and 3g 0s 0c reads 3g.
+- **Make it first:** when a step is short of a material the route crafts (bolts, bars) and
+  what it's made from is already in your bags, the material's row now says so, for example
+  "make 5 from your Runecloth". Before, the row just showed red with no buy line, because
+  there was nothing to buy.
 
 ## 0.38.12
 
