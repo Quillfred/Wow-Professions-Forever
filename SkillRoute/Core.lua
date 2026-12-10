@@ -2149,16 +2149,19 @@ function Core.PriceSources(item, link, vkey)
 end
 -- The AH addon's 14-day market value, as a source (/sr price shows its basis).
 function Core.AddMarket(out, add, itemOrLink)
-  local v, days, rate, trusted, resale = ns.Prices.SniperMarket(itemOrLink)
+  local v, days, rate, trusted, resale, source = ns.Prices.SniperMarket(itemOrLink)
   if not v then return end
+  local imported = source == "umbral" -- days listed of 30, sales across the region
   local basis = {}
-  if days then basis[#basis + 1] = ("%d days of data"):format(days) end
-  if rate then basis[#basis + 1] = (rate >= 10 and "%d sold a day" or "%.1f sold a day"):format(rate >= 10 and math.floor(rate + 0.5) or rate) end
+  if days then basis[#basis + 1] = (imported and "listed %d of 30 days" or "%d days of data"):format(days) end
+  if rate then basis[#basis + 1] = (rate >= 10 and "%d sold a day" or "%.1f sold a day"):format(rate >= 10 and math.floor(rate + 0.5) or rate)
+    .. (imported and " across the region" or "") end
   basis[#basis + 1] = trusted and "trusted" or "early"
-  add("sniperMarket", "market value", "AH addon (sniping), 14-day market value (" .. table.concat(basis, ", ") .. ")",
-      v, nil, nil, false, true)
+  add("sniperMarket", "market value", "AH addon (sniping), " .. (imported and "imported market value" or "14-day market value")
+      .. " (" .. table.concat(basis, ", ") .. ")", v, nil, nil, false, true)
   if resale and resale < v then
-    add("sniperResale", "market value", "AH addon (sniping), what units sold for", resale, nil, nil, false, true)
+    add("sniperResale", "market value", "AH addon (sniping), what units sold for"
+        .. (source == "own+umbral" and " (or the imported market value, if lower)" or ""), resale, nil, nil, false, true)
   end
 end
 -- What one more listed would fetch, by the market: the AH addon's resale value when it's

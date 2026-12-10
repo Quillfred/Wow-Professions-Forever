@@ -404,6 +404,18 @@ local function build()
     function() return math.floor((S().craftValue or 0) / 100) end, function(v) Options.Set("craftValue", v * 100) end,
     { ends = { "Cheapest materials", "Fewest crafts" }, example = Options.FewerExample })
 
+  do -- imported market data (only the owner has it): its credit, here only, only when loaded
+    local credit = pg:CreateFontString(nil, "OVERLAY", "GameFontDisableSmall")
+    credit:SetPoint("TOPLEFT", 20, y - 6); credit:SetWidth(WIDTH); credit:SetJustifyH("LEFT")
+    refreshers[#refreshers + 1] = function()
+      local old = ns.Prices and ns.Prices.MarketDataOld()
+      if old == nil then credit:SetText(""); credit:Hide(); return end
+      credit:SetText("Market data by Umbral Market (umbralmarket.com/forever)"
+        .. (old and ". Over 3 days old, so not used." or ""))
+      credit:Show()
+    end
+    y = y - 34
+  end
   local y2 = y
   local page3 = newPage()
   pg = page3 -- and these on Map

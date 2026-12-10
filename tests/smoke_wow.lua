@@ -3811,7 +3811,7 @@ end
 
 do
   local BANNED = { "wowhead", "auctionator", "tsm", "tradeskillmaster", "syndicator", "datastore", "tomtom",
-                   "gathermate", "allthethings", "cmangos", "wago" }
+                   "gathermate", "allthethings", "cmangos", "wago", "umbral", "umbralmarket" }
   -- hover everything that has a tooltip: the Tailoring route (shopping list, steps), then Mining
   local function hoverAll()
     for _, f in ipairs(frames) do
@@ -4363,6 +4363,39 @@ do
   rep = coins(table.concat(UI.PriceReport(X), "\n"))
   _G.C_Item = savedCI
   assert(rep:find("(the AH's 4s 75c isn't 10% or 1s more than the vendor's)", 1, true) and not rep:find("crowded", 1, true), rep)
+  -- API version 4: where the market value came from. Imported market data (made-up numbers):
+  -- days listed of 30 and sales across the region, never trusted; named nowhere but options
+  _G.ForeverSniperAPI = { version = 4, Price = function(id) if id == X then return 12000, T - 120, 1 end end,
+    Market = function(x) if x == X then return 10000, 12, 3, false, T, nil, "umbral" end end }
+  rep = coins(table.concat(UI.PriceReport(X), "\n"))
+  assert(rep:find("AH addon (sniping), imported market value (listed 12 of 30 days, 3.0 sold a day across the region, early): 1g", 1, true)
+    and not rep:lower():find("umbral", 1, true), "imported market value, not named: " .. rep)
+  a = advise()
+  assert(a.capped and a.market == 10000, "an imported market value caps a listing above it too")
+  _G.ForeverSniperAPI.Market = function(x) if x == X then return 10000, 3, 3, true, T, 9000, "own+umbral" end end
+  rep = coins(table.concat(UI.PriceReport(X), "\n"))
+  assert(rep:find("AH addon (sniping), 14-day market value (3 days of data, 3.0 sold a day, trusted): 1g", 1, true)
+    and rep:find("what units sold for (or the imported market value, if lower): 90s", 1, true), "own+umbral: " .. rep)
+  _G.ForeverSniperAPI.Market = function(x) if x == X then return 10000, 9, 3, true, T, 9000, "bogus" end end
+  assert(select(6, P.SniperMarket(X)) == "own", "an unknown source counts as its own")
+  -- the options panel: the imported data's credit only when it's loaded, and when it's old
+  local function credit()
+    if ns.Options.IsShown() then ns.Options.Toggle() end
+    ns.Options.Toggle()
+    for _, t in ipairs(texts) do
+      local v = rawget(t, "text")
+      if type(v) == "string" and v:find("Umbral", 1, true) then return t:IsShown() and v or nil end
+    end
+  end
+  assert(credit() == nil, "no imported data: no credit")
+  _G.ForeverMarketData = { version = 1, snapshot = time() - 3600 }
+  assert(credit() == "Market data by Umbral Market (umbralmarket.com/forever)", "loaded: the credit: " .. tostring(credit()))
+  _G.ForeverMarketData.snapshot = time() - 4 * 86400
+  assert(credit() == "Market data by Umbral Market (umbralmarket.com/forever). Over 3 days old, so not used.", "old: " .. tostring(credit()))
+  _G.ForeverMarketData = nil
+  assert(credit() == nil, "unloaded again: gone")
+  ns.Options.Toggle()
+  assert(not ns.Options.IsShown(), "options closed again")
   PB.items, PB.t, PB.seen, PB.depth, PB.versions, PB.listed, PB.mayBid, _G.ForeverSniperAPI, _G.Auctionator, _G.TSM_API,
     Core.Skills = unpack(saved, 1, 11)
   _G.C_Item = savedCI

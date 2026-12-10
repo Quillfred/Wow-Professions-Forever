@@ -223,15 +223,29 @@ end
 
 -- version 3 and later: the 14-day market value of an item, or of one version by its link
 -- (only that version's own history): value, days of history, units sold a day (nil:
--- unknown), trusted (it would resell on it), the value a resale is judged at (when trusted).
--- nil: no history, or anything that isn't a sane answer.
+-- unknown), trusted (it would resell on it), the value a resale is judged at (when trusted),
+-- and (version 4) where it came from: "own" (its scans), "own+umbral" (its own history,
+-- still warming up: the resale value may be capped by imported market data) or "umbral"
+-- (imported market data only: days listed of 30, sold a day across the region, never
+-- trusted). nil: no history, or anything that isn't a sane answer.
 local function sane(x) return type(x) == "number" and x == x and x > 0 and x ~= math.huge end
 function Prices.SniperMarket(itemOrLink)
   if not (Prices.SniperOn() and ForeverSniperAPI.version >= 3 and type(ForeverSniperAPI.Market) == "function") then return nil end
-  local ok, value, days, rate, trusted, _, resale = pcall(ForeverSniperAPI.Market, itemOrLink)
+  local ok, value, days, rate, trusted, _, resale, source = pcall(ForeverSniperAPI.Market, itemOrLink)
   if not ok or not sane(value) then return nil end
+  if source ~= "own+umbral" and source ~= "umbral" then source = "own" end -- v3: its own
   return math.floor(value + 0.5), sane(days) and days or nil, sane(rate) and rate or nil, trusted == true,
-    trusted == true and sane(resale) and math.floor(resale + 0.5) or nil
+    trusted == true and sane(resale) and math.floor(resale + 0.5) or nil, source
+end
+
+-- Imported market data (a local data addon only the owner has; read through the AH addon).
+-- Its credit shows in the options panel only. nil: not loaded; else whether it's over the
+-- AH addon's 3 days, when it stops being used.
+function Prices.MarketDataOld()
+  local d = rawget(_G, "ForeverMarketData")
+  if type(d) ~= "table" then return nil end
+  local t = d.snapshot
+  return type(t) == "number" and t == t and now() - t > 3 * 86400
 end
 
 -- Does the item come in random-suffix versions? Then a price by its id is the cheapest
