@@ -8,6 +8,8 @@
   what it's made from is already in your bags, the material's row now says so, for example
   "make 5 from your Runecloth". Before, the row just showed red with no buy line, because
   there was nothing to buy.
+- **Nexus Crystal:** disenchanting epic gear now always counts 1 Nexus Crystal. Gear of item
+  level 61 and up showed 1-2, which made its disenchant value look higher than it is.
 
 ## 0.38.12
 

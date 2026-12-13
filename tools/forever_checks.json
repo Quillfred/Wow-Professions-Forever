@@ -228,6 +228,40 @@
      ]
     ],
     "no shard in 31,981 disenchants"
+   ],
+   [
+    [
+     2,
+     4,
+     61,
+     99
+    ],
+    [
+     [
+      20725,
+      100,
+      1,
+      1
+     ]
+    ],
+    "never more than 1 Nexus Crystal per disenchant (widely reported; Classic's table said 1-2)"
+   ],
+   [
+    [
+     4,
+     4,
+     61,
+     99
+    ],
+    [
+     [
+      20725,
+      100,
+      1,
+      1
+     ]
+    ],
+    "never more than 1 Nexus Crystal per disenchant (widely reported; Classic's table said 1-2)"
    ]
   ]
  },

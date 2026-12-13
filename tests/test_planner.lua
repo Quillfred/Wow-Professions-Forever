@@ -316,6 +316,17 @@ do
   local found = false
   for item, v in pairs(D.disenchant.of) do if v[1] == 13256 then found = true end end
   check(found and D.disenchant.loot[13256][1] == 16204, "green armor 56-60: Forever-observed disenchant (no shard)")
+  -- a disenchant never gives more than 1 Nexus Crystal (Classic's table said 1-2 for item level 61+)
+  local nexus = 0
+  for key, loot in pairs(D.disenchant.loot) do
+    for k = 1, #loot, 4 do
+      if loot[k] == 20725 then
+        nexus = nexus + 1
+        check(loot[k + 2] == 1 and loot[k + 3] == 1, "Nexus Crystal is always 1, loot " .. key .. ": " .. loot[k + 2] .. "-" .. loot[k + 3])
+      end
+    end
+  end
+  check(nexus >= 2, "Nexus Crystal brackets found: " .. nexus)
 end
 
 -- every step in every profession: its tools are owned or acquired by the plan, in time
