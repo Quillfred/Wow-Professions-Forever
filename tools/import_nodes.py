@@ -28,6 +28,11 @@ UA = {"User-Agent": "Mozilla/5.0"}
 # Forever models of a node that are the same node in game (same ore, same skill): their
 # spots count as that node's. Checked in game: the Amber chunks in Teldrassil are Copper Veins.
 SAME_NODE = {"Chunk of Amber": "Copper Vein", "Large Chunk of Amber": "Copper Vein"}
+# Capital cities (zone maps of their own): nothing grows or is mined there. Wowhead lists a
+# few Peacebloom, Silverleaf, Earthroot, Mageroyal and Copper spots on these maps (sightings
+# recorded against the city's map); the owner confirmed none spawn in the cities. Left out.
+CAPITALS = {1453: "Stormwind City", 1454: "Orgrimmar", 1455: "Ironforge", 1456: "Thunder Bluff",
+            1457: "Darnassus", 1458: "Undercity"}
 
 
 def merged_rows(per_node, reqs):
@@ -70,6 +75,8 @@ def from_points(cache, build):
         for name in pts["lines"][line]:
             zones = per_node.setdefault(name, {})
             for m, packed in pts["points"][name].items():
+                if int(m) in CAPITALS:
+                    continue
                 z = uimap[int(m)]["Name_lang"]
                 zones[z] = zones.get(z, 0) + len(packed) // 6
         gather[line] = merged_rows(per_node, reqs)
@@ -90,7 +97,7 @@ def main():
     zone_map = {}  # area -> its zone map (UiMap type 3: an outdoor zone)
     for r in csv.DictReader(open(tbl("UiMapAssignment"), encoding="utf-8")):
         a, m = int(r["AreaID"]), int(r["UiMapID"])
-        if a and m in uimap and uimap[m]["Type"] == "3":
+        if a and m in uimap and uimap[m]["Type"] == "3" and m not in CAPITALS:
             zone_map.setdefault(a, m)
 
     nodes, best_id, skipped = {}, {}, {}
@@ -149,7 +156,7 @@ def main():
     total = sum(len(v["pts"]) for nd in nodes.values() for v in nd["maps"].values())
     print(f"{len(nodes)} nodes, {total} spots in {len({m for nd in nodes.values() for m in nd['maps']})} zones"
           f" -> tools/gather.json, tools/node_points.json"
-          + (f"; left out (not an outdoor zone): {skipped}" if skipped else ""))
+          + (f"; left out (not an outdoor zone, or a capital city): {skipped}" if skipped else ""))
 
 
 if __name__ == "__main__":

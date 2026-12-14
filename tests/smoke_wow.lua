@@ -3821,6 +3821,26 @@ do
   Core.StepShopping, Core.Price = savedSS, savedPrice
 end
 
+-- no gathering spots in the capital cities (nothing grows or is mined there), nor in their zone counts
+do
+  local CAPITALS = { [1453] = "Stormwind City", [1454] = "Orgrimmar", [1455] = "Ironforge", [1456] = "Thunder Bluff",
+                     [1457] = "Darnassus", [1458] = "Undercity" }
+  local n = 0
+  for name, maps in pairs(ns.NodeSpots.spots) do
+    n = n + 1
+    for m in pairs(maps) do assert(not CAPITALS[m], name .. " has spots in " .. tostring(CAPITALS[m])) end
+  end
+  assert(n > 50, "node spots loaded: " .. n)
+  local names = {}
+  for _, c in pairs(CAPITALS) do names[c] = true end
+  for line, rows in pairs(Data.gather or {}) do
+    for _, row in ipairs(rows) do
+      for i = 1, #(row[3] or {}), 2 do assert(not names[row[3][i]], row[1] .. " counted in " .. tostring(row[3][i])) end
+    end
+  end
+  print("capital cities: no gathering spots")
+end
+
 do
   local BANNED = { "wowhead", "auctionator", "tsm", "tradeskillmaster", "syndicator", "datastore", "tomtom",
                    "gathermate", "allthethings", "cmangos", "wago", "umbral", "umbralmarket" }

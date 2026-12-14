@@ -10,6 +10,9 @@
   there was nothing to buy.
 - **Nexus Crystal:** disenchanting epic gear now always counts 1 Nexus Crystal. Gear of item
   level 61 and up showed 1-2, which made its disenchant value look higher than it is.
+- **No herb or ore spots in capital cities:** the map and minimap no longer mark spots inside
+  Orgrimmar, Stormwind, Ironforge, Thunder Bluff, Darnassus or Undercity, where nothing
+  grows or is mined. Spots you found yourself still show.
 
 ## 0.38.12
 
