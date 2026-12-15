@@ -48,8 +48,10 @@ How to write the entry:
   `.db2cache/`, or Blizzard art or fonts.
 - The commit message is one plain subject line about the change, then the session's
   attribution lines.
-- Run `git push origin main`, then confirm with `git ls-remote origin refs/heads/main`,
-  which must equal `git rev-parse HEAD`. The remote's "moved" notice is harmless.
+- Commit on a `claude/skillroute-<topic>` branch (never on `main`) and push that branch.
+- Open a pull request to `main`, then squash-merge it:
+  `gh api -X PUT repos/Quillfred/Wow-Professions-Forever/pulls/N/merge -f merge_method=squash`
+  (the reply must say `"merged": true`). Delete the branch, then `git checkout main && git pull`.
 - Don't use `git stash`.
 
 ## 4. The zip

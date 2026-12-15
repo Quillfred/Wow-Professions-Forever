@@ -32,7 +32,8 @@ Remove an item once the owner reports back.
 
 ## Every change
 - Run `lua5.1 tests/test_planner.lua`, `lua5.1 tests/smoke_wow.lua` and `tools/check_globals.sh`.
-- Commit and push, then send a test build with `tools/devzip.sh <scratchpad>`. It is named
+- Commit on a `claude/skillroute-<topic>` branch, open a pull request to `main`,
+  squash-merge it yourself once the checks pass and delete the branch (never push straight to `main`); then send a test build with `tools/devzip.sh <scratchpad>`. It is named
   `<next version>-dev.N`.
 - Add each change to the top `## <next> (not released yet)` section of CHANGELOG.md. Never
   add it to a section that has already been released. This section is the list of what is
@@ -66,7 +67,7 @@ suggest releasing it unprompted, and list what's in it.
 ## Releasing
 - Bump `## Version` in SkillRoute/SkillRoute.toc and rename the changelog heading to the
   version.
-- Run all checks, commit and push.
+- Run all checks, then land the release commit through a pull request to `main` like any change.
 - Dispatch the release:
   `gh api -X POST repos/Quillfred/Wow-Professions-Forever/actions/workflows/release.yml/dispatches -f ref=main -f 'inputs[tag]=vX.Y.Z'`
 - Monitor the run through the API, then report the result and the time per step.
