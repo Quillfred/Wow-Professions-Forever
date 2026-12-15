@@ -72,7 +72,7 @@ Follow CLAUDE.md's "Every change":
   the section if the top one is already released. Describe what players will notice, for
   example "Updated for Forever build 1.60.1.NNNNN: 4 new recipes ..., the Stormwind
   trainer moved ...". Don't just say "data refreshed".
-- Commit, push, then send a dev zip made with `tools/devzip.sh` to the owner.
+- Commit and merge through a pull request, as in the `dev-build` skill, then send a dev zip made with `tools/devzip.sh` to the owner.
 - A data change that would otherwise make routes wrong (a missing step, a wrong trainer,
   a recipe that can't be learned) is a hotfix under CLAUDE.md's release rules. Suggest
   releasing it the same day.

@@ -43,11 +43,13 @@ Use the version from the changelog heading as `X.Y.Z`.
    - `tools/check_globals.sh` must show `globals OK`
 4. Make sure the tag doesn't already exist:
    `git ls-remote --tags origin vX.Y.Z` must print nothing.
-5. Commit only the TOC and CHANGELOG.md, with the message `Release X.Y.Z` and the
-   session's attribution lines. Push to main.
-6. Confirm the push landed with `git ls-remote origin refs/heads/main`, which must equal
-   `git rev-parse HEAD`. The remote URL sometimes reverts to the old lowercase name, but
-   the redirect still works.
+5. Commit only the TOC and CHANGELOG.md on a `claude/skillroute-release-X.Y.Z` branch, with
+   the message `Release X.Y.Z` and the session's attribution lines. Push the branch, open a
+   pull request to `main` and squash-merge it (the reply must say `"merged": true`), then
+   delete the branch.
+6. Confirm it landed: after `git fetch origin main`,
+   `git show origin/main:SkillRoute/SkillRoute.toc` must show `## Version: X.Y.Z`. The remote
+   URL sometimes reverts to the old lowercase name, but the redirect still works.
 
 ## 3. Dispatch and monitor
 
