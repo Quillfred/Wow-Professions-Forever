@@ -11,6 +11,24 @@ Remove an item once the owner reports back.
 - 0.38.11's "well above usual" fix (a search no longer becomes the usual price) is covered
   by the smoke test but not seen in game: nothing was well above usual when the owner
   checked. Buying itself (amounts, gold) was checked in game before the release.
+- 0.38.13, released without an in-game check (none touches buying): the "make 5 from your
+  Runecloth" row, 1 Nexus Crystal on epic gear, no gathering spots in capital cities, the
+  Umbral credit in options (owner-only data addon ForeverMarketData), and the waypoint API.
+- The waypoint API (SkillRoute/API.lua) is for Forever Sniper's new vendor-name tool; the
+  spec was sent to the Forever Sniper session. SkillRouteAPI.version must stay 1: Forever
+  Sniper accepts only version 1, so it finds new functions by checking they exist.
+
+## In progress
+- **Missing recipes at 300:** once a profession is at 300, list its unlearned recipes in the
+  route window: vendor recipes (clicking the vendor sets the arrow, like a trainer), BoE
+  drops (AH, last-seen price or "not seen on the AH"), BoP drops (no enemy names, the owner
+  said leave those out). Still to ask: also quest, container and holiday recipes (~100)?
+  Step 1, not started: add BoP/BoE to the data (ItemSparse `Bonding` = 1 is BoP; collect
+  pattern items in tools/gen_data.py's `pats` block, emit `bopPatterns`, regenerate with
+  `python3 -I tools/gen_data.py 1.60.1.71139 .db2cache`, diff so only that table changes).
+  Step 2: an HTML mock of the grouped list (Vendors / AH / Drops) for approval before
+  building. Also fix: the mini panel at 300 still shows Craft 1 / Craft all and an empty
+  "Left to buy".
 
 ## Every change
 - Run `lua5.1 tests/test_planner.lua`, `lua5.1 tests/smoke_wow.lua` and `tools/check_globals.sh`.
