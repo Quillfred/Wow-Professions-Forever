@@ -4531,7 +4531,8 @@ end
 -- SkillRouteAPI: read-only answers for other addons
 do
   local A = SkillRouteAPI
-  assert(A and A.version == 1, "SkillRouteAPI present")
+  assert(A and A.version == 1, "SkillRouteAPI present, still version 1 (Forever Sniper accepts only 1)")
+  assert(type(A.WaypointNPC) == "function" and type(A.WaypointMap) == "function", "with the waypoint functions")
   local loot = A.DisenchantLoot(1)
   assert(loot and loot[1][1] == 10940 and loot[1][2] == 0.8 and loot[1][3] == 1 and loot[1][4] == 2, "API loot shape")
   loot[1][1] = 0
@@ -4540,5 +4541,43 @@ do
   local never
   for id in pairs(SkillRouteData.disenchant.never) do never = id; break end
   assert(A.NeverDisenchant(never) == true and A.DisenchantOf(never) == nil, "API never-disenchant item")
+end
+-- SkillRouteAPI waypoints: another addon points the arrow, the same as a vendor-name click
+do
+  local A, Ar = SkillRouteAPI, ns.Arrow
+  local savedTT, rp = _G.TomTom, print
+  _G.TomTom = nil; _G.print = function() end
+  -- an NPC of your faction with exact coordinates in the data
+  local me = (UnitFactionGroup and UnitFactionGroup("player") or "Horde"):sub(1, 1)
+  local id, n
+  for i, v in pairs(SkillRouteData.npcs) do if v[12] and v[2]:find(me, 1, true) then id, n = i, v; break end end
+  assert(id, "an NPC for the test")
+  assert(A.KnowsNPC(n[1]) and A.KnowsNPC(id), "knows it by name and by id")
+  local how, why = A.WaypointNPC(n[1])
+  assert(how == "arrow" and Ar.Target() and Ar.Target().title == n[1], "arrow to the NPC by name: " .. tostring(how) .. " " .. tostring(why))
+  Ar.Clear()
+  how = A.WaypointNPC(id, "Buy |cffff0000patterns|r |TInterface\\Icons\\x:0|t here")
+  assert(how == "arrow" and not Ar.Target().title:find("|", 1, true), "by id, with a cleaned title: " .. tostring(Ar.Target().title))
+  how, why = A.WaypointNPC("Nobody Atall")
+  assert(how == nil and why == "unknown npc" and not A.KnowsNPC("Nobody Atall"), "unknown name: " .. tostring(why))
+  assert(select(2, A.WaypointNPC(nil)) == "unknown npc" and select(2, A.WaypointNPC({})) == "unknown npc", "bad input: no error")
+  how = A.WaypointMap(n[12], n[10] / 100, n[11] / 100, "Somewhere")
+  assert(how == "arrow" and Ar.Target().title == "Somewhere", "a map spot: " .. tostring(how))
+  assert(select(2, A.WaypointMap(n[12], 50, 50)) == "bad position" and select(2, A.WaypointMap("x", 0.5, 0.5)) == "bad position",
+    "positions are 0-1 on a numeric map")
+  A.ClearWaypoint()
+  assert(not Ar.Target(), "cleared")
+  -- TomTom installed: the waypoint goes there, as with a click
+  local got
+  _G.TomTom = { AddWaypoint = function(_, ui, x, y, o) got = { ui, x, y, o.title } end }
+  assert(A.WaypointNPC(n[1]) == "tomtom" and got and got[4] == n[1], "TomTom when it's installed")
+  -- a SkillRoute fault never reaches the caller
+  local savedWP = Core.Waypoint
+  Core.Waypoint = function() error("boom") end
+  how, why = A.WaypointNPC(n[1])
+  assert(how == nil and why:find("^error: "), "a fault comes back as a reason: " .. tostring(why))
+  Core.Waypoint = savedWP
+  _G.TomTom, _G.print = savedTT, rp
+  print("API waypoints: by name, id or map spot; TomTom when installed; bad input and faults return a reason")
 end
 print("SMOKE TEST PASSED")

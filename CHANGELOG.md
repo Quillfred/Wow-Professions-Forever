@@ -13,6 +13,9 @@
 - **No herb or ore spots in capital cities:** the map and minimap no longer mark spots inside
   Orgrimmar, Stormwind, Ironforge, Thunder Bluff, Darnassus or Undercity, where nothing
   grows or is mined. Spots you found yourself still show.
+- **For other addons:** `SkillRouteAPI` can now show the way, exactly like clicking a vendor
+  name in SkillRoute: `WaypointNPC(name or id)`, `WaypointMap(map, x, y)`, `KnowsNPC` and
+  `ClearWaypoint`.
 
 ## 0.38.12
 

@@ -2710,7 +2710,9 @@ for _, ev in ipairs({ "ADDON_LOADED", "PLAYER_LOGIN", "TRADE_SKILL_SHOW", "TRADE
 end
 
 -- Read-only interface for other addons (Forever Sniper values gear by its disenchant result).
--- Answers questions; changes nothing. Bump `version` when an answer's shape changes.
+-- Answers questions; changes nothing (API.lua adds the waypoint functions). Bump `version`
+-- only when an answer's shape changes: Forever Sniper accepts version 1 only. Callers find
+-- added functions by checking that they exist.
 SkillRouteAPI = {
   version = 1,
   -- The disenchant result key of an item, or nil (can't be disenchanted, not gear, or not
