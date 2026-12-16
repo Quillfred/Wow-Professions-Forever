@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.38.14 (not released yet)
+
+- **Cheap items are listed to the copper:** the suggested listing price is the lowest listing
+  minus 1 copper, and under 1g it is no longer rounded down to a whole silver. A lowest
+  price of 4s is now listed at 3s 99c, not 3s, so a cheap item is no longer told to go to
+  a vendor just because rounding took a silver off the AH price. From 1g up the price is
+  still rounded down to the silver. The disenchant average follows the same rule.
+
 ## 0.38.13
 
 - **Shorter money amounts:** a zero copper is no longer shown, and neither is a zero silver

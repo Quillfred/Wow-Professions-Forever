@@ -1213,18 +1213,25 @@ do
   local loot = D.disenchant.loot[d[1]]
   local savedAge = Auctionator.API.v1.GetAuctionAgeByItemID
   Auctionator.API.v1.GetAuctionAgeByItemID = function() return 0 end -- everything fresh
-  -- each result at its listed price: 10s minus 1c, down to the silver = 9s; the average down
-  -- to the silver; then the 5% cut off that, down to the silver
-  local function down(c) return c >= 100 and math.floor(c / 100) * 100 or math.floor(c) end
+  -- each result at its listed price: 10s minus 1c = 9s 99c (under 1g: to the copper); the
+  -- average, to the copper while under 1g; then the 5% cut off that, the same way
+  local function down(c) return c >= 10000 and math.floor(c / 100) * 100 or math.floor(c) end
   local ev = 0
-  for i = 1, #loot, 4 do prices[loot[i]] = 1000; ev = ev + loot[i + 1] / 100 * (loot[i + 2] + loot[i + 3]) / 2 * 900 end
+  for i = 1, #loot, 4 do prices[loot[i]] = 1000; ev = ev + loot[i + 1] / 100 * (loot[i + 2] + loot[i + 3]) / 2 * 999 end
   prices[pick] = 1
   local a = Core.ItemAdvice(pick, 130)
   local expect = math.floor(down(ev) * 95 / 100) -- under 1g: to the copper
   assert(a.deList == down(ev) and a.de == expect and a.best == "de",
     ("disenchant wins: %s (%s listed) vs %d"):format(tostring(a.de), tostring(a.deList), expect))
-  assert(Core.ListPrice(1000) == 900 and Core.ListPrice(7099994) == 7099900 and Core.ListPrice(50) == 49 and Core.ListPrice(1) == 1,
-    "listed: minus 1c, down to the silver (under 1s: to the copper)")
+  assert(Core.ListPrice(1000) == 999 and Core.ListPrice(7099994) == 7099900 and Core.ListPrice(50) == 49 and Core.ListPrice(1) == 1
+    and Core.ListPrice(400) == 399 and Core.ListPrice(1056) == 1055,
+    "listed: minus 1c; under 1g to the copper")
+  -- the 1g boundary: 99s 99c stays as it is, from 1g up it goes down to the silver
+  assert(Core.ListPrice(10000) == 9999 and Core.ListPrice(10001) == 10000 and Core.ListPrice(10100) == 10000
+    and Core.ListPrice(10101) == 10100 and Core.ListPrice(9999) == 9998 and Core.ListPrice(10050) == 10000,
+    "listed: below 1g to the copper, from 1g down to the silver")
+  assert(Core.ListRound(9999) == 9999 and Core.ListRound(10000) == 10000 and Core.ListRound(10099) == 10000,
+    "the rounding rule")
   assert(Core.AfterCut(7099900) == 6744900 and Core.AfterCut(76900) == 73000 and Core.AfterCut(3000) == 2850 and Core.AfterCut(1052700) == 1000000 and Core.AfterCut(40) == 38, "after the cut: from 1g down to the silver, below that to the copper")
   assert(Core.ItemAdvice(pick, 0).de == nil, "no disenchant without the skill")
   prices[pick] = 10000000
@@ -2539,8 +2546,8 @@ do
   local saved = { prices[11137], prices[11135], prices[11139] }
   prices[11137], prices[11135], prices[11139] = 900, 3100, nil
   local rows, total, missing = TT.Value(key)
-  -- each at its listed price (9s -> 8s, 31s -> 30s), the sum down to the silver
-  assert(#rows == 3 and #missing == 1 and rows[1].price == 800 and total == 1800, "partial value: " .. total)
+  -- each at its listed price (9s -> 8s 99c, 31s -> 30s 99c), the sum to the copper (under 1g)
+  assert(#rows == 3 and #missing == 1 and rows[1].price == 899 and total == 1941, "partial value: " .. total)
   local lines = TT.Lines(900001, true, 3218)
   local text = {}
   for _, l in ipairs(lines) do text[#text + 1] = (l[1] or "") .. " | " .. (l[2] or "") end
@@ -2569,11 +2576,11 @@ do
   -- disenchanting wins over a 15s listing (14s listed, 13s after the cut) and a 10s vendor
   prices[900001] = 1500
   local adv = Core.ItemAdvice(900001, 170, 1, nil, { bound = false, vendor = 1000 })
-  assert(adv.best == "de" and adv.deList == 2000 and adv.de == 1900 and adv.ahList == 1400 and adv.ah == 1330, "values: " ..
+  assert(adv.best == "de" and adv.deList == 2191 and adv.de == 2081 and adv.ahList == 1499 and adv.ah == 1424, "values: " ..
     tostring(adv.best) .. " " .. tostring(adv.deList) .. " " .. tostring(adv.de) .. " " .. tostring(adv.ahList) .. " " .. tostring(adv.ah))
   local joined2, ls = tip(false, 1000)
-  assert(joined2:find("Average DE return | ~20s\nBest: disenchant it, 20s (19s after the 5% cut)\n" ..
-    "Compared to AH listing: 14s (13s 30c after the 5% cut)\nCompared to vendor: 10s\nChecked via ", 1, true), joined2)
+  assert(joined2:find("Average DE return | ~21s 91c\nBest: disenchant it, 21s 91c (20s 81c after the 5% cut)\n" ..
+    "Compared to AH listing: 14s 99c (14s 24c after the 5% cut)\nCompared to vendor: 10s\nChecked via ", 1, true), joined2)
   assert(not joined2:find("after the AH cut", 1, true) and not joined2:find("compared:", 1, true)
     and not joined2:find("Disenchanting", 1, true), "old lines gone: " .. joined2)
   assert(coins(ls[#ls][1]):find("^Checked via "), "Checked via is the last line")
@@ -2583,7 +2590,7 @@ do
   -- listing wins (50s: 49s listed, 46s after the cut): disenchanting and the vendor compared
   prices[900001] = 5000
   local joined3 = tip(false, 1000)
-  assert(joined3:find("Best: list it on the AH, 49s (46s 55c after the 5% cut)\nCompared to disenchant: ~20s (19s after the 5% cut)\n" ..
+  assert(joined3:find("Best: list it on the AH, 49s 99c (47s 49c after the 5% cut)\nCompared to disenchant: ~21s 91c (20s 81c after the 5% cut)\n" ..
     "Compared to vendor: 10s\nChecked via ", 1, true), joined3)
   -- no line for what isn't possible: a vendor that won't buy it; soulbound (no AH)
   assert(not tip(false, 0):find("Compared to vendor", 1, true), "vendor won't buy it: no vendor line")
@@ -2592,8 +2599,8 @@ do
   -- the vendor wins: AH and disenchant compared, the vendor's price exact
   prices[900001] = 1500
   local joinedV = tip(false, 3218)
-  assert(joinedV:find("Best: sell it to a vendor, 32s 18c\nCompared to AH listing: 14s (13s 30c after the 5% cut)\n" ..
-    "Compared to disenchant: ~20s (19s after the 5% cut)\nChecked via ", 1, true), joinedV)
+  assert(joinedV:find("Best: sell it to a vendor, 32s 18c\nCompared to AH listing: 14s 99c (14s 24c after the 5% cut)\n" ..
+    "Compared to disenchant: ~21s 91c (20s 81c after the 5% cut)\nChecked via ", 1, true), joinedV)
   prices[900001] = savedItemP
   prices[11139] = nil
   print("disenchant tooltip:\n  " .. joined2:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T[^|]*|t ", ""):gsub("\n", "\n  "))
@@ -2666,7 +2673,7 @@ do
   local savedItems, savedT = book.items, book.t
   book.items, book.t = { [11137] = 1000, [11135] = 3000, [11139] = 5000 }, time()
   local _, ownTotal, ownMissing = TT.Value(key)
-  assert(#ownMissing == 0 and ownTotal == 2100, -- listed 9s, 29s, 49s: 21s 27c, down to 21s
+  assert(#ownMissing == 0 and ownTotal == 2273, -- listed 9s 99c, 29s 99c, 49s 99c: 22s 73c (under 1g: to the copper)
     "own scan only: " .. ownTotal)
   book.items, book.t = savedItems, savedT
   _G.Auctionator = savedAuc
@@ -3720,12 +3727,12 @@ do
   ns.Prices.Listed = function() return 3 end
   _G.GetItemInfo = function() return "Raptor Flesh", nil, 1, nil, nil, nil, nil, nil, nil, nil, 87, nil, nil, bind end
   local plain = coins
-  -- 87c each at a vendor, 3s 25c on the AH (listed at 3s: 2s 85c after the cut); 11 in your bags
+  -- 87c each at a vendor, 3s 25c on the AH (listed at 3s 24c: 3s 7c after the cut); 11 in your bags
   local function sellLine(ls) for _, x in ipairs(ls) do if plain(x[1]):find("^SkillRoute Sell Price: ") then return plain(x[1]) end end end
   local l = TT.SellLines(12184, false, 87)
-  assert(l and plain(l[1][1]) == "SkillRoute: list it on the AH, 3s (2s 85c after the 5% cut)", tostring(l and plain(l[1][1])))
+  assert(l and plain(l[1][1]) == "SkillRoute: list it on the AH, 3s 24c (3s 7c after the 5% cut)", tostring(l and plain(l[1][1])))
   assert(plain(l[2][1]) == "Compared to vendor: 87c", "the other choice: " .. plain(l[2][1]))
-  assert(plain(l[3][1]) == "SkillRoute Sell Price: 31s 35c", "the total for what you have: " .. plain(l[3][1]))
+  assert(plain(l[3][1]) == "SkillRoute Sell Price: 33s 77c", "the total for what you have: " .. plain(l[3][1]))
   assert(#l == 3 or plain(l[4][1]):find("^Checked via "), "then only where the price is from, last")
   ahp = 60 -- listed at 59c: 56c after the cut: the vendor pays more
   l = TT.SellLines(12184, false, 87)
@@ -3770,7 +3777,7 @@ do
   local unknown = 990001
   assert(not SkillRouteData.items[unknown], "an item the data hasn't")
   l = TT.SellLines(unknown, false, nil)
-  assert(l and plain(l[1][1]):find("list it on the AH, 3s (2s 85c after the 5% cut) (vendor price not loaded yet)", 1, true),
+  assert(l and plain(l[1][1]):find("list it on the AH, 3s 24c (3s 7c after the 5% cut) (vendor price not loaded yet)", 1, true),
     "unknown vendor price: said so: " .. tostring(l and plain(l[1][1])))
   l = TT.SellLines(unknown, false, 50)
   assert(not plain(l[1][1]):find("not loaded", 1, true), "known (50c): no note")
@@ -4111,9 +4118,9 @@ do
   assert(joined:find("Compared to AH listing: no price for this version", 1, true) and joined:find("Best: sell it to a vendor", 1, true), joined)
   linkP = 9000
   a = Core.ItemAdvice(GEAR, nil, 1, nil, { vendor = 3218, link = bear })
-  assert(a.ahList == 8900 and a.ah == 8455 and a.best == "ah", "its own price, used for Best: " .. tostring(a.ah))
+  assert(a.ahList == 8999 and a.ah == 8549 and a.best == "ah", "its own price, used for Best: " .. tostring(a.ah))
   joined = text(TT.Lines(GEAR, false, 3218, monkey))
-  assert(joined:find("Best: list it on the AH, 89s (84s 55c after the 5% cut)", 1, true), joined)
+  assert(joined:find("Best: list it on the AH, 89s 99c (85s 49c after the 5% cut)", 1, true), joined)
   -- the pooled id price is left out everywhere: Auctionator's 2000 isn't the item's price
   assert(Core.AHPrice(GEAR) == 2000 and select(3, ns.Prices.Freshest(GEAR)) == "ForeverSniper",
     "by id: only the AH addon's plain-version price")
@@ -4223,9 +4230,17 @@ do
   assert(UI.Compared(a, X):find("(too close to vendor)", 1, true), UI.Compared(a, X))
   scan({ [X] = 62 })
   assert(advise(X, 6).best == "vendor", "62c against 6c: under the 1s margin, the vendor")
-  scan({ [X] = 5000 })                                  -- listed 49s: 46s 55c: beats 42s by 4s 55c, not 43s by 3s 55c
-  assert(advise(X, 4200).best == "ah" and advise(X, 4300).best == "vendor", "10% of the vendor's price when that's more")
+  scan({ [X] = 5000 })                                  -- listed 49s 99c: 47s 49c: beats 42s (by more than 10%), not 43s 20c
+  assert(advise(X, 4200).best == "ah" and advise(X, 4320).best == "vendor", "10% of the vendor's price when that's more")
   assert(advise(X, 0).best == "ah", "a vendor that pays nothing: the AH")
+  -- cheap items undercut to the copper: lowest 4s on the AH is listed at 3s 99c, not 3s
+  scan({ [X] = 400 })
+  a = advise(X, 300)
+  assert(a.ahList == 399 and a.ah == 379 and a.best == "vendor" and a.closeToVendor,
+    "4s lowest, 3s vendor: listed 3s 99c (3s 79c after the cut), still under the vendor's 3s + 1s margin: " .. tostring(a.ahList))
+  scan({ [X] = 500 })
+  a = advise(X, 300)
+  assert(a.ahList == 499 and a.ah == 474 and a.best == "ah", "5s lowest, 3s vendor: the AH (it was the vendor at 4s 00c listed, 3s 80c after the cut)")
   -- 2. where from and how old; each source alone gives the same advice
   local function note(item) local x = advise(item, 400); return x.best, Core.SourceNote(item, nil, x) end
   scan({ [X] = 5000 })
@@ -4341,39 +4356,39 @@ do
   -- capped: one high ask over the market isn't what yours would fetch
   q, mk = { 12000, 1 }, { 10000, 9, 3.0, true, T, 9000 }
   local a = advise()
-  assert(a.ah == 8455 and a.capped and Core.SourceNote(X, nil, a) == "(market value: the lowest listing is above it)",
+  assert(a.ah == 8549 and a.capped and Core.SourceNote(X, nil, a) == "(market value: the lowest listing is above it)",
     "capped at the trusted resale value: " .. tostring(a.ah))
   a.best = "de" -- another choice won: the compared line says the AH figure is the market value, and the listing
   assert(coins(UI.Compared(a, X, true)):find(", market value, lowest listing 1g 20s)", 1, true), coins(UI.Compared(a, X, true)))
   mk = { 10000, 2, nil, false, T, 9000 }
-  assert(advise().ah == 9405, "an early (untrusted) value: its 14-day value, not the resale one")
+  assert(advise().ah == 9499, "an early (untrusted) value: its 14-day value, not the resale one")
   -- under the market: the listing, as before
   q, mk = { 8000, 3 }, { 10000, 9, 3.0, true, T, 10000 }
   a = advise()
-  assert(a.ah == 7505 and not a.capped and not a.dumpSkipped, "under the market: the listing's price")
+  assert(a.ah == 7599 and not a.capped and not a.dumpSkipped, "under the market: the listing's price")
   -- a dump: 2 far below the market, of 40 listed
   q = { 3000, 2 }
   a = advise()
-  assert(a.ah == 9405 and a.dumpSkipped and Core.SourceNote(X, nil, a):find("a few listed far below it skipped", 1, true),
+  assert(a.ah == 9499 and a.dumpSkipped and Core.SourceNote(X, nil, a):find("a few listed far below it skipped", 1, true),
     "two dumped at 30% of the market: skipped: " .. tostring(a.ah))
   q = { 3000, 10 }
-  assert(advise().ah == 2755, "ten that cheap: that's the price now")
+  assert(advise().ah == 2849, "ten that cheap: that's the price now")
   PB.listed = {}
   q = { 3000, 2 }
-  assert(advise().ah == 2755, "how many are listed not known: not skipped (can't tell)")
+  assert(advise().ah == 2849, "how many are listed not known: not skipped (can't tell)")
   PB.listed = { [X] = 40 }
   -- garbage from the market call: ignored
   for _, bad in ipairs({ { 0 / 0 }, { -5 }, { "10000" }, { 1 / 0 } }) do
     mk = bad
-    assert(advise().ah == 2755 and not P.SniperMarket(X), "garbage market ignored: " .. tostring(bad[1]))
+    assert(advise().ah == 2849 and not P.SniperMarket(X), "garbage market ignored: " .. tostring(bad[1]))
   end
   _G.ForeverSniperAPI.Market = function() error("boom") end
-  assert(advise().ah == 2755, "an error inside it: ignored")
+  assert(advise().ah == 2849, "an error inside it: ignored")
   -- API version 2: no market call; the pricing addon's market value instead
   _G.ForeverSniperAPI = { version = 2, Price = function(id) if id == X then return 12000, T - 120, 1 end end }
   _G.TSM_API = { GetCustomPriceValue = function(src, key) if key == "i:" .. X and src == "DBMarket" then return 10000 end end }
   a = advise()
-  assert(a.ah == 9405 and a.capped, "pricing addon's market value caps it: " .. tostring(a.ah))
+  assert(a.ah == 9499 and a.capped, "pricing addon's market value caps it: " .. tostring(a.ah))
   _G.TSM_API = nil
   assert(advise().ah == 11300, "no market value anywhere: the listing, as before")
   -- /sr price shows the market value and its basis
@@ -4383,18 +4398,18 @@ do
   assert(rep:find("AH addon (sniping), 14-day market value (9 days of data, 3.0 sold a day, trusted): 1g", 1, true)
     and rep:find("what units sold for: 90s", 1, true) and rep:find("market value: the lowest listing is above it", 1, true), rep)
   -- many listed changes nothing (no crowded rule): 24,352 Runecloth listed at 5s 20c
-  -- (listed at 5s: 4s 75c after the cut) is just under the vendor margin, and that's the reason
+  -- (listed at 5s 19c: 4s 93c after the cut) is just under the vendor margin, and that's the reason
   PB.listed = { [X] = 24352 }
   _G.ForeverSniperAPI = { version = 3, Price = function(id) if id == X then return 520, T - 120, 500 end end,
     Market = function(x) if x == X then return 530, 5, 58833.7, true, T end end }
   a = Core.ItemAdvice(X, nil, 1, nil, { vendor = 400 })
-  assert(a.crowded == nil and a.best == "vendor" and a.ah == 475, "many listed: no crowded rule; the margin decides")
+  assert(a.crowded == nil and a.best == "vendor" and a.ah == 493, "many listed: no crowded rule; the margin decides")
   local savedCI = _G.C_Item
   _G.C_Item = setmetatable({ GetItemInfo = function(id) if id == X then return "Runecloth", "l", 1, 1, 0, "", "", 20, "", 0, 400 end end },
     { __index = savedCI })
   rep = coins(table.concat(UI.PriceReport(X), "\n"))
   _G.C_Item = savedCI
-  assert(rep:find("(the AH's 4s 75c isn't 10% or 1s more than the vendor's)", 1, true) and not rep:find("crowded", 1, true), rep)
+  assert(rep:find("(the AH's 4s 93c isn't 10% or 1s more than the vendor's)", 1, true) and not rep:find("crowded", 1, true), rep)
   -- API version 4: where the market value came from. Imported market data (made-up numbers):
   -- days listed of 30 and sales across the region, never trusted; named nowhere but options
   _G.ForeverSniperAPI = { version = 4, Price = function(id) if id == X then return 12000, T - 120, 1 end end,
@@ -4475,12 +4490,12 @@ do
   for i = 1, 175 do rows[i] = row(10103 + (i > 2 and 1 or 0), 1) end
   pf.OnEvent(pf, "ITEM_SEARCH_RESULTS_UPDATED", { itemID = G + 1 })
   assert(P.Listed(G + 1) == 175 and PB.seen[G + 1].p == 10103, "175 listed at 1g 1s 3c: " .. tostring(P.Listed(G + 1)))
-  -- newer than the AH addon's reading an hour ago (74s 10c): the list's price (listed at 17s: 16s 15c), the vendor
+  -- newer than the AH addon's reading an hour ago (74s 10c): the list's price (listed at 17s 97c: 17s 7c after the cut), the vendor
   _G.ForeverSniperAPI = { version = 2, Price = function() end, IsVersioned = function(id) return id == G end,
     PriceLink = function() return 7410, T - 3600, 1 end }
   local link = "|cff1eff00|Hitem:990020::::::-55::::::|h[Twilight Gloves of the Eagle]|h|r"
   local a = Core.ItemAdvice(G, nil, 1, nil, { vendor = 1684, link = link, verKey = G .. ":-55" })
-  assert(a.ah == 1615 and a.listed == 20 and a.best == "vendor",
+  assert(a.ah == 1707 and a.listed == 20 and a.best == "vendor",
     "17s 98c (20 at it) beats the hour-old 74s 10c; under the vendor's 16s 84c: " .. tostring(a.ah) .. " " .. tostring(a.best))
   assert(Core.SourceNote(G, link, a) == "(AH search, just now, sources disagree)", tostring(Core.SourceNote(G, link, a)))
   -- its market value far above the list (78s): 20 of 60 at 17s 98c is the going price, not a dump
@@ -4489,11 +4504,11 @@ do
   local savedListed, savedT = PB.listed, PB.t
   PB.listed, PB.t = { [G] = 300 }, T - 600 -- all versions together, from the full scan
   a = Core.ItemAdvice(G, nil, 1, nil, { vendor = 1684, link = link, verKey = G .. ":-55" })
-  assert(a.ah == 1615 and not a.dumpSkipped and a.best == "vendor", "not a dump: " .. tostring(a.ah))
+  assert(a.ah == 1707 and not a.dumpSkipped and a.best == "vendor", "not a dump: " .. tostring(a.ah))
   -- 2 of 60 at 17s 98c with the rest far above: a dump, skipped
   P.SeenVersion(G .. ":-55").at = 2
   a = Core.ItemAdvice(G, nil, 1, nil, { vendor = 1684, link = link, verKey = G .. ":-55" })
-  assert(a.dumpSkipped and a.ah == 7315, "2 of 60: a dump (the 78s market value, listed at 77s): " .. tostring(a.ah))
+  assert(a.dumpSkipped and a.ah == 7409, "2 of 60: a dump (the 78s market value, listed at 77s 99c): " .. tostring(a.ah))
   P.SeenVersion(G .. ":-55").at = 20
   -- the AH addon's own reading of a version has no total listed: never called a dump
   PB.seenVer = nil
@@ -4504,7 +4519,7 @@ do
   PB.listed, PB.t = savedListed, savedT
   -- an AH addon reading newer than the list: it wins
   P.SeenVersion(G .. ":-55").t = T - 7200
-  assert(Core.ItemAdvice(G, nil, 1, nil, { vendor = 1684, link = link, verKey = G .. ":-55" }).ah == 7030, "newer reading wins")
+  assert(Core.ItemAdvice(G, nil, 1, nil, { vendor = 1684, link = link, verKey = G .. ":-55" }).ah == 7038, "newer reading wins")
   P.SeenVersion(G .. ":-55").t = T
   -- the version's key from the bag slot (the game's own), over the link's number
   local said = {}
@@ -4516,7 +4531,7 @@ do
     Show = function() end, IsShown = function() return true end, RefreshData = function() refreshed = refreshed + 1 end }
   TT._add(tip)
   local all = table.concat(said, "\n")
-  assert(all:find("Compared to AH listing: 17s (16s 15c after the 5% cut)", 1, true), "priced by the slot's key (-55), not the link's (-99): " .. all)
+  assert(all:find("Compared to AH listing: 17s 97c (17s 7c after the 5% cut; too close to the vendor's)", 1, true), "priced by the slot's key (-55), not the link's (-99): " .. all)
   -- new listings for the shown item: the tooltip is built again; for another item: not
   rows = { row(1700, 2) }
   pf.OnEvent(pf, "ITEM_SEARCH_RESULTS_UPDATED", { itemID = G, itemSuffix = -55 })
