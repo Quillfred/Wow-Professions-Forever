@@ -77,8 +77,8 @@ end
 TT._qualityName = qualityName
 
 -- Per material: { item, chance, min, max, price (copper each as listed: the AH price minus
--- 1c, down to the silver; or nil) }, the average return of one disenchant at those prices
--- (down to the silver), and the names of materials with no fresh price (the value is then a
+-- 1c, down to the silver from 1g up and to the copper below; or nil) }, the average return of one
+-- disenchant at those prices (rounded the same way), and the names of materials with no fresh price (the value is then a
 -- lower bound).
 function TT.Value(key)
   local loot = Data.disenchant and Data.disenchant.loot[key]
@@ -93,7 +93,7 @@ function TT.Value(key)
     if each then total = total + chance / 100 * (lo + hi) / 2 * each
     else missing[#missing + 1] = UI.ItemName(mat) end
   end
-  return rows, total >= 100 and math.floor(total / 100) * 100 or math.floor(total), missing
+  return rows, Core.ListRound(total), missing
 end
 
 -- "70g 99s (67g 44s after the 5% cut)": a listed price and what it brings

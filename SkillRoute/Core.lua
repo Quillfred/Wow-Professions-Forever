@@ -2343,15 +2343,17 @@ function Core.DisenchantOf(item)
   return key, skill, unverified
 end
 
--- Prices as the sell advice shows and compares them. down: to a whole silver (under 1s: to
--- the copper). Listed: the AH price minus 1 copper (undercutting the lowest), then down.
--- After the cut: the 5% off that listed price - from 1g up down to the silver, below that to
--- the copper (a whole silver lost on a 3s item would be a third of it).
-local function down(c) return c >= 100 and math.floor(c / 100) * 100 or math.floor(c) end
+-- Prices as the sell advice shows and compares them. Listed: the AH price minus 1 copper
+-- (undercutting the lowest); from 1g up that goes down to a whole silver, below 1g it stays to
+-- the copper (4s listed at 3s 99c, not 3s: a whole silver is a big cut of a cheap item).
+-- After the cut: the 5% off that listed price, the same way (from 1g up down to the silver,
+-- below that to the copper).
+function Core.ListRound(c) return c >= 10000 and math.floor(c / 100) * 100 or math.floor(c) end
+local down = Core.ListRound
 function Core.ListPrice(p) return down(math.max(1, p - 1)) end
 function Core.AfterCut(listed)
   local c = math.floor(listed * 95 / 100) -- whole numbers: 0.95 itself isn't exact (76900 -> 73054.99...)
-  return c >= 10000 and down(c) or c
+  return down(c)
 end
 -- What a vendor pays for one: the game's own figure (live) when it gives one (0 = none),
 -- else the data's (the item info isn't loaded yet). 0 for an item with no vendor value:
