@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.38.14 (not released yet)
+## 0.38.14
 
 - **Cheap items are listed to the copper:** the suggested listing price is the lowest listing
   minus 1 copper, and under 1g it is no longer rounded down to a whole silver. A lowest
