@@ -8,6 +8,10 @@
   pricing, and if the list doesn't say which version a listing is, it records nothing for
   that version and keeps the AH addon's price. Before, opening the Sell tab could make the
   tooltip suggest listing at another version's much lower price.
+- **Unit frames no longer show through SkillRoute's windows:** our windows sat at the bottom of
+  the game windows' layer, so unit frames and similar boxes from other addons could draw over a
+  SkillRoute window that wasn't the last one clicked. The windows now sit above them. A bag or
+  game window you click still comes in front, as before.
 
 ## 0.38.15
 
