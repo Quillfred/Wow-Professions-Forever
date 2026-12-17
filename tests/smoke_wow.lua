@@ -4609,6 +4609,7 @@ do -- every window on MEDIUM (the game's panels), toplevel, and raised when show
       seen[#seen + 1] = n
       assert(rawget(f, "strata") == "MEDIUM", n .. " on MEDIUM, not " .. tostring(rawget(f, "strata")))
       assert(rawget(f, "toplevel") == true, n .. " is toplevel")
+      assert(ns.UI.Front.ours[f], n .. ": a game window clicked over it comes in front")
       f:Hide(); local before = rawget(f, "raised") or 0; f:Show()
       assert((rawget(f, "raised") or 0) == before + 1, n .. " is raised when shown")
       f:Hide()
@@ -4617,5 +4618,68 @@ do -- every window on MEDIUM (the game's panels), toplevel, and raised when show
   table.sort(seen)
   assert(#seen == 5, "all five windows were checked: " .. table.concat(seen, ", "))
   print("windows: all five on MEDIUM, toplevel, raised when shown")
+end
+do -- a click on a game or addon window over ours brings it to the front (ns.UI.OnClick)
+  local Fr = ns.UI.Front
+  local function frame(o)
+    o.raised = 0
+    return {
+      GetParent = function() return o.parent end, GetRect = function() return o.l, o.b, o.w, o.h end,
+      GetEffectiveScale = function() return o.scale or 1 end, IsVisible = function() return o.visible ~= false end,
+      GetFrameStrata = function() return o.strata or "MEDIUM" end, IsProtected = function() return o.protected or false end,
+      GetName = function() return o.name end, IsToplevel = function() return o.top or false end,
+      IsMovable = function() return o.movable or false end, IsForbidden = function() return o.forbidden or false end,
+      Raise = function() o.raised = o.raised + 1 end, o = o }
+  end
+  local savedFoci, savedOurs, savedSF, savedPW = _G.GetMouseFoci, Fr.ours, _G.UISpecialFrames, _G.UIPanelWindows
+  local mine = frame({ parent = UIParent, l = 100, b = 100, w = 300, h = 300 })
+  Fr.ours = { [mine] = true }
+  local clicked
+  _G.GetMouseFoci = function() return { clicked } end
+  local function click(on) clicked = on; Fr.OnClick() end
+  local bag = frame({ parent = UIParent, l = 250, b = 250, w = 200, h = 200, movable = true })
+  local slot = frame({ parent = bag })
+  click(slot)
+  assert(bag.o.raised == 1, "a click inside a movable addon window over ours raises it")
+  bag.o.movable, bag.o.top = false, true; click(bag)
+  assert(bag.o.raised == 2, "a toplevel game window is raised too")
+  bag.o.top, bag.o.name = false, "SomeBagFrame"
+  _G.UISpecialFrames = { "Other", "SomeBagFrame" }; click(bag)
+  assert(bag.o.raised == 3, "a window closed by Escape is raised")
+  _G.UISpecialFrames, _G.UIPanelWindows = {}, { SomeBagFrame = {} }; click(bag)
+  assert(bag.o.raised == 4, "a game panel is raised")
+  _G.UIPanelWindows = {}; click(bag)
+  assert(bag.o.raised == 4, "not window-like (a bar or a meter): left where it is")
+  bag.o.movable = true; bag.o.protected = true; click(bag)
+  assert(bag.o.raised == 4, "protected (action bars, unit frames): never raised")
+  bag.o.protected, bag.o.strata = false, "HIGH"; click(bag)
+  assert(bag.o.raised == 4, "on another strata: left alone")
+  bag.o.strata, bag.o.l = "MEDIUM", 400; click(bag)
+  assert(bag.o.raised == 4, "not over a window of ours: left alone")
+  bag.o.l, bag.o.scale = 400, 0.5; click(bag)
+  assert(bag.o.raised == 5, "overlap judged on screen (scale 0.5: it reaches back over ours)")
+  bag.o.scale = 1; bag.o.l = 250
+  local inner = frame({ parent = mine }); click(inner)
+  assert(bag.o.raised == 5 and mine.o.raised == 0, "a click in a window of ours raises nothing")
+  local docked = frame({ parent = bag }); Fr.ours[docked] = true; click(docked)
+  assert(bag.o.raised == 5, "a click in a panel of ours docked to a game window raises nothing")
+  Fr.ours[docked] = nil
+  slot.o.forbidden = true; click(slot)
+  assert(bag.o.raised == 5, "a forbidden frame: nothing")
+  slot.o.forbidden = false
+  local world = frame({}); click(world)
+  assert(bag.o.raised == 5, "a click in the world: nothing")
+  mine.o.visible = false
+  local asked = false
+  _G.GetMouseFoci = function() asked = true; return { slot } end
+  Fr.OnClick()
+  assert(bag.o.raised == 5 and not asked, "no window of ours shown: nothing looked up")
+  mine.o.visible = true; _G.GetMouseFoci = nil; Fr.OnClick()
+  assert(bag.o.raised == 5, "a client without GetMouseFoci: nothing")
+  _G.GetMouseFoci = function() return { slot } end
+  local n, t0 = 20000, os.clock()
+  for _ = 1, n do Fr.OnClick() end
+  print(("window click: %.2f us a click over a window of ours (Lua 5.1)"):format((os.clock() - t0) / n * 1e6))
+  _G.GetMouseFoci, Fr.ours, _G.UISpecialFrames, _G.UIPanelWindows = savedFoci, savedOurs, savedSF, savedPW
 end
 print("SMOKE TEST PASSED")

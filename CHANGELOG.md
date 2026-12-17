@@ -4,9 +4,10 @@
 
 - **The window you click comes to the front:** the route window, the mini panel, the buy
   and trainer panels and the options now sit on the same layer as the game's own windows,
-  so clicking one (or a game window such as your bags or the auction house) brings it in
-  front, and a window you open comes up on top. Action bars or meters on that layer can
-  now draw over a window. The tracker stays where it was.
+  so clicking one brings it in front, and a window you open comes up on top. Clicking a
+  game or addon window over one of ours (bags, the profession window) brings that one in
+  front, even if it doesn't come forward by itself. Action bars, unit frames and meters stay
+  under our windows. The tracker stays where it was.
 
 ## 0.38.14
 
