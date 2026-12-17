@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.38.15 (not released yet)
+## 0.38.15
 
 - **The window you click comes to the front:** the route window, the mini panel, the buy
   and trainer panels and the options now sit on the same layer as the game's own windows,
