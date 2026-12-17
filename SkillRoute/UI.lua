@@ -1352,9 +1352,66 @@ end
 -- Every SkillRoute window sits on MEDIUM, the game's own panels' layer, and is toplevel:
 -- windows trade places only within one layer, so the one clicked or opened last (ours or
 -- the game's) comes to the front. Each window also raises itself in its OnShow.
+-- Clicking a window of the game or of another addon brings it in front of ours, even when
+-- that window never raises itself (seen in game: the profession window and some bag
+-- addons). Without this our windows, raised when clicked or opened, stay on top of it.
+-- Raised only: a window-like frame (toplevel, movable, or closed by Escape / a game panel)
+-- on our strata, never a protected one (action bars, unit frames), and only when it
+-- overlaps a window of ours that is shown. Every click costs one IsVisible per window of
+-- ours while none is shown.
+UI.Front = { ours = {} }
+local function screenRect(f)
+  local l, b, w, h = f:GetRect()
+  if not (l and w) then return nil end
+  local s = f:GetEffectiveScale()
+  return l * s, b * s, (l + w) * s, (b + h) * s
+end
+local function overlaps(a, b)
+  local al, ab, ar, at = screenRect(a)
+  local bl, bb, br, bt = screenRect(b)
+  if not (al and bl) then return false end
+  return al < br and bl < ar and ab < bt and bb < at
+end
+local function listed(name)
+  if UIPanelWindows and UIPanelWindows[name] then return true end
+  for _, n in ipairs(UISpecialFrames or {}) do if n == name then return true end end
+  return false
+end
+function UI.Front.OnClick()
+  local ours, shown = UI.Front.ours, false
+  for w in pairs(ours) do if w:IsVisible() then shown = true; break end end
+  if not shown then return end
+  local foci = GetMouseFoci and GetMouseFoci()
+  local f = foci and foci[1]
+  local top
+  while f do -- up to the frame under UIParent; nothing when the click is in a window of ours
+    if ours[f] or type(f.GetParent) ~= "function" or (f.IsForbidden and f:IsForbidden()) then return end
+    local p = f:GetParent()
+    if p == UIParent then top = f; break end
+    f = p
+  end
+  if not top or top:GetFrameStrata() ~= "MEDIUM" or top:IsProtected() then return end
+  local name = top:GetName()
+  if not (top:IsToplevel() or top:IsMovable() or (name and listed(name))) then return end
+  for w in pairs(ours) do
+    if w:IsVisible() and overlaps(w, top) then top:Raise(); return end
+  end
+end
+-- A window of ours: watched from its creation on.
+function UI.Front.Track(f)
+  UI.Front.ours[f] = true
+  if not UI.Front.watch then
+    UI.Front.watch = CreateFrame("Frame")
+    if pcall(UI.Front.watch.RegisterEvent, UI.Front.watch, "GLOBAL_MOUSE_DOWN") then
+      UI.Front.watch:SetScript("OnEvent", UI.Front.OnClick)
+    end
+  end
+end
+
 function UI.Window(f)
   f:SetFrameStrata("MEDIUM")
   f:SetToplevel(true)
+  UI.Front.Track(f)
 end
 
 local function build()
