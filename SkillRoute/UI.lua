@@ -1349,12 +1349,21 @@ function UI.Draggable(f, key, point, x, y)
   return place
 end
 
+-- Every SkillRoute window sits on MEDIUM, the game's own panels' layer, and is toplevel:
+-- windows trade places only within one layer, so the one clicked or opened last (ours or
+-- the game's) comes to the front. Each window also raises itself in its OnShow.
+function UI.Window(f)
+  f:SetFrameStrata("MEDIUM")
+  f:SetToplevel(true)
+end
+
 local function build()
   frame = CreateFrame("Frame", "SkillRouteFrame", UIParent, "BasicFrameTemplateWithInset")
   frame:SetSize(600, 590)
   UI.Draggable(frame, "routePos")
   frame:SetClampedToScreen(true)
-  frame:SetScript("OnShow", function() Core.InvalidatePatterns(); UI.Refresh() end)
+  UI.Window(frame)
+  frame:SetScript("OnShow", function(self) self:Raise(); Core.InvalidatePatterns(); UI.Refresh() end)
   frame:SetScript("OnHide", function() autoOpened = false end)
   tinsert(UISpecialFrames, "SkillRouteFrame") -- Escape closes it
   local title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")

@@ -132,6 +132,9 @@ local function stubObj()
     if k == "SetMaxLines" then return function(self, n) rawset(self, "maxLines", n); if n == 1 then rawset(self, "nowrap", true) else fit.recheck(self) end end end
     if k == "GetText" then return function(self) return self.text end end
     if k == "RegisterForClicks" then return function() end end
+    if k == "SetFrameStrata" then return function(self, v) rawset(self, "strata", v) end end
+    if k == "SetToplevel" then return function(self, v) rawset(self, "toplevel", v) end end
+    if k == "Raise" then return function(self) rawset(self, "raised", (rawget(self, "raised") or 0) + 1) end end
     if k == "SetAlpha" then return function(self, a) rawset(self, "alpha", a) end end
     if k == "SetWidth" then return function(self, w) rawset(self, "width", w) end end
     if k == "SetScript" then return function(self, n, f) if n == "OnShow" then self.onShow = f end; self[n] = f end end
@@ -146,8 +149,9 @@ local function stubObj()
   end })
 end
 local frames = {}
-_G.CreateFrame = function(kind, _, parent, template)
+_G.CreateFrame = function(kind, name, parent, template)
   local f = stubObj(); f.shown = true; frames[#frames + 1] = f -- WoW: new frames start shown
+  if name then rawset(f, "name", name) end
   rawset(f, "parent", parent)
   if kind == "Button" and template == "UIPanelButtonTemplate" then rawset(f, "fitKind", "btn"); rawset(f, "site", where(3)) end
   return f
@@ -4594,5 +4598,24 @@ do
   Core.Waypoint = savedWP
   _G.TomTom, _G.print = savedTT, rp
   print("API waypoints: by name, id or map spot; TomTom when installed; bad input and faults return a reason")
+end
+do -- every window on MEDIUM (the game's panels), toplevel, and raised when shown: the one
+   -- clicked or opened last comes to the front, ours and the game's alike
+  local seen = {}
+  for _, f in ipairs(frames) do
+    local n = rawget(f, "name")
+    if n == "SkillRouteFrame" or n == "SkillRouteOptions" or n == "SkillRouteBuy" or n == "SkillRouteMini"
+       or n == "SkillRouteTrainer" then
+      seen[#seen + 1] = n
+      assert(rawget(f, "strata") == "MEDIUM", n .. " on MEDIUM, not " .. tostring(rawget(f, "strata")))
+      assert(rawget(f, "toplevel") == true, n .. " is toplevel")
+      f:Hide(); local before = rawget(f, "raised") or 0; f:Show()
+      assert((rawget(f, "raised") or 0) == before + 1, n .. " is raised when shown")
+      f:Hide()
+    end
+  end
+  table.sort(seen)
+  assert(#seen == 5, "all five windows were checked: " .. table.concat(seen, ", "))
+  print("windows: all five on MEDIUM, toplevel, raised when shown")
 end
 print("SMOKE TEST PASSED")

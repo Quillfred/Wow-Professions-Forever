@@ -312,8 +312,9 @@ local function build()
   panel:SetSize(380, 560)
   UI.Draggable(panel, "optionsPos", "CENTER", 220, 0) -- opens where you left it
   panel:SetClampedToScreen(true)
-  panel:SetFrameStrata("DIALOG"); panel:SetToplevel(true) -- always above the route window
+  UI.Window(panel) -- the route window steps aside while it's open
   panel:SetScript("OnShow", function(self)
+    self:Raise()
     -- taller than the screen (small screen, large UI scale): shrink to fit
     local room = UIParent and UIParent.GetHeight and UIParent:GetHeight()
     local h = self:GetHeight()

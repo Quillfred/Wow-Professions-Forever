@@ -225,10 +225,11 @@ local function build()
   panel = CreateFrame("Frame", "SkillRouteBuy", parent, "BasicFrameTemplateWithInset")
   panel:SetSize(W, 72 + ROWS * 34)
   if parent ~= UIParent then panel:SetPoint("TOPLEFT", parent, "TOPRIGHT", 4, 0) else panel:SetPoint("CENTER") end
-  panel:SetFrameStrata("HIGH")
+  UI.Window(panel)
   panel:SetMovable(true); panel:EnableMouse(true); panel:RegisterForDrag("LeftButton")
   panel:SetScript("OnDragStart", panel.StartMoving)
   panel:SetScript("OnDragStop", panel.StopMovingOrSizing)
+  panel:SetScript("OnShow", panel.Raise)
   panel:SetScript("OnHide", function()
     if busy and items[busy] and items[busy].state == "quoted" and AH() and AH().CancelCommoditiesPurchase then
       pcall(AH().CancelCommoditiesPurchase)
