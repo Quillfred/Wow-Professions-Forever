@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.38.16 (not released yet)
+
+- **Gear versions aren't priced from other versions:** the auction house's list for one
+  version of a green ("of the Eagle") can hold every version of that item, cheap ones
+  included. SkillRoute now counts only the listings that show they are the version you're
+  pricing, and if the list doesn't say which version a listing is, it records nothing for
+  that version and keeps the AH addon's price. Before, opening the Sell tab could make the
+  tooltip suggest listing at another version's much lower price.
+
 ## 0.38.15
 
 - **The window you click comes to the front:** the route window, the mini panel, the buy

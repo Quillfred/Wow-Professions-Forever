@@ -4057,7 +4057,7 @@ do
   local res = {}
   _G.C_AuctionHouse = { GetBrowseResults = function() return res end,
     GetNumItemSearchResults = function() return 1 end,
-    GetItemSearchResultInfo = function() return { buyoutAmount = 4000, quantity = 1 } end }
+    GetItemSearchResultInfo = function(key) return { buyoutAmount = 4000, quantity = 1, itemKey = key } end }
   pf.OnEvent(pf, "PLAYER_LOGIN") -- Prices picks up this AH
   PB.seen = nil
   res = { { itemKey = { itemID = GEAR, itemSuffix = 7 }, minPrice = 5000, totalQuantity = 1 },
@@ -4478,15 +4478,39 @@ do
     GetItemKeyFromItem = function(loc) return { itemID = G, itemSuffix = loc.slot == 3 and -55 or -60 } end }
   _G.ItemLocation = { CreateFromBagAndSlot = function(_, bag, slot) return { bag = bag, slot = slot } end }
   pf.OnEvent(pf, "PLAYER_LOGIN")
-  local function row(p, q, own) return { buyoutAmount = p * q, quantity = q, containsOwnerItem = own or nil } end
+  local function row(p, q, own, sfx)
+    return { buyoutAmount = p * q, quantity = q, containsOwnerItem = own or nil, itemKey = { itemID = G, itemSuffix = sfx or -55 } }
+  end
+  local function linkRow(p, sfx) -- a row that says its version only by its link
+    return { buyoutAmount = p, quantity = 1, itemLink = "|cff1eff00|Hitem:990020::::::" .. sfx .. "::::::|h[x]|h|r" }
+  end
   -- the Sell tab's list of "of the Eagle": yours at 15s is left out; 20 at 17s 98c, more above
   rows = { row(1500, 1, true), row(1798, 20), row(2266, 40) }
   pf.OnEvent(pf, "ITEM_SEARCH_RESULTS_UPDATED", { itemID = G, itemSuffix = -55 })
   local x = P.SeenVersion(G .. ":-55")
   assert(x and x.p == 1798 and x.at == 20 and x.listed == 60, "lowest not yours, 20 at it, 60 listed: " .. tostring(x and x.p))
   assert(not (PB.seen and PB.seen[G]), "not the item's price")
+  -- Forever's Sell tab lists every version together: the cheaper "of the Monkey" (-60)
+  -- rows are left out, by the row's key or its link
+  PB.seenVer = nil
+  rows = { row(470, 3, nil, -60), linkRow(480, -60), row(1798, 20), linkRow(1900, -55), row(2266, 40) }
+  pf.OnEvent(pf, "ITEM_SEARCH_RESULTS_UPDATED", { itemID = G, itemSuffix = -55 })
+  x = P.SeenVersion(G .. ":-55")
+  assert(x and x.p == 1798 and x.at == 20 and x.listed == 61, "other versions left out: " .. tostring(x and x.p) .. " " .. tostring(x and x.listed))
+  -- a row whose key and link disagree is not this version
+  rows = { { buyoutAmount = 470, quantity = 1, itemKey = { itemID = G, itemSuffix = -55 },
+             itemLink = "|cff1eff00|Hitem:990020::::::-60::::::|h[x]|h|r" }, row(1798, 20) }
+  pf.OnEvent(pf, "ITEM_SEARCH_RESULTS_UPDATED", { itemID = G, itemSuffix = -55 })
+  assert(P.SeenVersion(G .. ":-55").p == 1798, "key and link disagree: left out")
+  -- a row that doesn't say its version: the list may be pooled, so nothing is recorded
+  PB.seenVer = nil
+  rows = { row(1798, 20), { buyoutAmount = 470, quantity = 1 } }
+  pf.OnEvent(pf, "ITEM_SEARCH_RESULTS_UPDATED", { itemID = G, itemSuffix = -55 })
+  assert(not P.SeenVersion(G .. ":-55"), "unknown version in the list: not recorded as this version's price")
+  rows = { row(1500, 1, true), row(1798, 20), row(2266, 40) }
+  pf.OnEvent(pf, "ITEM_SEARCH_RESULTS_UPDATED", { itemID = G, itemSuffix = -55 })
   -- another version's list doesn't touch it
-  rows = { row(9000, 1) }
+  rows = { row(9000, 1, nil, -60) }
   pf.OnEvent(pf, "ITEM_SEARCH_RESULTS_ADDED", { itemID = G, itemSuffix = -60 })
   assert(P.SeenVersion(G .. ":-55").p == 1798 and P.SeenVersion(G .. ":-60").p == 9000, "each version its own")
   -- a plain item's list of 175 single listings: all of them counted, not the first 100

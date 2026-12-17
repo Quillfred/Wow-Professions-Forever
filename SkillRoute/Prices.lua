@@ -593,8 +593,30 @@ local function readCommodity(item)
   end
   return tiers
 end
+-- A result row's random-suffix version, as far as the row itself says: true if it is
+-- version sfx, false if it is another one, nil if the row doesn't say. Both the row's own
+-- itemKey and its link are checked when present; they must both agree.
+local LINK_SUFFIX = "item:%-?%d+:%-?%d*:%-?%d*:%-?%d*:%-?%d*:%-?%d*:(%-?%d*)"
+local function rowIsVersion(r, sfx)
+  local known
+  local k = type(r.itemKey) == "table" and r.itemKey.itemSuffix
+  if k then
+    if k ~= sfx then return false end
+    known = true
+  end
+  local l = type(r.itemLink) == "string" and r.itemLink:match(LINK_SUFFIX)
+  if l then
+    if (tonumber(l) or 0) ~= sfx then return false end
+    known = true
+  end
+  return known
+end
+
 -- skipOwn: leave out your own auctions (you can't sell against yourself, nor buy them)
-local function readItems(key, skipOwn)
+-- sfx: keep only rows that show they are that random-suffix version. The AH's list for one
+-- version can hold every version of the item (Forever's Sell tab does), so if any row
+-- doesn't say which version it is, the list can't be trusted for one version: nil.
+local function readItems(key, skipOwn, sfx)
   if not AH.GetNumItemSearchResults then return nil end
   local n = AH.GetNumItemSearchResults(key) or 0
   if n == 0 then return nil end
@@ -602,15 +624,21 @@ local function readItems(key, skipOwn)
   for i = 1, n do -- every row the AH has sent: the count of listed is the total, not the first 100
     local r = AH.GetItemSearchResultInfo(key, i)
     if r and r.buyoutAmount and r.quantity and r.quantity > 0 and not (skipOwn and r.containsOwnerItem) then
-      tiers[#tiers + 1] = { r.buyoutAmount / r.quantity, r.quantity }
+      local mine = true
+      if sfx then
+        mine = rowIsVersion(r, sfx)
+        if mine == nil then return nil end
+      end
+      if mine then tiers[#tiers + 1] = { r.buyoutAmount / r.quantity, r.quantity } end
     end
   end
   return tiers
 end
 
--- One random-suffix version's listings as the AH showed them (the Sell tab lists exactly
--- the version you're posting): { ["id:suffix"] = { p = lowest buyout, at = units at it,
--- listed = all units, t } }. Entries over 2 days old are dropped as new ones come.
+-- One random-suffix version's listings as the AH showed them, only the rows that show they
+-- are that version (the Sell tab can list every version together): { ["id:suffix"] =
+-- { p = lowest buyout, at = units at it, listed = all units, t } }. Entries over 2 days
+-- old are dropped as new ones come.
 function Prices.VersionKey(itemKey)
   local sfx = type(itemKey) == "table" and itemKey.itemSuffix
   return sfx and sfx ~= 0 and itemKey.itemID and (itemKey.itemID .. ":" .. sfx) or nil
@@ -962,7 +990,7 @@ f:SetScript("OnEvent", function(_, ev, a, b)
     local vkey = Prices.VersionKey(key)
     if vkey then -- one version's listings: kept under that version, not as the item's price
       if not scan then
-        Prices.SawVersion(vkey, readItems(key, true))
+        Prices.SawVersion(vkey, readItems(key, true, key.itemSuffix))
         if ns.Tooltip and ns.Tooltip.Refresh then ns.Tooltip.Refresh(item) end
       end
     elseif item and scan and scan.current and scan.current.item == item then
