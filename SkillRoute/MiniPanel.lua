@@ -179,7 +179,7 @@ end
 local function build(parent)
   panel = CreateFrame("Frame", "SkillRouteMini", parent, "BasicFrameTemplateWithInset")
   panel:SetWidth(W)
-  panel:SetFrameStrata("HIGH")
+  UI.Window(panel)
   panel:SetMovable(true); panel:EnableMouse(true); panel:RegisterForDrag("LeftButton")
   panel:SetClampedToScreen(true)
   panel:SetScript("OnDragStart", panel.StartMoving)
@@ -288,7 +288,7 @@ local function build(parent)
   ui.sep:SetHeight(1)
   ui.costL = font("GameFontHighlightSmall"); ui.costL:SetText("Left to buy")
   ui.costR = font("GameFontHighlightSmall")
-  panel:SetScript("OnShow", function() dock(parent); Mini.Refresh() end)
+  panel:SetScript("OnShow", function(self) self:Raise(); dock(parent); Mini.Refresh() end)
   -- walking up to (or away from) a forge with the window open: the game sends no event
   -- for it, so look twice a second, and redraw only when the answer changes
   local since = 0
