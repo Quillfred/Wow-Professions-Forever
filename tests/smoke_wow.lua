@@ -135,6 +135,8 @@ local function stubObj()
     if k == "SetFrameStrata" then return function(self, v) rawset(self, "strata", v) end end
     if k == "SetToplevel" then return function(self, v) rawset(self, "toplevel", v) end end
     if k == "Raise" then return function(self) rawset(self, "raised", (rawget(self, "raised") or 0) + 1) end end
+    if k == "GetFrameLevel" then return function(self) return rawget(self, "level") or 1 end end
+    if k == "SetFrameLevel" then return function(self, v) rawset(self, "level", v) end end
     if k == "SetAlpha" then return function(self, a) rawset(self, "alpha", a) end end
     if k == "SetWidth" then return function(self, w) rawset(self, "width", w) end end
     if k == "SetScript" then return function(self, n, f) if n == "OnShow" then self.onShow = f end; self[n] = f end end
@@ -4634,6 +4636,7 @@ do -- every window on MEDIUM (the game's panels), toplevel, and raised when show
       assert(rawget(f, "strata") == "MEDIUM", n .. " on MEDIUM, not " .. tostring(rawget(f, "strata")))
       assert(rawget(f, "toplevel") == true, n .. " is toplevel")
       assert(ns.UI.Front.ours[f], n .. ": a game window clicked over it comes in front")
+      assert((rawget(f, "level") or 1) >= ns.UI.Front.FLOOR, n .. " at least at frame level 50 (over unit frames): " .. tostring(rawget(f, "level")))
       f:Hide(); local before = rawget(f, "raised") or 0; f:Show()
       assert((rawget(f, "raised") or 0) == before + 1, n .. " is raised when shown")
       f:Hide()

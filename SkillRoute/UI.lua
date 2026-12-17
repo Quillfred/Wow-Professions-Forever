@@ -1398,8 +1398,14 @@ function UI.Front.OnClick()
   end
 end
 -- A window of ours: watched from its creation on.
+-- Our windows sit at least at this frame level (measured in game, 2026-12-17: ours were at 1-2,
+-- HUD frames on the same strata at 3 with parts up to 28, so unit frames and the like drew over
+-- ours whenever ours wasn't the last raised). Children keep their place above it. A clicked bag
+-- or game window is still raised over a window at this level (tested by hand at 50).
+UI.Front.FLOOR = 50
 function UI.Front.Track(f)
   UI.Front.ours[f] = true
+  if f:GetFrameLevel() < UI.Front.FLOOR then f:SetFrameLevel(UI.Front.FLOOR) end
   if not UI.Front.watch then
     UI.Front.watch = CreateFrame("Frame")
     if pcall(UI.Front.watch.RegisterEvent, UI.Front.watch, "GLOBAL_MOUSE_DOWN") then
