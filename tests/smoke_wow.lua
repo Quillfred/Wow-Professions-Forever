@@ -555,6 +555,33 @@ do
   assert(tools == 1 and te[1].kind == "tool" and te[1].buy and te[1].buy.crafts == 1, "tool once, with a Buy step")
   local tl = Core.StepShopping(fake, te[1].buy)
   assert(type(tl) == "table", "tool materials for Auctionator")
+  -- a reagent two steps share: your stock goes to the earlier step first (made-up recipes and item)
+  do
+    local HERB, SA, SB = 990001, 990101, 990102
+    R[SA], R[SB] = { r = { HERB, 1 } }, { r = { HERB, 2 } }
+    local savedOwned, savedAlts, savedFV = Core.Owned, Core.HaveOnAlts, Core.FromVendor
+    local stock = 80
+    Core.Owned = function(i) return i == HERB and stock or 0 end
+    Core.HaveOnAlts = function() return 0 end
+    Core.FromVendor = function() return false end
+    local p = { max = 300, line = 197, shopping = { craft = {} }, steps = {
+      { from = 56, to = 80, spell = SA, name = "A", crafts = 22, var = 0 },
+      { from = 80, to = 150, spell = SB, name = "B", crafts = 40, var = 0 } } }
+    local function qty(st) local l = Core.StepShopping(p, st); return l[1] and l[1].item == HERB and l[1].qty or 0 end
+    assert(qty(p.steps[1]) == 0, "first step: covered by your 80")
+    assert(qty(p.steps[2]) == 22, "second step: 80 - 22 = 58 left for 80 needed -> buy 22, got " .. qty(p.steps[2]))
+    -- the same step from another plan object (matched by spell and skill) gets the same answer
+    assert(qty({ from = 80, to = 150, spell = SB, name = "B", crafts = 40, var = 0 }) == 22, "step matched by spell and skill")
+    stock = 10
+    assert(qty(p.steps[1]) == 12 and qty(p.steps[2]) == 80, "short for both: 12, then all 80 for the second")
+    stock = 200
+    assert(qty(p.steps[1]) == 0 and qty(p.steps[2]) == 0, "enough for both: nothing")
+    -- a step not in the plan: nothing reserved (as before)
+    stock = 80
+    assert(qty({ from = 1, to = 2, spell = SB, crafts = 40, var = 0 }) == 0, "step not in the plan: whole stock")
+    Core.Owned, Core.HaveOnAlts, Core.FromVendor = savedOwned, savedAlts, savedFV
+    R[SA], R[SB] = nil, nil
+  end
   -- the full window, opened with Full route, follows a switch of profession
   UI.Toggle(197); assert(UI.IsShown())
   UI.AutoOpen(182) -- the test character's other profession
