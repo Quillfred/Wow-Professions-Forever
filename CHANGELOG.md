@@ -2,6 +2,11 @@
 
 ## 0.38.16 (not released yet)
 
+- **A reagent two steps need is bought:** each step's Buy counted all the reagents you have,
+  so when two steps share one (Briarthorn for Rage Potion and Elixir of Wisdom), both said
+  "nothing to buy" though the route was short. Your stock now goes to the steps in route
+  order: the earlier step uses its share first (with the same safety margin), and the later
+  step buys what's left to get. The Auctionator step list and the mini panel's Buy follow.
 - **Gear versions aren't priced from other versions:** the auction house's list for one
   version of a green ("of the Eagle") can hold every version of that item, cheap ones
   included. SkillRoute now counts only the listings that show they are the version you're

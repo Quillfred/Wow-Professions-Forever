@@ -1964,30 +1964,53 @@ function Core.StepShopping(plan, st)
   local r = st.spell and recipes[st.spell]
   if not (r and r.r) then return {} end
   local z = Core.MarginZ(db().settings.margin)
-  local crafts = st.crafts + z * math.sqrt(st.var or 0)
   local made = Core.MadeByRoute(plan)
-  local want, ownedLeft = {}, {}
-  local function add(item, n, depth)
-    local mr = made[item]
-    if mr and depth < 2 then
-      -- bars or bolts you already have go first; only the rest is made from raw materials
-      if ownedLeft[item] == nil then ownedLeft[item] = (Core.Owned(item) or 0) + (Core.HaveOnAlts(item) or 0) end
-      local use = math.min(n, ownedLeft[item])
-      ownedLeft[item] = ownedLeft[item] - use
-      n = n - use
-      if n <= 1e-9 then return end
-      local times = math.ceil(n / (mr.outN or 1) - 1e-9)
-      for i = 1, #mr.r, 2 do add(mr.r[i], mr.r[i + 1] * times, depth + 1) end
-    else
-      want[item] = (want[item] or 0) + n
+  -- What you have is shared by the whole route, in route order: the steps before this one use
+  -- theirs first (with the same safety margin), and only what's left counts for this step.
+  -- Before, each step counted all your stock, so a reagent two steps need was never bought.
+  local ownedLeft, rawLeft = {}, {} -- bars/bolts you have (made by the route); raw materials you have
+  local function have(item) return (Core.Owned(item) or 0) + (Core.HaveOnAlts(item) or 0) end
+  local function stepWant(rr, crafts)
+    local want = {}
+    local function add(item, n, depth)
+      local mr = made[item]
+      if mr and depth < 2 then
+        -- bars or bolts you already have go first; only the rest is made from raw materials
+        if ownedLeft[item] == nil then ownedLeft[item] = have(item) end
+        local use = math.min(n, ownedLeft[item])
+        ownedLeft[item] = ownedLeft[item] - use
+        n = n - use
+        if n <= 1e-9 then return end
+        local times = math.ceil(n / (mr.outN or 1) - 1e-9)
+        for i = 1, #mr.r, 2 do add(mr.r[i], mr.r[i + 1] * times, depth + 1) end
+      else
+        want[item] = (want[item] or 0) + n
+      end
+    end
+    for i = 1, #rr.r, 2 do add(rr.r[i], rr.r[i + 1] * crafts, 0) end
+    return want
+  end
+  local here
+  for i, s in ipairs(plan.steps or {}) do
+    if s == st or (s.spell == st.spell and s.from == st.from) then here = i; break end
+  end
+  for i = 1, (here or 1) - 1 do -- not found in this plan: nothing reserved
+    local s = plan.steps[i]
+    local sr = s.spell and s.crafts and recipes[s.spell]
+    if sr and sr.r then
+      for item, n in pairs(stepWant(sr, s.crafts + z * math.sqrt(s.var or 0))) do
+        if rawLeft[item] == nil then rawLeft[item] = have(item) end
+        rawLeft[item] = math.max(0, rawLeft[item] - math.ceil(n - 1e-9))
+      end
     end
   end
-  for i = 1, #r.r, 2 do add(r.r[i], r.r[i + 1] * crafts, 0) end
+  local want = stepWant(r, st.crafts + z * math.sqrt(st.var or 0))
   local out = {}
   for item, n in pairs(want) do
     local it = Data.items[item]
     local vendorOnly = Core.FromVendor(item)
-    local qty = math.ceil(n - 1e-9) - (Core.Owned(item) or 0) - (Core.HaveOnAlts(item) or 0) -- bought, in the mail: not again
+    if rawLeft[item] == nil then rawLeft[item] = have(item) end
+    local qty = math.ceil(n - 1e-9) - rawLeft[item] -- bought, in the mail, used by earlier steps: counted
     if qty > 0 and not vendorOnly then
       out[#out + 1] = { item = item, name = (GetItemInfo and GetItemInfo(item)) or (it and it[1]) or ("item " .. item), qty = qty }
     end
