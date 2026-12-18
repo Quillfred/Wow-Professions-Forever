@@ -2881,6 +2881,23 @@ do
     assert(Core.Plan(197, 300), "a bad saved step: plans anyway")
     assert(type(Core.Char().current[197].spell) == "number", "and saves a good one")
     print("step in progress: saved for the next plan")
+    -- a skill-up on that step keeps the patterns and tools chosen (no new search)
+    local savedSkills, savedPlan = Core.Skills, ns.Planner.Plan
+    local reused
+    ns.Planner.Plan = function(ctx) reused = ctx.fixedUnlocks ~= nil; return savedPlan(ctx) end
+    local function at(rank) Core.Skills = function() return { [197] = { rank = rank, max = 300 } } end end
+    at(120); Core.InvalidatePatterns()
+    local a = Core.Plan(197, 300)
+    local s1
+    for _, x in ipairs(a.steps) do if x.spell then s1 = x; break end end
+    assert(reused == false, "first plan searches unlocks")
+    assert(s1.to > 121, "test needs a first step longer than one point")
+    at(121); Core.Plan(197, 300)
+    assert(reused == true, "skill-up on the step in progress: unlocks reused, not searched again")
+    at(s1.to); Core.Plan(197, 300)
+    assert(reused == false, "step done: unlocks searched again")
+    ns.Planner.Plan, Core.Skills = savedPlan, savedSkills; Core.InvalidatePatterns()
+    print("step in progress: a skill-up on it keeps the unlocks")
   end
   c.mail = saved
   Core.Changed()

@@ -414,6 +414,12 @@ function Planner.Plan(ctx)
   if ctx.fixedUnlocks then
     for key in pairs(ctx.fixedUnlocks) do chosen[key] = all[key] end
     plan = run(chosen, credit)
+    -- one the route no longer uses (its recipe went grey as you skilled up): off the list
+    local pruned, dropped = {}, false
+    for key, u in pairs(chosen) do
+      if plan.usedUnlocks[key] then pruned[key] = u else dropped = true end
+    end
+    if dropped then chosen, plan = pruned, run(pruned, copy(credit)) end
   else
     -- Greedy: try the unlock whose estimated saving minus price is largest; keep it
     -- only if a full re-plan confirms the total (unlock prices included) drops.
@@ -587,7 +593,8 @@ function Planner.PlanOnce(ctx, credit)
         elseif missing then
           probes[#probes + 1] = { key = missing, r = r, learnAt = learnAt, cost = c, spell = spell }
         else
-          cands[#cands + 1] = { spell = spell, r = r, learnAt = learnAt, how = how, cost = c, est = est }
+          cands[#cands + 1] = { spell = spell, r = r, learnAt = learnAt, how = how, cost = c, est = est,
+                                gross = reagentCost(r, unit) or c }
         end
       end
     end
@@ -598,14 +605,35 @@ function Planner.PlanOnce(ctx, credit)
   local best, pick, alt, savings = {}, {}, {}, {}
   best[to] = 0
   local cur = ctx.current
-  local curK
+  local curK, curOwnCost
   if cur and cur.spell and cur.to then
     for k = 1, #cands do if cands[k].spell == cur.spell then curK = k end end
+  end
+  if curK and ctx.have then
+    -- Materials you hold for the step you're on are already paid for: when deciding
+    -- whether to leave the step, its cost per craft leaves out what your stock covers
+    -- for the crafts left in it (you may have bought them for this step).
+    local c = cands[curK]
+    local crafts = 0
+    for s = from, math.min(cur.to, to) - 1 do
+      local p = Planner.Chance(c.r, s, ctx.bonus)
+      if p > 0 then crafts = crafts + 1 / p end
+    end
+    if crafts > 0 then
+      local paid = 0
+      for i = 1, #c.r.r, 2 do
+        local item, n = c.r.r[i], c.r.r[i + 1]
+        local p = unit(item)
+        local held = ctx.have(item) or 0
+        if p and held > 0 then paid = paid + p * math.min(n, held / crafts) end
+      end
+      curOwnCost = math.max(PER_CRAFT, c.cost - paid)
+    end
   end
   for s = to - 1, from, -1 do
     local bestC, bestK, secondC, secondK = huge, nil, huge, nil
     local nextK = pick[s + 1]
-    local stickyC, curC
+    local stickyC, curC, curCmp
     for k = 1, #cands do
       local c = cands[k]
       if c.learnAt <= s then
@@ -613,7 +641,10 @@ function Planner.PlanOnce(ctx, credit)
         if p > 0 then
           local v = (c.cost + perCraft) / p + (sur[c.spell] or 0)
           if k == nextK then stickyC = v end
-          if k == curK then curC = v end
+          if k == curK then
+            curC = v
+            curCmp = curOwnCost and (curOwnCost + perCraft) / p + (sur[c.spell] or 0) or v
+          end
           if v < bestC then
             secondC, secondK = bestC, bestK
             bestC, bestK = v, k
@@ -627,7 +658,18 @@ function Planner.PlanOnce(ctx, credit)
       secondC, secondK = bestC, bestK
       bestC, bestK = stickyC, nextK
     end
-    if curC and s < cur.to and bestK ~= curK and curC <= bestC * (1 + COMMIT) then
+    -- The challenger is weighed at the materials you'd pay for it now: an intermediate
+    -- credited for a later recipe (Cured Heavy Hide for gloves 20 points on) counts as
+    -- nearly free, which would beat the step you're on every time.
+    local chalC = bestC
+    if curC and s < cur.to and bestK and bestK ~= curK then
+      local b = cands[bestK]
+      if b.gross > b.cost then
+        local p = Planner.Chance(b.r, s, ctx.bonus)
+        chalC = math.max(bestC, (b.gross + perCraft) / p + (sur[b.spell] or 0))
+      end
+    end
+    if curC and s < cur.to and bestK ~= curK and curCmp <= chalC * (1 + COMMIT) then
       secondC, secondK = bestC, bestK
       bestC, bestK = curC, curK
     end

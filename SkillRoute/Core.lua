@@ -1756,7 +1756,16 @@ function Core.Plan(line, target)
   local known, settings = knownSet(line), db().settings
   local nKnown = 0
   for _ in pairs(known) do nKnown = nKnown + 1 end
-  local key = table.concat({ s.rank, target, nKnown, Core.dataVersion, Core.Bonus(), settings.craftValue or 0, settings.resale or 0,
+  -- the step you're on: the first craft step this route showed last time (saved, so a
+  -- /reload keeps it). The planner keeps its recipe through small price changes.
+  local char = Core.Char()
+  char.current = char.current or {}
+  local cur = char.current[line]
+  if cur and not (type(cur.spell) == "number" and type(cur.to) == "number" and cur.to > s.rank) then cur = nil end
+  -- While you follow that step, a skill-up keeps the patterns/tools chosen (re-searching
+  -- them every point flipped the route under you); they're chosen again once it's done.
+  local function rankKey(c) return c and ("cur" .. c.spell .. ">" .. c.to) or tostring(s.rank) end
+  local key = table.concat({ target, nKnown, Core.dataVersion, Core.Bonus(), settings.craftValue or 0, settings.resale or 0,
                              tostring(settings.estimate), tostring(settings.cdmats) }, ":")
   local recipes = Data.professions[line].recipes
   local owned = {}
@@ -1792,13 +1801,9 @@ function Core.Plan(line, target)
   local favorBudget, favorStanding = Core.FavorBalance(), Core.FavorStanding()
   key = key .. ":favor" .. favorBudget .. "/" .. favorStanding
   otherRecipes.n = nil
+  local base = key
+  key = rankKey(cur) .. ":" .. base
   local cached = patternCache[line]
-  -- the step you're on: the first craft step this route showed last time (saved, so a
-  -- /reload keeps it). The planner keeps its recipe through small price changes.
-  local char = Core.Char()
-  char.current = char.current or {}
-  local cur = char.current[line]
-  if cur and not (type(cur.spell) == "number" and type(cur.to) == "number" and cur.to > s.rank) then cur = nil end
   local plan = Planner.Plan({
     current = cur,
     otherRecipes = otherRecipes, otherLine = otherLine,
@@ -1825,10 +1830,11 @@ function Core.Plan(line, target)
   for _, st in ipairs(plan.steps) do
     if st.spell then char.current[line] = { spell = st.spell, to = st.to }; break end
   end
-  if not (cached and cached.key == key) then
+  do -- also after a reuse: one dropped as no longer used stays dropped
     local set = {}
     for k in pairs(plan.unlocks or {}) do set[k] = true end
-    patternCache[line] = { key = key, set = set }
+    -- filed under the step this plan starts with, so the next skill-up on it reuses them
+    patternCache[line] = { key = rankKey(char.current[line]) .. ":" .. base, set = set }
   end
   -- rank books to buy (Expert Cookbook): on the shopping list and in "Buy for", like patterns
   for cap = s.max, target - 1, 75 do

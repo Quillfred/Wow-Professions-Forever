@@ -711,6 +711,65 @@ do
   end
 end
 
+-- A skill-up on the step you're on doesn't flip the route (Leatherworking, 142 -> 143):
+-- Heavy Armor Kit to 150 is shown; buying its leather prices Salt, so Cured Heavy Hide
+-- (credited: Guardian Gloves at 165 use it) looks nearly free at 143. It must not take
+-- over the step: weighed at the materials you'd pay now it isn't cheaper, and leather
+-- you hold for the kits is already paid for.
+do
+  local LW = SkillRouteData.professions[165].recipes
+  local hak, hide, mystic
+  for sp, rr in pairs(LW) do
+    if rr.n == "Heavy Armor Kit" then hak = sp elseif rr.n == "Cured Heavy Hide" then hide = sp
+    elseif rr.n == "Mystic Heavy Armor Kit" then mystic = sp end
+  end
+  check(hak and hide and mystic, "Leatherworking test recipes in the data")
+  local known = {}
+  for sp, rr in pairs(LW) do if rr.src == "T" and (rr.learn or rr.y) <= 140 then known[sp] = true end end
+  -- made-up prices: leather 3s, thread 1s, hide 2s, Mystic's pattern 1g on the AH
+  local base = { [4234] = 300, [2321] = 100, [4235] = 200, [11083] = 150, [3385] = 200, [4291] = 300,
+                 [LW[mystic].pat[1]] = 10000 }
+  local function market(salt)
+    return function(id)
+      if id == 4289 then if salt then return salt, false end return nil end
+      if base[id] then return base[id], false end
+      return price(id)
+    end
+  end
+  local function lw(skill, salt, extra)
+    local c = { recipes = LW, items = items, skill = skill, target = 300, maxSkill = 150, known = known, trainer = {},
+                price = market(salt), ahPrice = function(id) return base[id] end, ahFresh = function() return true end }
+    for k, v in pairs(extra or {}) do c[k] = v end
+    return P.Plan(c)
+  end
+  local function first(pl) for _, st in ipairs(pl.steps) do if st.spell then return st end end end
+  local shown = first(lw(142, nil))
+  check(shown.spell == hak and shown.from == 142 and shown.to == 150,
+    "142, Salt unpriced: Heavy Armor Kit 142-150, got " .. shown.name .. " " .. shown.from .. "-" .. shown.to)
+  local cur = { spell = hak, to = 150 }
+  local free = first(lw(143, 50))
+  check(free.spell == hide and free.credited, "without the step in progress, credited Cured Heavy Hide wins at 143")
+  local kept = first(lw(143, 50, { current = cur }))
+  check(kept.spell == hak and kept.from == 143 and kept.to == 150,
+    "143, Salt 50c: the step in progress stays Heavy Armor Kit to 150, got " .. kept.name .. " " .. kept.from .. "-" .. kept.to)
+  -- Salt at 1c: the hides cost 2s 3c a craft, cheaper per point than the kits even at 20%
+  local cheap = first(lw(143, 1, { current = cur }))
+  check(cheap.spell ~= hak, "Salt at 1c and no leather held: the step in progress gives way")
+  local held = first(lw(143, 1, { current = cur, have = function(id)
+    if id == 4234 then return 45 elseif id == 2321 then return 9 end return 0 end }))
+  check(held.spell == hak and held.to == 150, "leather and thread held for the 7 kits left: the step in progress stays")
+  -- unlocks chosen at 142 reused at 143 (Core keeps them while the step lasts): same step
+  local at142 = lw(142, 50, { current = cur })
+  local set = {}
+  for k in pairs(at142.unlocks) do set[k] = true end
+  local reuse = first(lw(143, 50, { current = cur, fixedUnlocks = set }))
+  check(reuse.spell == hak and reuse.to == 150, "reused unlocks: Heavy Armor Kit kept to 150")
+  -- a reused unlock the route doesn't use any more is dropped, not bought
+  set["p:" .. mystic] = true
+  local stale = lw(149, 50, { fixedUnlocks = set, target = 150 })
+  check(not stale.unlocks["p:" .. mystic], "reused unlock no longer on the route is dropped")
+end
+
 print("\n110->300 route (mock prices):")
 for _, st in ipairs(sticky.steps) do
   if st.gap then print(("  %3d-%3d  GAP: needs a pattern"):format(st.from, st.to))
