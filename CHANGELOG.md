@@ -2,6 +2,12 @@
 
 ## 0.38.16 (not released yet)
 
+- **A skill-up no longer changes the step you're on:** after one craft of the step shown,
+  the route could switch to another recipe, for example to Cured Heavy Hide that only later
+  gloves need, at a low skill-up chance, plus a pattern to buy. The step you're on now keeps
+  its recipe to where it was shown ending unless another is clearly cheaper in what you'd
+  pay now, and materials you already hold for it count as paid. The patterns and tools the
+  route picked stay the same until that step is done.
 - **A reagent two steps need is bought:** each step's Buy counted all the reagents you have,
   so when two steps share one (Briarthorn for Rage Potion and Elixir of Wisdom), both said
   "nothing to buy" though the route was short. Your stock now goes to the steps in route
