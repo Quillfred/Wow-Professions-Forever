@@ -828,9 +828,14 @@ function Core.NearestRecipeTrainer(line, spell, learnAt)
   if tl then
     local seen = {}
     for _, id in ipairs(ids) do seen[id] = true end
-    for id, spells in pairs(tl) do
-      if spells[spell] and not seen[id] and Data.npcs and Data.npcs[id] then
-        ids[#ids + 1] = id; seen[id] = true; known = true
+    for real, spells in pairs(tl) do
+      if spells[spell] then
+        -- stored by the game's NPC id; the data keys ATT NPCs as -(id*10 + side 1/2/3)
+        for _, id in ipairs({ real, -(real * 10 + 1), -(real * 10 + 2), -(real * 10 + 3) }) do
+          if not seen[id] and Data.npcs and Data.npcs[id] then
+            ids[#ids + 1] = id; seen[id] = true; known = true
+          end
+        end
       end
     end
   end

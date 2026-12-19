@@ -747,5 +747,15 @@
    "learn": 175,
    "why": "Greater Mystic Wand: 30s at Hgarth / Kitta Firewind / Annora, skill 175"
   }
+ },
+ "npcPositions": {
+  "_about": "ATT NPC positions corrected from the game (SkillRoute's own place records): [npc id] = zone coords + world coords on its map",
+  "3355": {
+   "zx": 82.3,
+   "zy": 23.2,
+   "x": 2056.9,
+   "y": -4834.9,
+   "why": "Saru Steelfury: ATT 76.4, 34.4; in game 82.3, 23.0-23.3 (2026-12-18)"
+  }
  }
 }
