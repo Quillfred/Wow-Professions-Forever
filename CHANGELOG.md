@@ -2,6 +2,12 @@
 
 ## 0.38.16 (not released yet)
 
+- **Recipes learned at 125-149 point to the nearest trainer who teaches them:** Iron
+  Buckle and Golden Rod sent Horde blacksmiths in Undercity to Orgrimmar, though the
+  Undercity trainer teaches them. A trainer who trains up to 150 also teaches the recipes
+  learned under 150 (and likewise under 75 and 225), so those trainers now count too. And
+  when you open a trainer's window, SkillRoute notes which recipes that trainer lists and
+  counts them from then on, whatever the data file says.
 - **A skill-up no longer changes the step you're on:** after one craft of the step shown,
   the route could switch to another recipe, for example to Cured Heavy Hide that only later
   gloves need, at a low skill-up chance, plus a pattern to buy. The step you're on now keeps
