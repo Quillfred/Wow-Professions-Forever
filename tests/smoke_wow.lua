@@ -245,6 +245,16 @@ Core.Char()
 Core.ScanTrainer()
 assert(SkillRouteDB.trainer[197][8764].req == 145, "Earthen Vest matched by created item -> classic version")
 assert(SkillRouteDB.trainer[197][8764].cost == 1500)
+-- no NPC GUID: nothing recorded about who teaches what
+assert(not (SkillRouteDB.teaches and SkillRouteDB.teaches[197]), "no GUID, no teacher record")
+do -- with a GUID the window's recipes are noted under that NPC id (made-up 999001)
+  local savedGuid = _G.UnitGUID
+  _G.UnitGUID = function(u) if u == "npc" then return "Creature-0-1-0-1-999001-0000ABCD" end end
+  Core.ScanTrainer()
+  assert(SkillRouteDB.teaches[197][999001][8764], "trainer window: Earthen Vest taught by NPC 999001")
+  SkillRouteDB.teaches = nil
+  _G.UnitGUID = savedGuid
+end
 local tr = SkillRouteDB.places.trainers[197].Hgarth
 assert(tr and tr.ranks.Expert and tr.zone == "Stonetalon Mountains" and tr.x == 47.2 and tr.y == 61.8 and tr.faction == "Horde",
   "trainer name, rank, zone and coordinates recorded")
@@ -1105,6 +1115,26 @@ do
   local loc = Core.NearestRecipeTrainer(185, 6500, 125)
   assert(loc and loc.npc, "a Cooking trainer for an Expert-level recipe")
   print("goblin deviled clams trainer: " .. loc.npc)
+  -- Iron Buckle / Golden Rod (Expert tier in ATT, learned at 125): the tier-below trainer
+  -- teaches recipes under its 150 cap, so the Undercity's James Van Brunt (mask 2) counts
+  local D2 = SkillRouteData
+  assert(D2.trainers[164][4596] == 2 and D2.recipeTier[8768] == 3, "data as reported")
+  local realNearest, got = Core.NearestNPC, nil
+  Core.NearestNPC = function(ids) got = {}; for _, id in ipairs(ids) do got[id] = true end; return realNearest(ids) end
+  Core.NearestRecipeTrainer(164, 8768, 125)
+  assert(got[4596] and got[-33552], "Iron Buckle: James Van Brunt and Saru Steelfury both count")
+  Core.NearestRecipeTrainer(164, 14379, 125)
+  assert(got[4596], "Golden Rod: James Van Brunt counts")
+  -- at or over the cap the tier-below trainer doesn't count
+  Core.NearestRecipeTrainer(164, 8768, 150)
+  assert(not got[4596] and got[-33552], "learn 150: Expert-tier trainers only")
+  -- a trainer window that listed the recipe wins over the data: a made-up spell 9999901
+  -- seen at James Van Brunt is routed there though no tier says so
+  SkillRouteDB.teaches = { [164] = { [4596] = { [9999901] = true } } }
+  local seen, exactSeen = Core.NearestRecipeTrainer(164, 9999901, 260)
+  assert(got[4596] and seen and exactSeen, "recorded trainer for an unlisted recipe")
+  SkillRouteDB.teaches = nil
+  Core.NearestNPC = realNearest
   print("ah why (Horde, Cooked Crab Claw):" .. why)
   -- its 4s vendor price is Alliance-only: for Horde the price is the AH's 1g 50s, and
   -- an AH pattern step shows that, not "last seen 4s"

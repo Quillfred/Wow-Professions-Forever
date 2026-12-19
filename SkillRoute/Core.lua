@@ -312,12 +312,27 @@ function Core.TrainerService(i)
   return line, match, req, cost, kind
 end
 
+-- NPC id of the unit you're talking to ("Creature-0-x-x-x-<id>-<spawn>"), or nil
+local function npcId()
+  local g = UnitGUID and UnitGUID("npc")
+  local id = g and g:match("^Creature%-%d+%-%d+%-%d+%-%d+%-(%d+)")
+  return id and tonumber(id)
+end
+
 function Core.ScanTrainer()
   if not (GetNumTrainerServices and GetTrainerServiceInfo and GetTrainerServiceSkillReq) then return end
   recordTrainer()
   local d, found = db(), 0
+  local npc = npcId()
+  d.teaches = d.teaches or {} -- [line][npc id][spell] = true: seen in that trainer's window
   for i = 1, GetNumTrainerServices() do
     local line, match, req, cost = Core.TrainerService(i)
+    if match and npc then
+      d.teaches[line] = d.teaches[line] or {}
+      local t = d.teaches[line][npc] or {}
+      d.teaches[line][npc] = t
+      if not t[match] then t[match] = true; found = found + 1 end
+    end
     if match then
       d.trainer[line] = d.trainer[line] or {}
       local old = d.trainer[line][match]
@@ -780,6 +795,8 @@ local function trainersTeaching(line, tier)
   return ids
 end
 
+local TIER_CAP = { 75, 150, 225, 300 } -- skill cap of the rank each tier trains
+
 function Core.NearestTrainer(line, rankStep) -- rankStep: 2 Journeyman, 3 Expert, 4 Artisan
   return Core.NearestNPC(trainersTeaching(line, rankStep))
 end
@@ -794,6 +811,29 @@ function Core.NearestRecipeTrainer(line, spell, learnAt)
     tier = L >= 225 and 4 or L >= 125 and 3 or L >= 50 and 2 or 1
   end
   local ids = trainersTeaching(line, tier)
+  -- A trainer of the tier below raises you to its cap (Journeyman 150, Expert 225), and
+  -- in Forever also teaches the recipes learned under that cap: the Undercity's Journeyman
+  -- blacksmith teaches Iron Buckle (Expert tier in ATT, learned at 125).
+  local L = learnAt or 0
+  if tier > 1 and L > 0 and L < TIER_CAP[tier - 1] then
+    local seen = {}
+    for _, id in ipairs(ids) do seen[id] = true end
+    for _, id in ipairs(trainersTeaching(line, tier - 1)) do
+      if not seen[id] then ids[#ids + 1] = id; seen[id] = true end
+    end
+  end
+  -- trainers whose window listed this recipe (the game wins over the data file)
+  local teaches = db().teaches
+  local tl = teaches and teaches[line]
+  if tl then
+    local seen = {}
+    for _, id in ipairs(ids) do seen[id] = true end
+    for id, spells in pairs(tl) do
+      if spells[spell] and not seen[id] and Data.npcs and Data.npcs[id] then
+        ids[#ids + 1] = id; seen[id] = true; known = true
+      end
+    end
+  end
   -- estimated tier with no trainer (Cooking trainers only list Journeyman): the highest
   -- tier below that has one, rather than no name at all
   local t = tier
