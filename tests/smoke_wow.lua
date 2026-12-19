@@ -1133,8 +1133,15 @@ do
   SkillRouteDB.teaches = { [164] = { [4596] = { [9999901] = true } } }
   local seen, exactSeen = Core.NearestRecipeTrainer(164, 9999901, 260)
   assert(got[4596] and seen and exactSeen, "recorded trainer for an unlisted recipe")
+  -- stored by the game's NPC id (3355); the data keys Saru as -33552 (ATT, Horde)
+  SkillRouteDB.teaches = { [164] = { [3355] = { [9999902] = true } } }
+  local saru = Core.NearestRecipeTrainer(164, 9999902, 260)
+  assert(got[-33552] and saru and saru.id == -33552, "game NPC id maps to the ATT data key")
   SkillRouteDB.teaches = nil
   Core.NearestNPC = realNearest
+  -- Saru Steelfury where the game shows him (82.3, 23.0-23.3), not ATT's 76.4, 34.4
+  local sr = D2.npcs[-33552]
+  assert(sr[10] == 82.3 and sr[11] == 23.2 and sr[12] == 1454, "Saru's corrected spot")
   print("ah why (Horde, Cooked Crab Claw):" .. why)
   -- its 4s vendor price is Alliance-only: for Horde the price is the AH's 1g 50s, and
   -- an AH pattern step shows that, not "last seen 4s"
@@ -1478,6 +1485,10 @@ do
   fireR("TRAINER_SHOW")
   fireR("GOSSIP_SHOW")
   assert(SkillRouteDB.log.done.trainer and SkillRouteDB.log.done.trainer2, "trainer steps done")
+  do -- entries keep both map coordinates (x and y)
+    local e = SkillRouteDB.log.entries[#SkillRouteDB.log.entries]
+    assert(e and e.x and e.y, "log entry has x and y: " .. tostring(e and e.x) .. ", " .. tostring(e and e.y))
+  end
   -- vendor
   fireR("MERCHANT_SHOW")
   assert(SkillRouteDB.log.done.vendor, "vendor step done")

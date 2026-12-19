@@ -577,8 +577,12 @@ def main():
     npc_rows = {}  # key -> (name, side, lua row)
     SIDE_K = {"A": 1, "H": 2, "AH": 3}
 
+    ck_pos = {int(k): v for k, v in checks.get("npcPositions", {}).items() if k.isdigit()}
+
     def att_npc(k):
         n = att["npcs"][k]
+        if n["id"] in ck_pos:  # position checked in game (forever_checks.json)
+            n = dict(n, **{f: ck_pos[n["id"]][f] for f in ("x", "y", "zx", "zy")})
         key = -(n["id"] * 10 + SIDE_K[n["side"]])  # negative: never collides with Classic IDs
         if key not in npc_rows:
             c = continent(n["map"], n["x"], n["y"])

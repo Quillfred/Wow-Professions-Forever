@@ -40,7 +40,7 @@ local function where()
   local p = m and C_Map.GetPlayerMapPosition and C_Map.GetPlayerMapPosition(m, "player")
   local info = m and C_Map.GetMapInfo and C_Map.GetMapInfo(m)
   local x, y
-  if p then x, y = p.GetXY and p:GetXY() end
+  if p and p.GetXY then x, y = p:GetXY() end
   return (info and info.name) or (GetRealZoneText and GetRealZoneText()) or "?",
          x and math.floor(x * 1000 + 0.5) / 10, y and math.floor(y * 1000 + 0.5) / 10
 end

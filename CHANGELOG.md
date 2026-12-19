@@ -8,6 +8,12 @@
   learned under 150 (and likewise under 75 and 225), so those trainers now count too. And
   when you open a trainer's window, SkillRoute notes which recipes that trainer lists and
   counts them from then on, whatever the data file says.
+- **Saru Steelfury's spot in Orgrimmar is right:** the arrow pointed about 135 yards away
+  while you stood next to him. He's now at 82.3, 23.2, where the game shows him.
+- **Trainers you've visited count for the Orgrimmar and other AllTheThings trainers too:**
+  the trainer-window memory above was ignored for trainers the data lists from
+  AllTheThings (Saru Steelfury, Snarl and others).
+- **/sr log notes both map coordinates:** entries only had the x coordinate.
 - **A skill-up no longer changes the step you're on:** after one craft of the step shown,
   the route could switch to another recipe, for example to Cured Heavy Hide that only later
   gloves need, at a low skill-up chance, plus a pattern to buy. The step you're on now keeps
