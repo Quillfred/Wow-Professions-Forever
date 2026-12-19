@@ -8,6 +8,10 @@
   learned under 150 (and likewise under 75 and 225), so those trainers now count too. And
   when you open a trainer's window, SkillRoute notes which recipes that trainer lists and
   counts them from then on, whatever the data file says.
+- **A step that reaches its end isn't stretched:** at the end of a Heavy Blasting Powder
+  step shown "to 138", the route could make it 138-142 and push the next step back after a
+  small price move. The step shown next now keeps its recipe and range too, like the step
+  you're on, unless another gets 10% cheaper per point.
 - **Saru Steelfury's spot in Orgrimmar is right:** the arrow pointed about 135 yards away
   while you stood next to him. He's now at 82.3, 23.2, where the game shows him.
 - **Trainers you've visited count for the Orgrimmar and other AllTheThings trainers too:**

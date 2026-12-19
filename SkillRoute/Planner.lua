@@ -10,7 +10,8 @@ local floor, ceil, huge = math.floor, math.ceil, math.huge
 -- instead of switching. Avoids routes that flip A,B,A,B over near-equal costs.
 local STICKY_DEFAULT = 0.03
 -- The step you're on (ctx.current: the first craft step shown last time) keeps its recipe
--- up to where it was shown ending unless another is this much cheaper per point. Prices
+-- up to where it was shown ending unless another is this much cheaper per point; so does
+-- the step shown after it (ctx.current.next), from there to where it was shown ending. Prices
 -- seen while you browse or buy move a little; that shouldn't send you to a new recipe
 -- after you've bought for this one.
 local COMMIT = 0.10
@@ -605,9 +606,19 @@ function Planner.PlanOnce(ctx, credit)
   local best, pick, alt, savings = {}, {}, {}, {}
   best[to] = 0
   local cur = ctx.current
-  local curK, curOwnCost
+  local curK, curOwnCost, nxtK
+  local nxt = cur and cur.next
   if cur and cur.spell and cur.to then
-    for k = 1, #cands do if cands[k].spell == cur.spell then curK = k end end
+    for k = 1, #cands do
+      if cands[k].spell == cur.spell then curK = k end
+      if nxt and nxt.to and cands[k].spell == nxt.spell then nxtK = k end
+    end
+  end
+  -- the recipe held at skill s (the step you're on, then the one shown after it), or nil
+  local function heldAt(s)
+    if not cur or not cur.to then return nil end
+    if s < cur.to then return curK end
+    if nxt and nxt.to and s < nxt.to then return nxtK end
   end
   if curK and ctx.have then
     -- Materials you hold for the step you're on are already paid for: when deciding
@@ -634,6 +645,7 @@ function Planner.PlanOnce(ctx, credit)
     local bestC, bestK, secondC, secondK = huge, nil, huge, nil
     local nextK = pick[s + 1]
     local stickyC, curC, curCmp
+    local holdK = heldAt(s)
     for k = 1, #cands do
       local c = cands[k]
       if c.learnAt <= s then
@@ -641,9 +653,9 @@ function Planner.PlanOnce(ctx, credit)
         if p > 0 then
           local v = (c.cost + perCraft) / p + (sur[c.spell] or 0)
           if k == nextK then stickyC = v end
-          if k == curK then
+          if k == holdK then
             curC = v
-            curCmp = curOwnCost and (curOwnCost + perCraft) / p + (sur[c.spell] or 0) or v
+            curCmp = (k == curK and s < cur.to and curOwnCost) and (curOwnCost + perCraft) / p + (sur[c.spell] or 0) or v
           end
           if v < bestC then
             secondC, secondK = bestC, bestK
@@ -662,16 +674,16 @@ function Planner.PlanOnce(ctx, credit)
     -- credited for a later recipe (Cured Heavy Hide for gloves 20 points on) counts as
     -- nearly free, which would beat the step you're on every time.
     local chalC = bestC
-    if curC and s < cur.to and bestK and bestK ~= curK then
+    if curC and bestK and bestK ~= holdK then
       local b = cands[bestK]
       if b.gross > b.cost then
         local p = Planner.Chance(b.r, s, ctx.bonus)
         chalC = math.max(bestC, (b.gross + perCraft) / p + (sur[b.spell] or 0))
       end
     end
-    if curC and s < cur.to and bestK ~= curK and curCmp <= chalC * (1 + COMMIT) then
+    if curC and bestK ~= holdK and curCmp <= chalC * (1 + COMMIT) then
       secondC, secondK = bestC, bestK
-      bestC, bestK = curC, curK
+      bestC, bestK = curC, holdK
     end
     if bestK then
       pick[s], best[s] = bestK, bestC + best[s + 1]
@@ -713,7 +725,8 @@ function Planner.PlanOnce(ctx, credit)
     local eps = 1e-9
     local because
     if to_ > ta + eps then
-      because = (cur and c.spell == cur.spell and s < cur.to) and "started" -- the step you're on, within 10%
+      local h = heldAt(s)
+      because = (h and cands[h] and cands[h].spell == c.spell) and "started" -- the step you're on or the next shown, within 10%
                 or "sticky"                   -- kept the next step's recipe, within 3%
     elseif no + so > na + sa + eps then
       because = "time"                        -- dearer in gold: your craft's-time setting won it

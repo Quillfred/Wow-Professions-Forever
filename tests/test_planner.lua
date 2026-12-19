@@ -711,6 +711,37 @@ do
   end
 end
 
+-- The step shown next is held too: Heavy Blasting Powder "to 138" became 138-142 when the
+-- step reached its end. Here: shown Azure Silk Cloak 150-166 then Crimson Silk Vest 166-175;
+-- Bolt of Silk Cloth 5% dearer would make it cloak to 167, vest 167-174.
+do
+  local cloak, vest
+  for sp, rr in pairs(T) do
+    if rr.n == "Azure Silk Cloak" then cloak = sp elseif rr.n == "Crimson Silk Vest" then vest = sp end
+  end
+  local known = { [cloak] = true, [vest] = true }
+  for sp, rr in pairs(T) do if (rr.learn or rr.y) <= 165 and rr.src ~= "p" and rr.src ~= "x" then known[sp] = true end end
+  local function silk(m)
+    return function(id) if id == 4306 then return 150 * m, false elseif id == 6260 then return 50, false end return price(id) end
+  end
+  local function crafts(pl) local o = {} for _, st in ipairs(pl.steps) do if st.spell then o[#o + 1] = st end end return o end
+  local shown = crafts(P.Plan(ctxFor(150, 300, known, { price = silk(1) })))
+  check(shown[1].spell == cloak and shown[1].to == 166 and shown[2].spell == vest and shown[2].to == 175,
+    "shown: cloak to 166, vest 166-175")
+  local free = crafts(P.Plan(ctxFor(160, 300, known, { price = silk(1.05) })))
+  check(free[1].to == 167 and free[2].to == 174, "without holding: the boundaries move (the report)")
+  local held = crafts(P.Plan(ctxFor(160, 300, known, { price = silk(1.05),
+    current = { spell = cloak, to = 166, next = { spell = vest, to = 175 } } })))
+  check(held[1].spell == cloak and held[1].to == 166 and held[2].spell == vest and held[2].from == 166 and held[2].to == 175,
+    "held: cloak to 166, vest 166-175 through a small price change, got " .. held[1].to .. "/" .. held[2].to)
+  -- at 166 the vest step is the one you're on: the cloak isn't extended
+  local at166 = crafts(P.Plan(ctxFor(166, 300, known, { price = silk(1.05), current = { spell = vest, to = 175 } })))
+  check(at166[1].spell == vest and at166[1].to == 175, "at the step's end the next shown step goes on unchanged")
+  local big = crafts(P.Plan(ctxFor(160, 300, known, { price = silk(3),
+    current = { spell = cloak, to = 166, next = { spell = vest, to = 175 } } })))
+  check(not (big[2] and big[2].spell == vest and big[2].from == 166 and big[2].to == 175), "a big change still moves the next step")
+end
+
 -- A skill-up on the step you're on doesn't flip the route (Leatherworking, 142 -> 143):
 -- Heavy Armor Kit to 150 is shown; buying its leather prices Salt, so Cured Heavy Hide
 -- (credited: Guardian Gloves at 165 use it) looks nearly free at 143. It must not take

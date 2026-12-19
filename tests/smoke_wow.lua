@@ -1115,6 +1115,13 @@ do
   local loc = Core.NearestRecipeTrainer(185, 6500, 125)
   assert(loc and loc.npc, "a Cooking trainer for an Expert-level recipe")
   print("goblin deviled clams trainer: " .. loc.npc)
+  -- the step you're on: promoted to the step shown next once it reaches its end
+  local on = Core.StepOn({ spell = 1, to = 138, next = { spell = 2, to = 142 } }, 138)
+  assert(on and on.spell == 2 and on.to == 142 and not on.next, "step end: the next shown step is the one you're on")
+  assert(Core.StepOn({ spell = 1, to = 138, next = { spell = 2, to = 142 } }, 137).spell == 1, "before the end: unchanged")
+  assert(Core.StepOn({ spell = 1, to = 138, next = { spell = 2, to = 142 } }, 142) == nil, "past both: none")
+  assert(Core.StepOn({ spell = 1, to = 138 }, 138) == nil, "old save without next: none at its end")
+  assert(Core.StepOn({ spell = 1, to = 138, next = { spell = 2, to = 130 } }, 120).next == nil, "a bad next is dropped")
   -- Iron Buckle / Golden Rod (Expert tier in ATT, learned at 125): the tier-below trainer
   -- teaches recipes under its 150 cap, so the Undercity's James Van Brunt (mask 2) counts
   local D2 = SkillRouteData
@@ -2918,6 +2925,9 @@ do
     for _, x in ipairs(pl.steps) do if x.spell then st1 = x; break end end
     local cur = Core.Char().current[197]
     assert(cur and cur.spell == st1.spell and cur.to == st1.to, "the first craft step is saved as the step in progress")
+    local st2
+    for _, x in ipairs(pl.steps) do if x.spell and x ~= st1 then st2 = x; break end end
+    assert(not st2 or (cur.next and cur.next.spell == st2.spell and cur.next.to == st2.to), "the step shown next is saved with it")
     Core.Char().current[197] = { spell = "junk" }
     assert(Core.Plan(197, 300), "a bad saved step: plans anyway")
     assert(type(Core.Char().current[197].spell) == "number", "and saves a good one")

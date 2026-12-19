@@ -1719,6 +1719,21 @@ function Core.OtherMakers(line)
 end
 
 local MAX_SKILL = 300
+-- The saved step you're on ({spell, to, next = {spell, to}}) at skill rank: once it reaches
+-- its shown end, the step shown after it becomes the one you're on. nil if none applies.
+local function validStep(c) return type(c) == "table" and type(c.spell) == "number" and type(c.to) == "number" end
+function Core.StepOn(cur, rank)
+  if not validStep(cur) then return nil end
+  if cur.to <= rank then
+    local n = cur.next
+    return validStep(n) and n.to > rank and { spell = n.spell, to = n.to } or nil
+  end
+  if cur.next and not (validStep(cur.next) and cur.next.to > cur.to) then
+    return { spell = cur.spell, to = cur.to }
+  end
+  return cur
+end
+
 function Core.Plan(line, target)
   local s = Core.Skills()[line]
   if not s then -- fall back to the open profession window, if it is this profession
@@ -1806,7 +1821,7 @@ function Core.Plan(line, target)
   local char = Core.Char()
   char.current = char.current or {}
   local cur = char.current[line]
-  if cur and not (type(cur.spell) == "number" and type(cur.to) == "number" and cur.to > s.rank) then cur = nil end
+  cur = Core.StepOn(cur, s.rank)
   -- While you follow that step, a skill-up keeps the patterns/tools chosen (re-searching
   -- them every point flipped the route under you); they're chosen again once it's done.
   local function rankKey(c) return c and ("cur" .. c.spell .. ">" .. c.to) or tostring(s.rank) end
@@ -1872,8 +1887,12 @@ function Core.Plan(line, target)
     hasSpec = function(id) local k = IsPlayerSpell or IsSpellKnown; return k and k(id) or false end,
   })
   char.current[line] = nil
-  for _, st in ipairs(plan.steps) do
-    if st.spell then char.current[line] = { spell = st.spell, to = st.to }; break end
+  for _, st in ipairs(plan.steps) do -- the first two craft steps shown
+    if st.spell then
+      local c = char.current[line]
+      if not c then char.current[line] = { spell = st.spell, to = st.to }
+      else c.next = { spell = st.spell, to = st.to }; break end
+    end
   end
   do -- also after a reuse: one dropped as no longer used stays dropped
     local set = {}
