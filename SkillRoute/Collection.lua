@@ -42,10 +42,13 @@ function Book.Source(r, short)
   if r.src == "p" then
     local item = r.pat and r.pat[1]
     local sold = item and ((Data.vendorNpcs and Data.vendorNpcs[item]) or Core.Place("vendor", item))
+    local pv = item and Data.patternVendors and Data.patternVendors[item]
+    local side = pv and (pv[1] == "A" and "Alliance" or pv[1] == "H" and "Horde") or nil
     local from = r.from or "found in the world"
     if short and from:find("/", 1, true) then from = from:match("^[^/]+") .. ", ..." end
-    local how = sold and "Pattern from a vendor" or ("Pattern: " .. from)
-    return how .. (r.rep and " (reputation)" or "")
+    local how = (sold or pv) and ((short and "Vendor" or "Vendor pattern") .. (side and (" (" .. side .. " only)") or ""))
+      or ("Pattern: " .. from)
+    return how .. (r.rep and (short and ", rep." or " (reputation)") or "")
   end
   return r.from or "Unknown"
 end
