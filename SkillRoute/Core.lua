@@ -8,6 +8,13 @@ ns.Core = Core
 local Data, Planner = SkillRouteData, ns.Planner
 local CALLER = addonName
 
+-- GetItemInfo's results for an item, or nothing. Forever has only C_Item.GetItemInfo (the old
+-- global is nil there, checked in game 2026-12-20); the global is for other clients.
+function Core.ItemInfo(item)
+  local get = (C_Item and C_Item.GetItemInfo) or GetItemInfo
+  if get and item then return get(item) end
+end
+
 -- Saved data -----------------------------------------------------------------
 -- SkillRouteDB.trainer is account-wide (trainers teach the same to everyone).
 -- SkillRouteDB.chars[char] holds what this character knows.
@@ -2082,7 +2089,7 @@ function Core.StepShopping(plan, st)
     if rawLeft[item] == nil then rawLeft[item] = have(item) end
     local qty = math.ceil(n - 1e-9) - rawLeft[item] -- bought, in the mail, used by earlier steps: counted
     if qty > 0 and not vendorOnly then
-      out[#out + 1] = { item = item, name = (GetItemInfo and GetItemInfo(item)) or (it and it[1]) or ("item " .. item), qty = qty }
+      out[#out + 1] = { item = item, name = Core.ItemInfo(item) or (it and it[1]) or ("item " .. item), qty = qty }
     end
   end
   table.sort(out, function(a, b) return a.name < b.name end)
@@ -2092,7 +2099,7 @@ function Core.StepShopping(plan, st)
   if u and u.via == "ah" and u.item and (Core.Owned(u.item) or 0) == 0 then
     local it = Data.items[u.item]
     table.insert(out, 1, { item = u.item, qty = 1, pattern = true,
-      name = (GetItemInfo and GetItemInfo(u.item)) or (it and it[1]) or ("item " .. u.item) })
+      name = Core.ItemInfo(u.item) or (it and it[1]) or ("item " .. u.item) })
   end
   return out
 end
@@ -2690,7 +2697,7 @@ function Core.ExportToAuctionator(plan)
   local terms, n = {}, 0
   for _, b in ipairs(plan.shopping.buy) do
     if b.buy > 0 and not (b.vendor and not b.ah) then
-      local name = (GetItemInfo and GetItemInfo(b.item)) or b.name
+      local name = Core.ItemInfo(b.item) or b.name
       local term
       if api.ConvertToSearchString then
         local ok, s = pcall(api.ConvertToSearchString, addonName, { searchString = name, isExact = true, quantity = b.buy })

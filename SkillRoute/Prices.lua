@@ -560,7 +560,7 @@ function nextDepth()
     if ok and type(info) == "table" and info.isCommodity ~= nil then kind = info.isCommodity and "commodity" or "item" end
   end
   local cached = C_Item and C_Item.IsItemDataCachedByID
-  d.log = { item = d.item, name = (GetItemInfo and GetItemInfo(d.item)) or ("item " .. d.item), n = d.n, gap = gap,
+  d.log = { item = d.item, name = Core.ItemInfo(d.item) or ("item " .. d.item), n = d.n, gap = gap,
             commodity = kind,
             loaded = (not cached) and "?" or (cached(d.item) and "yes" or "no"), tries = {} }
   SkillRouteDB.scanLog.items[#SkillRouteDB.scanLog.items + 1] = d.log

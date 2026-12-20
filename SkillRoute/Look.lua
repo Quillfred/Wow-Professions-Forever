@@ -424,7 +424,7 @@ function Look.IconFrame(parent, icon)
   b:SetPoint("TOPLEFT", icon, "TOPLEFT", -3 * k, 3 * k); b:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 5 * k, -5 * k)
   function b:SetItem(item)
     local q = item and ((C_Item and C_Item.GetItemQualityByID and C_Item.GetItemQualityByID(item))
-                        or (GetItemInfo and select(3, GetItemInfo(item))))
+                        or select(3, ns.Core.ItemInfo(item)))
     local a = atlas(QUALITY[q or 0] or "professions-slot-frame-green")
     if not a then self:Hide(); return end
     sub(self, a, 0, 1, 0, 1)

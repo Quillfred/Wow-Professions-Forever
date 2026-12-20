@@ -28,10 +28,9 @@ read_globals = wowapi.read_globals("tests/lint/forever-71542", {
     "Auctionator", "DataStore", "ForeverSniperAPI", "Syndicator", "TomTom", "TSM_API",
     -- The addon's own: a frame it creates by name, and the tests' namespace hook
     "SkillRouteBankButton", "SkillRouteTestNS",
-    -- NOT on Forever 71542 (absent from the API list): old names read behind a nil check or as
-    -- the fallback of a C_ function, so on Forever that branch never runs. Exception:
-    -- Recorder.lua calls GetItemInfo without a check (disenchant log).
-    -- Being confirmed in the client (hub inbox, 2026-12-20); don't add to this list.
+    -- NOT on Forever 71542 (absent from the API list, all confirmed nil in game 2026-12-20): old
+    -- names read only behind a nil check or as the fallback of a C_ function, for other clients.
+    -- On Forever that branch never runs. Don't add to this list.
     "GetAddOnMetadata", "GetAuctionItemLink", "GetContainerItemID", "GetContainerItemInfo",
     "GetContainerNumFreeSlots", "GetContainerNumSlots", "GetFactionInfoByID", "GetGossipText",
     "GetItemCooldown", "GetItemCount", "GetItemIcon", "GetItemInfo", "GetItemInfoInstant",

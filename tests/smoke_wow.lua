@@ -1502,7 +1502,10 @@ do
                      GetContainerItemID = function(b, sl) return b == 0 and bag[sl] or nil end }
   local have = 1
   _G.GetItemCount = function(id, bank) if id == 7051 then return have end return savedCount(id, bank) end
-  _G.GetItemInfo = function(id) if id == 7051 then return "Earthen Vest", nil, 2, 22, 0, "Armor", "Cloth", 1, "", 0, 0, 4 end end
+  -- as on Forever: no GetItemInfo global (checked in game), only C_Item.GetItemInfo
+  local savedCItem = _G.C_Item
+  _G.GetItemInfo = nil
+  _G.C_Item = { GetItemInfo = function(id) if id == 7051 then return "Earthen Vest", nil, 2, 22, 0, "Armor", "Cloth", 1, "", 0, 0, 4 end end }
   _G.GetNumLootItems = function() return 1 end
   _G.GetLootSlotLink = function() return "|Hitem:10940::|h" end
   _G.GetLootSlotInfo = function() return nil, "Strange Dust", 3 end
@@ -1550,7 +1553,7 @@ do
   print(("recorder: %d entries, steps ticked in order; last message: %s"):format(#SkillRouteDB.log.entries,
     tostring(said[#said - 1]):gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", "")))
   _G.C_Container, _G.GetItemCount, _G.GetTime, _G.UnitGUID = savedC, savedCount, savedTime, savedGuid
-  _G.GetItemInfo = function() return nil end
+  _G.GetItemInfo, _G.C_Item = function() return nil end, savedCItem
   GetProfessions, GetProfessionInfo = saved[1], saved[2]
   SkillRouteDB.log = nil
 end
