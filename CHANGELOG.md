@@ -2,6 +2,12 @@
 
 ## 0.38.16 (not released yet)
 
+- **Your Buy-tab search for one gear version is saved again:** since the "gear versions" fix
+  below, a search on the Buy tab for one version (for example "of the Sorcerer") saved nothing,
+  so the tooltip kept an older price. The auction house's own version number on each listing
+  now decides; the item link is only read when that number is missing. Your own listings are
+  still left out.
+
 - **The buy panel stays on screen:** it always docked to the right of the auction house, so with
   the AH window on the right side of the screen half the panel was off-screen. Each time it opens it
   now docks on the right if it fits there, else on the left, else it is kept on screen. Dragging

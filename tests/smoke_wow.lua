@@ -4644,16 +4644,23 @@ do
   pf.OnEvent(pf, "ITEM_SEARCH_RESULTS_UPDATED", { itemID = G, itemSuffix = -55 })
   x = P.SeenVersion(G .. ":-55")
   assert(x and x.p == 1798 and x.at == 20 and x.listed == 61, "other versions left out: " .. tostring(x and x.p) .. " " .. tostring(x and x.listed))
-  -- a row whose key and link disagree is not this version
+  -- the key decides: a link numbered differently (Forever: key 14299, link another number)
+  -- doesn't drop the row
   rows = { { buyoutAmount = 470, quantity = 1, itemKey = { itemID = G, itemSuffix = -55 },
-             itemLink = "|cff1eff00|Hitem:990020::::::-60::::::|h[x]|h|r" }, row(1798, 20) }
+             itemLink = "|cff1eff00|Hitem:990020::::::812::::::|h[x]|h|r" }, row(1798, 20) }
   pf.OnEvent(pf, "ITEM_SEARCH_RESULTS_UPDATED", { itemID = G, itemSuffix = -55 })
-  assert(P.SeenVersion(G .. ":-55").p == 1798, "key and link disagree: left out")
+  assert(P.SeenVersion(G .. ":-55").p == 470, "key says this version: counted whatever the link says")
+  -- no key suffix: the link says, and another version's link is left out
+  rows = { { buyoutAmount = 470, quantity = 1, itemLink = "|cff1eff00|Hitem:990020::::::-60::::::|h[x]|h|r" },
+           { buyoutAmount = 1798 * 20, quantity = 20, itemLink = "|cff1eff00|Hitem:990020::::::-55::::::|h[x]|h|r" } }
+  pf.OnEvent(pf, "ITEM_SEARCH_RESULTS_UPDATED", { itemID = G, itemSuffix = -55 })
+  assert(P.SeenVersion(G .. ":-55").p == 1798, "link of another version: left out")
   -- a row that doesn't say its version: the list may be pooled, so nothing is recorded
   PB.seenVer = nil
   rows = { row(1798, 20), { buyoutAmount = 470, quantity = 1 } }
   pf.OnEvent(pf, "ITEM_SEARCH_RESULTS_UPDATED", { itemID = G, itemSuffix = -55 })
   assert(not P.SeenVersion(G .. ":-55"), "unknown version in the list: not recorded as this version's price")
+  assert(PB.seenVerSkip and PB.seenVerSkip.key == G .. ":-55" and PB.seenVerSkip.why:find("row 2"), "why nothing was saved, for /dump")
   rows = { row(1500, 1, true), row(1798, 20), row(2266, 40) }
   pf.OnEvent(pf, "ITEM_SEARCH_RESULTS_UPDATED", { itemID = G, itemSuffix = -55 })
   -- another version's list doesn't touch it

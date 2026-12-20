@@ -594,22 +594,17 @@ local function readCommodity(item)
   return tiers
 end
 -- A result row's random-suffix version, as far as the row itself says: true if it is
--- version sfx, false if it is another one, nil if the row doesn't say. Both the row's own
--- itemKey and its link are checked when present; they must both agree.
+-- version sfx, false if it is another one, nil if the row doesn't say. The row's own
+-- itemKey decides (the AH's numbering, the same as the key searched); the link is read only
+-- when the key doesn't say: the link's suffix field may be numbered differently (Forever's
+-- keys read 14299 and up), and since 12-17 that check saved no Buy-tab search at all.
 local LINK_SUFFIX = "item:%-?%d+:%-?%d*:%-?%d*:%-?%d*:%-?%d*:%-?%d*:(%-?%d*)"
 local function rowIsVersion(r, sfx)
-  local known
   local k = type(r.itemKey) == "table" and r.itemKey.itemSuffix
-  if k then
-    if k ~= sfx then return false end
-    known = true
-  end
-  local l = type(r.itemLink) == "string" and r.itemLink:match(LINK_SUFFIX)
-  if l then
-    if (tonumber(l) or 0) ~= sfx then return false end
-    known = true
-  end
-  return known
+  if k and k ~= 0 then return k == sfx end
+  local l = type(r.itemLink) == "string" and tonumber(r.itemLink:match(LINK_SUFFIX) or "")
+  if l and l ~= 0 then return l == sfx end
+  return nil
 end
 
 -- skipOwn: leave out your own auctions (you can't sell against yourself, nor buy them)
@@ -627,7 +622,7 @@ local function readItems(key, skipOwn, sfx)
       local mine = true
       if sfx then
         mine = rowIsVersion(r, sfx)
-        if mine == nil then return nil end
+        if mine == nil then return nil, "row " .. i .. " doesn't say its version" end
       end
       if mine then tiers[#tiers + 1] = { r.buyoutAmount / r.quantity, r.quantity } end
     end
@@ -990,7 +985,11 @@ f:SetScript("OnEvent", function(_, ev, a, b)
     local vkey = Prices.VersionKey(key)
     if vkey then -- one version's listings: kept under that version, not as the item's price
       if not scan then
-        Prices.SawVersion(vkey, readItems(key, true, key.itemSuffix))
+        local tiers, why = readItems(key, true, key.itemSuffix)
+        if not (tiers and #tiers > 0) then -- nothing saved: why, for /dump (the newest only)
+          Prices.Book().seenVerSkip = { key = vkey, why = why or "no listings of this version but yours", t = now() }
+        end
+        Prices.SawVersion(vkey, tiers)
         if ns.Tooltip and ns.Tooltip.Refresh then ns.Tooltip.Refresh(item) end
       end
     elseif item and scan and scan.current and scan.current.item == item then
