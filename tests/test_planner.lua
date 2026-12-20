@@ -119,6 +119,7 @@ end
 -- 4. a known pattern recipe becomes usable; an unknown one never is
 local pat; for spell, rr in pairs(T) do if rr.src == "p" and rr.y >= 160 and rr.y < 200 then pat = spell break end end
 local pk = P.Plan(ctxFor(150, 220, { [pat] = true }))
+check(pk and #pk.steps > 0, "a plan with the known pattern builds")
 local usedUnknown = false
 for _, st in ipairs(P.Plan(ctxFor(150, 220)).steps) do if st.spell == pat then usedUnknown = true end end
 check(not usedUnknown, "unknown pattern never used")
@@ -546,7 +547,7 @@ check(skin.steps[1].name == "level 21-24 beasts", "skinning at 120: level 24 bea
 -- 10n. fishing: catches follow the server rule, zones never lose fish
 check(P.FishChance(50) == 1 and math.abs(P.FishChance(100) - 0.5) < 1e-9 and math.abs(P.FishChance(300) - 0.1) < 1e-9, "fish skill-up chance")
 local fish = P.GatherPlan({ fishing = D.fishing, skill = 1, target = 300 })
-local catches, prev = 0, 0
+local catches = 0
 for _, st in ipairs(fish.steps) do
   catches = catches + st.crafts
   for k = 2, #st.zones, 2 do check(st.zones[k] + 95 <= st.from, "no fish lost in " .. st.zones[k - 1] .. " at " .. st.from) end
@@ -615,8 +616,6 @@ do
   local neutral = favorPlan(100000, 3)
   local _, nRank = spent(neutral)
   check(nRank <= 3, "Neutral: no Friendly or Honored patterns")
-  local wantedRep = false
-  for _, w in pairs(neutral.favorWanted or {}) do if w.why == "rep" then wantedRep = true end end
   local function wanted(pl, why)
     for _, w in pairs(pl.favorWanted or {}) do if w.why == why then return true end end
     return false
@@ -666,7 +665,7 @@ do
   check(math.abs(none.gathers - 62) < 3 and math.abs(lots.gathers - 39) < 3,
     ("75-125: ~62 Tin Veins, ~39 with Bronze: %.0f / %.0f"):format(none.gathers, lots.gathers))
   check(few.gathers < none.gathers and few.gathers > lots.gathers, "a few bars: a few veins fewer")
-  local made, before = 0, nil
+  local made = 0
   for _, st in ipairs(few.steps) do
     if st.bronze then made = made + st.bronze.n; check(st.name == "Tin Vein" and not st.buy, "Bronze on a Tin Vein step") end
   end

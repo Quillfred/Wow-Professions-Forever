@@ -1,6 +1,6 @@
 -- Window: route and shopping list. /sr or /skillroute, or the "Route" button on the
 -- profession window.
-local addonName, ns = ...
+local _, ns = ...
 local UI = {}
 ns.UI = UI
 
@@ -216,7 +216,7 @@ local function thousands(n)
 end
 local favorTip -- the Favor note's hover lines (set when the route is drawn)
 local frame, scroll, content, info, footer, profText, modeBtn, hRange, ahBtn, scanBtn, hShop
-local head, portrait, listBg, skillBar -- the game's look (Look.lua)
+local head, portrait, skillBar -- the game's look (Look.lua)
 local autoOpened = false -- opened with the profession window (so it closes with it)
 local lastPlan
 local rows = {}
@@ -1442,7 +1442,7 @@ local function build()
   head.glow = frame:CreateTexture(nil, "BORDER", nil, 0) -- the same art added: brings the drawing out
   head.glow:SetPoint("TOPLEFT", head.art); head.glow:SetPoint("BOTTOMRIGHT", head.art)
   portrait = L.Portrait(frame)
-  listBg = L.Inset(frame)
+  L.Inset(frame)
 
   local prev = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   prev:SetSize(24, 22); prev:SetPoint("TOPLEFT", 50, -38); prev:SetText("<") -- clear of the round icon

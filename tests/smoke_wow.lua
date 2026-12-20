@@ -238,7 +238,6 @@ for _, f in ipairs(tocFiles) do
   chunk("SkillRoute", ns)
 end
 -- fire events the way the client would
-local evFrame -- Core created exactly one event frame; reach its handler via the stub
 local Core, UI = ns.Core, ns.UI
 SkillRouteDB = nil
 Core.Char()
@@ -331,7 +330,6 @@ SlashCmdList.SKILLROUTE("") -- close
 assert(not UI.IsShown())
 assert(Core.Standing(609) == 4 and Core.Standing(576) == nil, "standing from GetFactionInfoByID (standingID - 1)")
 -- tools: Enchanting without rods -> route rows tell you to craft them
-local ench = SkillRouteTestNS and nil
 do
   local Planner = ns.Planner
   local D = SkillRouteData
@@ -405,7 +403,7 @@ do
   local M = ns.Mini
   fire("TRADE_SKILL_SHOW")
   assert(M.IsShown() and not UI.IsShown(), "mini panel, not the full window")
-  local main, head, costR
+  local main, head
   for _, t in ipairs(texts) do
     local v = rawget(t, "text")
     if type(v) == "string" then
@@ -544,8 +542,6 @@ do
     assert(not Core.FromVendor(4306), "not sold by vendors: never the vendor")
   end
   -- hovering the step shows the full route's tooltip
-  local hit
-  for _, f in ipairs(frames) do if rawget(f, "OnEnter") and rawget(f, "OnClick") and not rawget(f, "events") then hit = f end end
   local ok, r, tip = pcall(UI.StepTip, Core.Plan(197, 300), (function() for _, x in ipairs(e) do if x.kind == "craft" then return x.st end end end)())
   assert(ok and tip and #tip > 3, "step tooltip builds for the mini panel: " .. tostring(r))
   assert(not SkillRouteDB.lastError, tostring(SkillRouteDB.lastError))
@@ -3612,7 +3608,6 @@ do
   local realZone, realList = P.PlayerZone, P.MiniPinsFor
   P.PlayerZone = function() return 1413, 0.5, 0.5 end
   P.MiniPinsFor = function() return { { 0.5, 0.5, "Tin Vein", "node", nil, true }, { 0.52, 0.5, "Iron Deposit", "node", nil, false } } end
-  local colours = {}
   for _, f in ipairs(frames) do
     for _, t in ipairs(rawget(f, "edges") or {}) do
       if not rawget(t, "SetColorTexture") then rawset(t, "SetColorTexture", function(tt, r, g, b) tt.rgb = { r, g, b } end) end
@@ -4051,7 +4046,7 @@ do
   local p, age, src = P.Freshest(4338)
   assert(p == 380 and src == "ForeverSniper" and age == 0, "sniper newer than our scan: " .. tostring(src))
   sn = { 380, T - 7200 }
-  p, age, src = P.Freshest(4338)
+  p, _, src = P.Freshest(4338)
   assert(p == 400 and src == "SkillRoute scan", "our scan newer: ours")
   sn = { 380, T - 2 * 86400 }; scan(400, 86400 * 5)
   assert(select(3, P.Freshest(4338)) == "ForeverSniper", "fewer days wins")
@@ -4099,7 +4094,6 @@ do
   assert(P.Freshest(4338) == 380, "yesterday's ladder: the sniper's today wins")
   -- the loop guard: ForeverSniper asking SkillRoute never gets its own reading back
   scan(400, 3600); sn = { 380, T - 60 }
-  local savedFresh = Core.AHFresh
   assert(Core.AHPrice(4338) == 380, "SkillRoute itself uses it")
   assert(SkillRouteAPI.AHPrice(4338, { noSniper = true }) == 400, "noSniper: every other source")
   PB.items = {}
@@ -4678,8 +4672,7 @@ do
   loot[1][1] = 0
   assert(SkillRouteData.disenchant.loot[1][1] == 10940, "API loot is a copy")
   assert(A.DisenchantLoot(-5) == nil, "API unknown key")
-  local never
-  for id in pairs(SkillRouteData.disenchant.never) do never = id; break end
+  local never = next(SkillRouteData.disenchant.never)
   assert(A.NeverDisenchant(never) == true and A.DisenchantOf(never) == nil, "API never-disenchant item")
 end
 -- SkillRouteAPI waypoints: another addon points the arrow, the same as a vendor-name click

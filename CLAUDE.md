@@ -31,7 +31,12 @@ Remove an item once the owner reports back.
   "Left to buy".
 
 ## Every change
-- Run `lua5.1 tests/test_planner.lua`, `lua5.1 tests/smoke_wow.lua` and `tools/check_globals.sh`.
+- Run `lua5.1 tests/test_planner.lua`, `lua5.1 tests/smoke_wow.lua` and `luacheck .` (lint plus
+  the Forever API check, see `tests/lint/README.md`; `apt-get install -y lua-check` if missing).
+  The CI workflow `checks.yml` runs all three on every pull request; merge only when it passes.
+  A game global luacheck calls undefined is not on Forever 71542: don't whitelist it in
+  `.luacheckrc` until it's confirmed in the client (frames, tables and constants aren't in the
+  list, so those are listed there by hand). `tools/check_globals.sh` stays for the release workflow.
 - Commit on a `claude/skillroute-<topic>` branch, open a pull request to `main`,
   squash-merge it yourself once the checks pass and delete the branch (never push straight to `main`); then send a test build with `tools/devzip.sh <scratchpad>`. It is named
   `<next version>-dev.N`.

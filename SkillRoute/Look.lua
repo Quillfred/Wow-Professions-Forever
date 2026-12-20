@@ -134,7 +134,7 @@ local function card(frame, line, owner, bgAlpha) -- bgAlpha: how much the card h
   end
   P.bg:SetColorTexture(CARD_BG[1], CARD_BG[2], CARD_BG[3], bgAlpha or 0.96)
   local E = 12              -- drawn size of the frame's edge
-  local parts = {}
+  local parts
   if a then
     local fx, fy = 13 / a.w, 13 / a.h -- the edge in the art (1x atlas: 13 px)
     parts = { tl = { 0, fx, 0, fy }, tr = { 1 - fx, 1, 0, fy }, bl = { 0, fx, 1 - fy, 1 }, br = { 1 - fx, 1, 1 - fy, 1 },
