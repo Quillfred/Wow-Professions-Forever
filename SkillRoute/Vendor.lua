@@ -58,10 +58,44 @@ function V.Offer(needs)
 end
 
 -- Buy the rows you can pay for, in calls of at most the slot's largest stack (whole
--- bundles). A row you can't afford in full is bought as far as the money goes. A moment
--- later what arrived in your bags is counted and reported. Returns the copper spent.
-local VERIFY_DELAY = 1
+-- bundles). A row you can't afford in full is bought as far as the money goes. What
+-- arrived in your bags is reported once it is all counted (checked on each bag update; the
+-- count can lag the loot messages), or after WAIT seconds with what was counted by then.
+-- Until then a second click buys nothing: the old counts would buy it all again.
+-- Returns the copper spent.
+local WAIT = 5
+local watch -- the purchase on its way: { before = {{item, count, units}}, money, short, gen }
+local gen = 0
+
+local function finish(final)
+  local w = watch
+  if not w then return end
+  local parts, all = {}, true
+  for _, b in ipairs(w.before) do
+    local got = Core.InBags(b[1]) - b[2]
+    if got < b[3] then all = false end
+    if got > 0 then parts[#parts + 1] = math.min(got, b[3]) .. " " .. UI.ItemName(b[1]) end
+  end
+  if not (all or final) then return end
+  watch = nil
+  local msg
+  if #parts > 0 then
+    msg = ("bought %s."):format(table.concat(parts, ", "))
+  elseif GetMoney and GetMoney() < w.money then
+    msg = ("paid %s, but nothing is counted in your bags yet."):format(UI.Money(w.money - GetMoney()))
+  else
+    msg = "nothing could be bought (bags full?)."
+  end
+  if w.short then msg = msg .. " |cffff8040Not enough money for all of it.|r" end
+  print("|cff33ccffSkillRoute:|r " .. msg)
+end
+V.CheckArrivals = function() finish(false) end
+
 function V.Buy()
+  if watch then
+    print("|cff33ccffSkillRoute:|r still waiting for your last purchase to reach your bags.")
+    return 0
+  end
   local rows = V.Offer(V.RouteNeeds())
   if #rows == 0 then
     print("|cff33ccffSkillRoute:|r this vendor sells nothing your routes still need.")
@@ -74,7 +108,7 @@ function V.Buy()
     local bundles = math.min(r.units / r.bundle, math.floor((money - spent) / per))
     if bundles < r.units / r.bundle then short = true end
     if bundles > 0 then
-      before[#before + 1] = { r.item, Core.InBags(r.item) }
+      before[#before + 1] = { r.item, Core.InBags(r.item), bundles * r.bundle }
       local maxStack = (GetMerchantItemMaxStack and GetMerchantItemMaxStack(r.slot)) or r.bundle
       local perCall = math.max(1, math.floor(math.max(maxStack, r.bundle) / r.bundle)) -- bundles per call
       local left = bundles
@@ -86,17 +120,15 @@ function V.Buy()
       spent = spent + bundles * per
     end
   end
-  local function report()
-    local parts = {}
-    for _, b in ipairs(before) do
-      local got = Core.InBags(b[1]) - b[2]
-      if got > 0 then parts[#parts + 1] = got .. " " .. UI.ItemName(b[1]) end
-    end
-    local msg = #parts > 0 and ("bought %s."):format(table.concat(parts, ", ")) or "nothing could be bought (bags full?)."
-    if short then msg = msg .. " |cffff8040Not enough money for all of it.|r" end
-    print("|cff33ccffSkillRoute:|r " .. msg)
+  gen = gen + 1
+  watch = { before = before, money = money, short = short, gen = gen }
+  if spent > 0 then
+    local mine = gen
+    C_Timer.After(WAIT, function() if watch and watch.gen == mine then finish(true) end end)
+    finish(false) -- already counted (some clients update at once)
+  else
+    finish(true)
   end
-  if spent > 0 then C_Timer.After(VERIFY_DELAY, report) else report() end
   return spent
 end
 
@@ -152,6 +184,7 @@ f:SetScript("OnEvent", function(_, ev)
     if btn then btn:Hide() end
     return
   end
+  if ev == "BAG_UPDATE_DELAYED" and watch then V.CheckArrivals() end
   if ev == "BAG_UPDATE_DELAYED" and not (btn and btn:IsShown()) then return end
   if pending then return end
   pending = true -- updates come in bursts (a purchase fires several): once, a moment later

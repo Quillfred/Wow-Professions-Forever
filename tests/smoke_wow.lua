@@ -459,6 +459,29 @@ do
   assert(V.Buy() == 100, "20 threads for 100c")
   for _, fn in ipairs(queued) do fn() end
   assert(bags[900101] == 20 and said[#said]:find("Not enough money"), tostring(said[#said]))
+  -- the bag count lags the purchase (Forever): report once it's counted, never buy twice
+  local lagging = {}
+  _G.BuyMerchantItem = function(i, n) bought[#bought + 1] = { i, n }; lagging[goods[i].id] = (lagging[goods[i].id] or 0) + n; money = money - n * goods[i].info.price / goods[i].info.stackCount end
+  bought, bags, money, said, queued = {}, {}, 100000, {}, {}
+  V.RouteNeeds = function() return { [900103] = 2 } end
+  assert(V.Buy() == 200 and #said == 0, "nothing said before the bags count it: " .. tostring(said[1]))
+  local calls1 = #bought
+  assert(V.Buy() == 0 and #bought == calls1 and said[#said]:find("still waiting"), "a second click buys nothing while it arrives")
+  bags[900103] = 1; V.CheckArrivals()
+  assert(not said[2], "half counted: still waiting")
+  bags[900103] = 2; V.CheckArrivals()
+  assert(said[2] and said[2]:find("bought 2 "), tostring(said[2]))
+  for _, fn in ipairs(queued) do fn() end
+  assert(#said == 2, "the timeout of a reported purchase says nothing")
+  -- never counted: after the wait, paid but not in the bags (not "bags full")
+  bought, bags, said, queued = {}, {}, {}, {}
+  V.Buy(); for _, fn in ipairs(queued) do fn() end
+  assert(said[1] and said[1]:find("paid") and not said[1]:find("bags full"), tostring(said[1]))
+  -- nothing arrived and no money spent: bags full
+  _G.BuyMerchantItem = function(i, n) bought[#bought + 1] = { i, n } end
+  bought, bags, said, queued = {}, {}, {}, {}
+  V.Buy(); for _, fn in ipairs(queued) do fn() end
+  assert(said[1] and said[1]:find("bags full"), tostring(said[1]))
   -- nothing needed here: no button
   V.RouteNeeds = function() return {} end
   _G.MerchantFrame = setmetatable({ IsShown = function() return true end }, { __index = function() return function() end end })
