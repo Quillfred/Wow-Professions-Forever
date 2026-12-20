@@ -220,11 +220,33 @@ local function click(i)
 end
 BP._click = click
 
+-- Which side of the auction house the panel docks on: "right" if it fits right of the
+-- window, else "left" if it fits left of it, else nil (neither: the screen clamp holds it).
+-- All in screen units: ahL/ahR the window's edges, w the panel's width, screenW the screen's.
+local GAP = 4
+function BP._side(ahL, ahR, w, screenW)
+  if ahR + GAP + w <= screenW then return "right" end
+  if ahL - GAP - w >= 0 then return "left" end
+  return nil
+end
+
+-- Dock next to the auction house window on every Open: it can be moved between visits.
+local function dock(parent)
+  panel:ClearAllPoints()
+  if parent == UIParent then panel:SetPoint("CENTER"); return end
+  local l, r, sw = parent:GetLeft(), parent:GetRight(), UIParent:GetWidth()
+  local s, us = parent:GetEffectiveScale(), UIParent:GetEffectiveScale()
+  local side = l and r and sw and s and us and BP._side(l * s, r * s, W * s, sw * us)
+  if side == "left" then panel:SetPoint("TOPRIGHT", parent, "TOPLEFT", -GAP, 0)
+  else panel:SetPoint("TOPLEFT", parent, "TOPRIGHT", GAP, 0) end
+end
+
 local function build()
   local parent = AuctionHouseFrame or UIParent
   panel = CreateFrame("Frame", "SkillRouteBuy", parent, "BasicFrameTemplateWithInset")
   panel:SetSize(W, 72 + ROWS * 34)
-  if parent ~= UIParent then panel:SetPoint("TOPLEFT", parent, "TOPRIGHT", 4, 0) else panel:SetPoint("CENTER") end
+  panel.dockTo = parent
+  panel:SetClampedToScreen(true) -- neither side fits: kept on screen, over the AH's edge
   UI.Window(panel)
   panel:SetMovable(true); panel:EnableMouse(true); panel:RegisterForDrag("LeftButton")
   panel:SetScript("OnDragStart", panel.StartMoving)
@@ -272,6 +294,7 @@ function BP.Open(list, title)
     items[#items + 1] = { item = x.item, name = x.name, qty = x.qty, expect = x.expect, state = "new" }
   end
   panel.title:SetText(title or "SkillRoute: buy")
+  dock(panel.dockTo)
   panel:Show()
   BP.Refresh()
   return true

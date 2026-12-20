@@ -2,6 +2,10 @@
 
 ## 0.38.16 (not released yet)
 
+- **The buy panel stays on screen:** it always docked to the right of the auction house, so with
+  the AH window on the right side of the screen half the panel was off-screen. Each time it opens it
+  now docks on the right if it fits there, else on the left, else it is kept on screen.
+
 - **Clicking the mini panel brings the profession window to the front:** with another addon's
   window over the profession window, a click on the docked mini panel left both behind it (only a
   click on the profession window itself worked). Now the profession window and the mini come to
