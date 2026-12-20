@@ -4644,10 +4644,10 @@ do
   pf.OnEvent(pf, "ITEM_SEARCH_RESULTS_UPDATED", { itemID = G, itemSuffix = -55 })
   x = P.SeenVersion(G .. ":-55")
   assert(x and x.p == 1798 and x.at == 20 and x.listed == 61, "other versions left out: " .. tostring(x and x.p) .. " " .. tostring(x and x.listed))
-  -- the key decides: a link numbered differently (Forever: key 14299, link another number)
+  -- the key decides: a Forever gear link (empty suffix field, the version in a bonus ID)
   -- doesn't drop the row
   rows = { { buyoutAmount = 470, quantity = 1, itemKey = { itemID = G, itemSuffix = -55 },
-             itemLink = "|cff1eff00|Hitem:990020::::::812::::::|h[x]|h|r" }, row(1798, 20) }
+             itemLink = "|cff1eff00|Hitem:990020:::::::::48:1490::1:1:12745:1:28:5243:::::|h[x]|h|r" }, row(1798, 20) }
   pf.OnEvent(pf, "ITEM_SEARCH_RESULTS_UPDATED", { itemID = G, itemSuffix = -55 })
   assert(P.SeenVersion(G .. ":-55").p == 470, "key says this version: counted whatever the link says")
   -- no key suffix: the link says, and another version's link is left out

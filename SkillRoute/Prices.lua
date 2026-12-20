@@ -596,8 +596,9 @@ end
 -- A result row's random-suffix version, as far as the row itself says: true if it is
 -- version sfx, false if it is another one, nil if the row doesn't say. The row's own
 -- itemKey decides (the AH's numbering, the same as the key searched); the link is read only
--- when the key doesn't say: the link's suffix field may be numbered differently (Forever's
--- keys read 14299 and up), and since 12-17 that check saved no Buy-tab search at all.
+-- when the key doesn't say. On Forever a gear link's suffix field is empty (the version is a
+-- bonus ID, e.g. 12745, while the key says 14299 and up): read as 0, it dropped every row,
+-- so from 12-17 no Buy-tab search was saved. An empty or 0 field says nothing.
 local LINK_SUFFIX = "item:%-?%d+:%-?%d*:%-?%d*:%-?%d*:%-?%d*:%-?%d*:(%-?%d*)"
 local function rowIsVersion(r, sfx)
   local k = type(r.itemKey) == "table" and r.itemKey.itemSuffix
