@@ -2749,22 +2749,112 @@ function Core.MarginZ(conf)
 end
 
 -- Change notification: coalesce bursts of events into one re-plan.
+-- Each re-plan, why and how long it took (the last 20; /sr replans shows them): an open
+-- window re-plans on events, and each re-plan of a route costs tens of milliseconds.
+local replans = {}
+local function logReplan(why, skipped)
+  local last = replans[#replans]
+  local t = GetTime and GetTime() or 0
+  if last and last.open and not skipped then -- joins the re-plan already waiting
+    last.why[why] = (last.why[why] or 0) + 1
+    return last
+  end
+  local e = { t = t, why = { [why] = 1 }, open = not skipped or nil, skipped = skipped or nil }
+  replans[#replans + 1] = e
+  if #replans > 20 then table.remove(replans, 1) end
+  return e
+end
+Core._replans = replans -- for the tests
+function Core.ReplanLines()
+  local out = {}
+  for i = #replans, math.max(1, #replans - 9), -1 do
+    local e = replans[i]
+    local why = {}
+    for k, n in pairs(e.why) do why[#why + 1] = k .. (n > 1 and (" x" .. n) or "") end
+    table.sort(why)
+    out[#out + 1] = ("%.1f s ago: %s -> %s"):format((GetTime and GetTime() or 0) - e.t, table.concat(why, ", "),
+      e.skipped and ("skipped (" .. e.skipped .. ")") or e.ms and ("%.1f ms"):format(e.ms) or "not shown")
+  end
+  return out
+end
+
 local pending = false
-function Core.Changed()
+function Core.Changed(why)
   local mini = ns.Mini and ns.Mini.IsShown()
   local tracker = ns.Tracker and (ns.Tracker.Wants() or ns.Tracker.IsShown())
-  if pending or not ((ns.UI and ns.UI.IsShown()) or mini or tracker) then return end
+  if not ((ns.UI and ns.UI.IsShown()) or mini or tracker) then return end
+  local e = logReplan(why or "other")
+  if pending then return end
   pending = true
   C_Timer.After(0.1, function()
     pending = false
+    e.open = nil
+    local t0 = debugprofilestop and debugprofilestop()
     if ns.UI.IsShown() then ns.UI.Refresh() end
     if ns.Mini and ns.Mini.IsShown() then ns.Mini.Refresh() end
     if ns.Tracker then
       local ok, err = pcall(ns.Tracker.Refresh)
       if not ok then Core.ReportError("tracker", err) end
     end
+    e.ms = t0 and (debugprofilestop() - t0)
   end)
 end
+
+-- Some events fire often without changing anything a route reads: the Favor balance is
+-- the only currency the planner uses, the standings of the factions your patterns need the
+-- only reputations, and the counts of the items your professions' recipes use, make or
+-- are taught by (and tools, rank books) the only bag contents. Each returns true when what
+-- it watches changed since the last time (the first call: true).
+local seenFavor, seenStanding, seenCounts, watchItems = nil, nil, {}, nil
+function Core.FavorChanged()
+  local b = Core.FavorBalance() .. "/" .. Core.FavorStanding()
+  if b == seenFavor then return false end
+  seenFavor = b
+  return true
+end
+function Core.StandingChanged()
+  local parts = {}
+  for line in pairs(Core.Skills()) do
+    for _, f in ipairs(Core.FactionsFor(line)) do parts[#parts + 1] = f .. "=" .. tostring(Core.Standing(f)) end
+  end
+  table.sort(parts)
+  local s = table.concat(parts, ",") .. "/" .. Core.FavorStanding()
+  if s == seenStanding then return false end
+  seenStanding = s
+  return true
+end
+local function buildWatch()
+  local set, n = {}, 0
+  local function add(item) if item and not set[item] then set[item] = true; n = n + 1 end end
+  for line in pairs(Core.Skills()) do
+    local prof = Data.professions[line]
+    for _, r in pairs(prof and prof.recipes or {}) do
+      for i = 1, #(r.r or {}), 2 do add(r.r[i]) end
+      add(r.out)
+      for _, it in ipairs(r.pat or {}) do add(it) end
+    end
+    for _, step in pairs(Data.rankBooks and Data.rankBooks[line] or {}) do
+      for _, b in pairs(type(step) == "table" and step or {}) do add(type(b) == "table" and b[1] or b) end
+    end
+  end
+  for _, def in pairs(Data.tools or {}) do for _, it in ipairs(def[2] or {}) do add(it) end end
+  for item, e in pairs(ESSENCE) do add(item); add(e.other) end
+  for _, sm in pairs(Core.SmeltData()) do add(sm.ore) end -- the Mining route reads these even
+  local bd = Core.BronzeData()                              -- when no recipe of yours names them
+  if bd then for _, k in ipairs({ "bar", "copperBar", "tinBar", "copperOre", "tinOre" }) do add(bd[k]) end end
+  return n > 0 and set or nil
+end
+function Core.BagsChanged()
+  watchItems = watchItems or buildWatch()
+  if not watchItems then return true end -- nothing known to watch: always re-plan
+  local changed = false
+  for item in pairs(watchItems) do
+    local n = Core.Owned(item) * 1000000 + Core.InBags(item) -- moving bank <-> bags counts too
+    if seenCounts[item] ~= n then seenCounts[item] = n; changed = true end
+  end
+  return changed
+end
+function Core.ResetWatch() watchItems, seenCounts, seenStanding = nil, {}, nil end
 
 -- Events -------------------------------------------------------------------------
 local f = CreateFrame("Frame")
@@ -2780,7 +2870,7 @@ local function onEvent(_, ev, arg1)
     if api and api.RegisterForDBUpdate then
       pcall(api.RegisterForDBUpdate, CALLER, function()
         if ns.Prices then ns.Prices.NoteAuctionatorUpdate() end
-        Core.InvalidatePatterns(); Core.Changed()
+        Core.InvalidatePatterns(); Core.Changed("Auctionator update")
       end)
     end
   elseif ev == "TRADE_SKILL_SHOW" or ev == "TRADE_SKILL_LIST_UPDATE" or ev == "NEW_RECIPE_LEARNED" then
@@ -2812,8 +2902,15 @@ local function onEvent(_, ev, arg1)
     Core.ScanMerchant()
   elseif ev == "TRAINER_SHOW" or ev == "TRAINER_UPDATE" then
     Core.ScanTrainer()
+  elseif ev == "CURRENCY_DISPLAY_UPDATE" and not Core.FavorChanged() then
+    logReplan(ev, "no Favor change")
+  elseif ev == "UPDATE_FACTION" and not Core.StandingChanged() then
+    logReplan(ev, "no standing the routes use changed")
+  elseif ev == "BAG_UPDATE_DELAYED" and not Core.BagsChanged() then
+    logReplan(ev, "no route item count changed")
   else -- skill or bag change
-    Core.Changed()
+    if ev == "SKILL_LINES_CHANGED" then Core.ResetWatch() end -- a new profession: new items to watch
+    Core.Changed(ev)
   end
 end
 f:SetScript("OnEvent", function(self, ev, ...)

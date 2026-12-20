@@ -3158,6 +3158,51 @@ do
   print("keep it: " .. line:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
 end
 
+-- Re-plans: events that change nothing a route reads don't re-plan; /sr replans lists them
+do
+  local saved = { Core.Skills, Core.Owned, Core.InBags, Core.FavorBalance, Core.Standing }
+  Core.Skills = function() return { [164] = { rank = 40, max = 75 } } end
+  local owned, bags = { [2840] = 10 }, { [2840] = 4 }
+  Core.Owned = function(i) return owned[i] or 0 end
+  Core.InBags = function(i) return bags[i] or 0 end
+  Core.ResetWatch()
+  assert(Core.BagsChanged(), "first look: changed")
+  assert(not Core.BagsChanged(), "same counts: no re-plan")
+  owned[900999] = 3 -- an item no recipe of yours uses
+  assert(not Core.BagsChanged(), "an unrelated item: no re-plan")
+  owned[2840] = 11
+  assert(Core.BagsChanged(), "a reagent count changed")
+  bags[2840] = 9 -- moved from the bank to the bags: same total
+  assert(Core.BagsChanged(), "bank -> bags counts too (the mining route and rank books read bags)")
+  local fav = 5
+  Core.FavorBalance = function() return fav end
+  Core.FavorChanged()
+  assert(not Core.FavorChanged(), "same Favor: no re-plan")
+  fav = 6
+  assert(Core.FavorChanged(), "Favor changed")
+  Core.StandingChanged()
+  assert(not Core.StandingChanged(), "same standings: no re-plan")
+  -- through the events, with the route window open
+  local wasOpen = UI.IsShown() and UI.CurrentLine() or nil
+  UI.Toggle(164)
+  local before = Core._replans[#Core._replans]
+  fire("CURRENCY_DISPLAY_UPDATE")
+  local e = Core._replans[#Core._replans]
+  assert(e ~= before and e.skipped == "no Favor change", "currency event, no Favor change: skipped")
+  owned[2840] = 12
+  fire("BAG_UPDATE_DELAYED"); fire("SKILL_LINES_CHANGED")
+  e = Core._replans[#Core._replans]
+  assert(not e.skipped and e.why.BAG_UPDATE_DELAYED == 1 and e.why.SKILL_LINES_CHANGED == 1, "two events, one re-plan")
+  local realPrint, said = print, {}
+  _G.print = function(m) said[#said + 1] = m end
+  SlashCmdList.SKILLROUTE("replans")
+  _G.print = realPrint
+  local all = table.concat(said, "\n")
+  assert(all:find("BAG_UPDATE_DELAYED, SKILL_LINES_CHANGED", 1, true) and all:find("skipped (no Favor change)", 1, true), all)
+  Core.Skills, Core.Owned, Core.InBags, Core.FavorBalance, Core.Standing = unpack(saved, 1, 5)
+  Core.ResetWatch()
+  if wasOpen then UI.Toggle(wasOpen) elseif UI.IsShown() then UI.Toggle() end -- leave the window as it was
+end
 -- a long footer: the timing goes first; if it still wraps, the list ends above it
 do
   local footer, scroll = ns.UI._footer()

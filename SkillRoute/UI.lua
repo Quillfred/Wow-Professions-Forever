@@ -1757,7 +1757,12 @@ SLASH_SKILLROUTE1, SLASH_SKILLROUTE2 = "/sr", "/skillroute"
 SlashCmdList.SKILLROUTE = function(msg)
   local cmd, arg = (msg or ""):lower():match("^(%S*)%s*(.-)$")
   local settings = SkillRouteDB and SkillRouteDB.settings
-  if (cmd == "overview" or cmd == "recipes") and ns.Book then
+  if cmd == "replans" then
+    local lines = Core.ReplanLines()
+    print("|cff33ccffSkillRoute:|r the last re-plans (newest first): " .. (#lines == 0 and "none yet." or ""))
+    for _, l in ipairs(lines) do print("  " .. l) end
+    return
+  elseif (cmd == "overview" or cmd == "recipes") and ns.Book then
     ns.Book.Toggle(cmd)
     return
   elseif cmd == "window" and arg == "reset" then
@@ -1862,7 +1867,7 @@ SlashCmdList.SKILLROUTE = function(msg)
     print("SkillRoute: open with the profession window is " .. (settings.auto and "ON" or "OFF"))
     return
   elseif cmd == "help" then
-    print("SkillRoute: /sr - open/close   /sr options   /sr minimap on|off   /sr check   /sr auto on|off   /sr overtime <pct>   /sr estimate on|off   /sr cdmats on|off   /sr margin <50-99>   /sr craftcost <copper>   /sr alts on|off   /sr sniper on|off   /sr price <item>   /sr resale <pct>   /sr ah   /sr scan   /sr log on|off|skip|boat   /sr unskip   /sr window reset   /sr overview   /sr recipes   (right-click a step to skip it)")
+    print("SkillRoute: /sr - open/close   /sr options   /sr minimap on|off   /sr check   /sr auto on|off   /sr overtime <pct>   /sr estimate on|off   /sr cdmats on|off   /sr margin <50-99>   /sr craftcost <copper>   /sr alts on|off   /sr sniper on|off   /sr price <item>   /sr resale <pct>   /sr ah   /sr scan   /sr log on|off|skip|boat   /sr unskip   /sr window reset   /sr overview   /sr recipes   /sr replans   (right-click a step to skip it)")
     return
   else
     UI.Toggle()

@@ -2,6 +2,10 @@
 
 ## 0.38.16 (not released yet)
 
+- **Fewer re-plans while you stand still**: bag, currency and reputation events that change
+  nothing a route reads (no reagent, pattern, tool or smelting count, no Favor, no standing
+  with a recipe faction) no longer re-plan the route. New `/sr replans` lists the last 20
+  re-plans with what caused each and how long it took.
 - **New Professions window** ("Professions" on the route window, or `/sr overview`): a card
   for each crafting profession you have, with your skill, what its route to 300 costs and how
   many of its recipes you know. Click a card (or Route) for its route, or Recipes for its
