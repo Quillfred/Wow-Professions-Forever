@@ -1678,8 +1678,21 @@ do
   assert(O.MarginExample(99):find("enough for 31%. Runs short about 1 time in 100"), O.MarginExample(99))
   assert(O.MarginExample(93):find("7 times in 100"), O.MarginExample(93))
   assert(coins(O.ResaleExample(0)) == "Off: only what you spend counts.")
-  assert(coins(O.ResaleExample(45)):find("counts as 13s %(30s minus 17s back%)"), coins(O.ResaleExample(45)))
+  assert(coins(O.ResaleExample(45)):find("counts as 15s %(30s minus 15s back%)"), coins(O.ResaleExample(45)))
   assert(coins(O.ResaleExample(80)):find("pays for itself"), coins(O.ResaleExample(80)))
+  do -- where and how long you list: the AH's cut and the deposit (share of the vendor price)
+    local st = SkillRouteDB.settings
+    local n0, h0 = st.ahNeutral, st.ahHours
+    st.ahNeutral, st.ahHours = nil, nil
+    local cut, dep, h = Core.AHTerms()
+    assert(cut == 0.05 and dep == 0.6 and h == 24, "default: your faction's AH, 24 h")
+    st.ahNeutral, st.ahHours = true, 8
+    cut, dep, h = Core.AHTerms()
+    assert(cut == 0.15 and math.abs(dep - 1.0) < 1e-9 and h == 8, "neutral 8 h: 15% cut, 5 x 20% deposit")
+    st.ahNeutral, st.ahHours = nil, 12
+    assert(select(3, Core.AHTerms()) == 24, "an unknown listing time: 24 h")
+    st.ahNeutral, st.ahHours = n0, h0
+  end
   local moved = 0
   for _, f in ipairs(frames) do
     local h = rawget(f, "OnValueChanged")
@@ -1942,6 +1955,51 @@ do
   assert(line:find("pages:") and line:find("1 of 1 materials priced for the amounts you need"), line)
   local pi2 = Core.PriceInfo(2589)
   assert(pi2.ah == 56 and pi2.cheapest == 40 and pi2.forN == 10, "tooltip shows the amount and the cheapest")
+  -- re-planned with the ladder prices, the routes buy more of it and a new material: the
+  -- kept ladder prices the new amount without a search, the new material is searched too
+  do
+    local calls = 0
+    Core.BuyList = function()
+      calls = calls + 1
+      if calls == 1 then return { [2589] = 10 } end
+      return { [2589] = 52, [4306] = 5 }
+    end
+    results = { { itemKey = { itemID = 2589 }, minPrice = 40 }, { itemKey = { itemID = 4306 }, minPrice = 300 } }
+    local sent = {}
+    C_AuctionHouse.SendSearchQuery = function(key) sent[#sent + 1] = key.itemID; searched = key.itemID end
+    local ladders = { [2589] = ladder, [4306] = { { unitPrice = 300, quantity = 1 }, { unitPrice = 500, quantity = 9 } } }
+    C_AuctionHouse.GetNumCommoditySearchResults = function(id) return #(ladders[id] or {}) end
+    C_AuctionHouse.GetCommoditySearchResultInfo = function(id, i) return ladders[id][i] end
+    queue = {}
+    assert(P.Scan()); run()
+    fireP("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED"); fireP("AUCTION_HOUSE_BROWSE_RESULTS_ADDED")
+    do local q = queue; queue = {}; for _, f in ipairs(q) do f() end end
+    assert(sent[1] == 2589, "first round: the route's material")
+    fireP("COMMODITY_SEARCH_RESULTS_UPDATED", 2589)
+    do local q = queue; queue = {}; for _, f in ipairs(q) do f() end end
+    assert(sent[2] == 4306 and #sent == 2, "extra round: only the new material is searched")
+    assert(P.Own(2589) == 59, -- 2 at 40 + 50 at 60, for 52
+      "kept ladder priced for 52: " .. tostring(P.Own(2589)))
+    fireP("COMMODITY_SEARCH_RESULTS_UPDATED", 4306); run()
+    assert(P.Own(4306) == math.floor((300 + 4 * 500) / 5 + 0.5), "new material on its ladder: " .. tostring(P.Own(4306)))
+    assert(not P.Scanning() and said[#said]:find("2 of 2 materials"), tostring(said[#said]))
+    assert(calls <= 4, "at most two extra rounds: " .. calls)
+    -- a ladder never stops: the rounds end after two even if the route keeps changing
+    local n = 0
+    Core.BuyList = function() n = n + 1; return { [10000 + n] = 1 } end
+    results = {}
+    for i = 1, 5 do results[i] = { itemKey = { itemID = 10000 + i }, minPrice = 10 } end
+    ladders = setmetatable({}, { __index = function() return { { unitPrice = 10, quantity = 5 } } end })
+    queue = {}
+    assert(P.Scan()); run()
+    fireP("AUCTION_HOUSE_BROWSE_RESULTS_UPDATED"); fireP("AUCTION_HOUSE_BROWSE_RESULTS_ADDED")
+    for _ = 1, 10 do
+      do local q = queue; queue = {}; for _, f in ipairs(q) do f() end end
+      if not P.Scanning() then break end
+      fireP("COMMODITY_SEARCH_RESULTS_UPDATED", searched)
+    end
+    assert(not P.Scanning() and said[#said]:find("3 of 3 materials"), "first list + two extra rounds: " .. tostring(said[#said]))
+  end
   -- a dropped search is sent again; a material with no answer is retried once, and an
   -- answer that came without the event is read at the timeout
   Core.BuyList = function() return { [2589] = 10, [4306] = 5 } end

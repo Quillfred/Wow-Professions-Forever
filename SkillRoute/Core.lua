@@ -1156,6 +1156,19 @@ end
 
 -- What all your crafting routes will buy on the AH: { [item] = units }. Stackable
 -- materials only (not patterns, tools, books, vendor or farmed items).
+-- Where and how long you list what you sell (Options, Buying & selling): the AH's cut and
+-- the deposit as a share of the item's vendor price. Classic rules (not yet checked on
+-- Forever): your faction's AH takes 5% and a deposit of 5% of the vendor price per 2 hours
+-- listed (20% for 8 h, 60% for 24 h); a neutral AH takes 15% and 5 times that deposit.
+Core.AH_HOURS = { 2, 8, 24 }
+local DEPOSIT = { [2] = 0.05, [8] = 0.20, [24] = 0.60 }
+function Core.AHTerms()
+  local s = SkillRouteDB.settings or {}
+  local hours = DEPOSIT[s.ahHours] and s.ahHours or 24
+  if s.ahNeutral then return 0.15, DEPOSIT[hours] * 5, hours end
+  return 0.05, DEPOSIT[hours], hours
+end
+
 function Core.BuyList()
   local c, out = Core.Char(), {}
   for line in pairs(Core.Skills()) do
@@ -1832,8 +1845,9 @@ function Core.Plan(line, target)
   -- While you follow that step, a skill-up keeps the patterns/tools chosen (re-searching
   -- them every point flipped the route under you); they're chosen again once it's done.
   local function rankKey(c) return c and ("cur" .. c.spell .. ">" .. c.to) or tostring(s.rank) end
+  local ahCut, deposit = Core.AHTerms()
   local key = table.concat({ target, nKnown, Core.dataVersion, Core.Bonus(), settings.craftValue or 0, settings.resale or 0,
-                             tostring(settings.estimate), tostring(settings.cdmats) }, ":")
+                             tostring(settings.estimate), tostring(settings.cdmats), ahCut, deposit }, ":")
   local recipes = Data.professions[line].recipes
   local owned = {}
   for key in pairs(Core.ToolsFor(line)) do if Core.HasTool(key) then owned[#owned + 1] = key end end
@@ -1881,7 +1895,7 @@ function Core.Plan(line, target)
     avoidMats = not settings.cdmats and Data.cooldownMats or nil,
     z = Core.MarginZ(settings.margin),
     craftValue = settings.craftValue or 0,
-    resale = (settings.resale or 0) / 100,
+    resale = (settings.resale or 0) / 100, ahCut = ahCut, deposit = deposit,
     faction = (UnitFactionGroup and UnitFactionGroup("player") == "Alliance") and "A"
               or (UnitFactionGroup and UnitFactionGroup("player") == "Horde") and "H" or nil,
     patternVendors = Data.patternVendors,

@@ -2,6 +2,20 @@
 
 ## 0.38.16 (not released yet)
 
+- **Route costs use what the amount really costs on the AH:** after a scan, the materials your
+  routes buy were priced along the AH's price ladder for the amount you need, but the recipes they
+  were compared with only had their cheapest single listing. A recipe needing many of a thinly
+  listed item could win that way. Now the routes are planned again with the new prices, and
+  materials they then pick are priced along their ladder too (at most two extra rounds, so the
+  scan stays short). The ladder is kept, so a changed amount is priced again without a search.
+
+- **Selling counts the AH's deposit and the house you sell at:** with "Expect to sell what you
+  make" on, the money back is now the share you expect to sell after the AH's cut, minus the
+  deposit you lose on the share that doesn't sell. Two new options under it: "Sell at a neutral
+  auction house" (15% cut, 5 times the deposit) and "Listing time" (2, 8 or 24 hours; the
+  deposit grows with it). Default: your faction's AH, 24 hours. These are the classic rules and
+  haven't been checked on Forever yet.
+
 - **The route window can be resized:** drag the grip in its bottom-right corner to make it
   bigger, so more steps fit without scrolling. The steps, the skill bar and the footer follow the
   new size. It never gets smaller than before (600 x 590) or bigger than your screen. The size is
