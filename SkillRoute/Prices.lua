@@ -167,7 +167,7 @@ local SAW_GAP = 5
 local sawLast, sawQueued = nil, false
 local function replanSaw()
   sawLast = GetTime and GetTime() or 0
-  Core.InvalidatePatterns(); Core.Changed()
+  Core.InvalidatePatterns(); Core.Changed("AH search seen")
 end
 local function sawSome()
   if sawQueued then return end
@@ -274,7 +274,7 @@ function Prices.SniperPoll()
   local t = GetTime and GetTime() or 0
   if sniperLast and t - sniperLast < SNIPER_GAP then return end
   sniperSeen, sniperLast = v, t
-  Core.InvalidatePatterns(); Core.Changed()
+  Core.InvalidatePatterns(); Core.Changed("ForeverSniper prices")
 end
 
 -- The freshest AH price for an item: copper, age in days (nil = unknown), source.
