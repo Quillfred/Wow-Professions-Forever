@@ -138,6 +138,7 @@ local function stubObj()
     if k == "GetFrameLevel" then return function(self) return rawget(self, "level") or 1 end end
     if k == "SetFrameLevel" then return function(self, v) rawset(self, "level", v) end end
     if k == "SetAlpha" then return function(self, a) rawset(self, "alpha", a) end end
+    if k == "SetClampedToScreen" then return function(self, v) rawset(self, "clamped", v) end end
     if k == "SetWidth" then return function(self, w) rawset(self, "width", w) end end
     if k == "SetScript" then return function(self, n, f) if n == "OnShow" then self.onShow = f end; self[n] = f end end
     if k == "RegisterEvent" then return function(self, ev) local e = rawget(self, "events") or {}; rawset(self, "events", e); e[ev] = true end end
@@ -2397,7 +2398,37 @@ do
   local function ev(name, ...) bf.OnEvent(bf, name, ...) end
   assert(BP.CanUse())
   BP.Open({ { item = 4338, name = "Mageweave Cloth", qty = 111, expect = 407 }, { item = 9999, name = "Odd Thing", qty = 1 } }, "test")
-  local it = BP.Items()
+  local it
+  -- docking: right of the AH if the panel fits there, else left of it, else right + clamp
+  assert(BP._side(100, 900, 440, 1920) == "right", "room on the right")
+  assert(BP._side(1100, 1900, 440, 1920) == "left", "AH at the screen's right: dock left")
+  assert(BP._side(300, 1700, 440, 1920) == nil, "neither side fits")
+  assert(BP._side(1000, 1476, 440, 1920) == "right", "exactly fits on the right")
+  do
+    local bp
+    for _, f in ipairs(frames) do if rawget(f, "name") == "SkillRouteBuy" then bp = f end end
+    assert(bp and rawget(bp, "clamped"), "buy panel clamped to the screen")
+    local function ah(l, r, s)
+      return setmetatable({ GetLeft = function() return l end, GetRight = function() return r end,
+        GetEffectiveScale = function() return s end }, { __index = function() return function() end end })
+    end
+    local savedTo, savedUIP = bp.dockTo, _G.UIParent
+    _G.UIParent = setmetatable({ GetWidth = function() return 1920 end, GetEffectiveScale = function() return 1 end },
+      { __index = function() return function() end end })
+    local function anchor() local p = rawget(bp, "pts")[1]; return p.point, p.relPoint, p.x end
+    for _, c in ipairs({ { 100, 900, 1, "TOPLEFT", "TOPRIGHT", 4 }, { 1100, 1900, 1, "TOPRIGHT", "TOPLEFT", -4 },
+                         { 300, 1700, 1, "TOPLEFT", "TOPRIGHT", 4 },
+                         { 900, 1500, 1.5, "TOPRIGHT", "TOPLEFT", -4 } }) do -- scaled: 1350..2250 on screen
+      bp.dockTo = ah(c[1], c[2], c[3])
+      BP.Open({ { item = 1, name = "x", qty = 1 } }, "t")
+      local pt, rp, x = anchor()
+      assert(#rawget(bp, "pts") == 1 and pt == c[4] and rp == c[5] and x == c[6],
+        ("dock %d-%d x%s: %s %s %s"):format(c[1], c[2], c[3], tostring(pt), tostring(rp), tostring(x)))
+    end
+    bp.dockTo, _G.UIParent = savedTo, savedUIP
+    BP.Open({ { item = 4338, name = "Mageweave Cloth", qty = 111, expect = 407 }, { item = 9999, name = "Odd Thing", qty = 1 } }, "test")
+    it = BP.Items()
+  end
   local searched, savedSearch, savedOpen = {}, Core.SearchAH, Core.ahOpen
   Core.SearchAH = function(name) searched[#searched + 1] = name; return true end
   Core.ahOpen = true
