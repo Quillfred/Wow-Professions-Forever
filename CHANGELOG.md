@@ -2,6 +2,13 @@
 
 ## 0.38.16 (not released yet)
 
+- **SkillRoute's buttons no longer draw over windows in front:** the "Scan AH" button on the
+  auction house and the "Route" button on the profession window were on a higher layer than every
+  window, so another window opened over the AH or profession window still showed them. They now
+  sit on their window's own layer, a few levels above it, so a window in front covers them. The
+  "Take route mats" bank button is on the same layer as the game's windows and comes to the front
+  when it shows or when you click it.
+
 - **Your Buy-tab search for one gear version is saved again:** since the "gear versions" fix
   below, a search on the Buy tab for one version (for example "of the Sorcerer") saved nothing,
   so the tooltip kept an older price. The auction house's own version number on each listing

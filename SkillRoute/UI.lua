@@ -1666,7 +1666,7 @@ function UI.AttachButton()
   local b = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
   b:SetSize(70, 20)
   b:SetPoint("TOPRIGHT", parent, "TOPRIGHT", -60, -2)
-  b:SetFrameStrata("HIGH")
+  b:SetFrameLevel(parent:GetFrameLevel() + 5) -- parent's strata, so a window in front covers it
   b:SetText("Route")
   b:SetScript("OnClick", function()
     local line

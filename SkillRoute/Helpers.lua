@@ -301,7 +301,7 @@ local function showBankButton()
   if not bankBtn then
     bankBtn = CreateFrame("Button", "SkillRouteBankButton", UIParent, "UIPanelButtonTemplate")
     bankBtn:SetSize(170, 24)
-    bankBtn:SetFrameStrata("DIALOG")
+    bankBtn:SetFrameStrata("MEDIUM"); bankBtn:SetToplevel(true) -- free-standing: same rules as our windows
     bankBtn:SetMovable(true); bankBtn:RegisterForDrag("LeftButton"); bankBtn:SetClampedToScreen(true)
     -- drag to move (bag addons replace the bank window, so it can't always dock)
     bankBtn:SetScript("OnDragStart", bankBtn.StartMoving)
@@ -342,7 +342,7 @@ local function showBankButton()
   elseif pos then bankBtn:SetPoint("CENTER", UIParent, "BOTTOMLEFT", pos[1], pos[2])
   else bankBtn:SetPoint("TOP", UIParent, "TOP", 0, -120) end
   bankBtn:SetText("Take route mats")
-  bankBtn:Show()
+  bankBtn:Show(); bankBtn:Raise()
 end
 
 local f = CreateFrame("Frame")
