@@ -389,6 +389,94 @@ do
   S.routeSize, S.routePos = savedSize, savedPos
   _G.UIParent = savedUIP
 end
+-- "Buy route mats" at a vendor: what the routes still need, limited stock, bundles, money
+do
+  local V = ns.Vendor
+  do -- two routes share a vendor material: needs summed, what you own taken off once
+    local sP, sS = Core.Plan, Core.Skills
+    Core.Skills = function() return { [164] = true, [197] = true } end
+    Core.Plan = function(line)
+      local b = line == 164 and { item = 900101, need = 30, have = 10, alts = 2, buy = 18, vendor = true }
+        or { item = 900101, need = 20, have = 10, alts = 2, buy = 8, vendor = true }
+      return { shopping = { buy = { b, { item = 900102, need = 5, have = 9, buy = 0, vendor = true },
+        { item = 900103, need = 4, have = 0, buy = 4 } } } }
+    end
+    local n = V.RouteNeeds()
+    assert(n[900101] == 38 and n[900102] == 1 and n[900103] == nil, "50 needed - 12 owned = 38; 2 x 5 - 9 = 1; AH items left out")
+    Core.Plan, Core.Skills = sP, sS
+  end
+  local saved = { V.RouteNeeds, Core.AHPrice, _G.GetMerchantNumItems, _G.GetMerchantItemID, _G.C_MerchantFrame,
+    _G.BuyMerchantItem, _G.GetMerchantItemMaxStack, _G.GetMoney, Core.InBags, _G.MerchantFrame }
+  -- made-up vendor: slot 1 thread (1 per buy, 5c), 2 vials in bundles of 5 (20c a bundle),
+  -- 3 a limited dye (2 left, 1s each), 4 a currency item, 5 something the routes don't use
+  local goods = {
+    { id = 900101, info = { price = 5, stackCount = 1, numAvailable = -1 } },
+    { id = 900102, info = { price = 20, stackCount = 5, numAvailable = -1 } },
+    { id = 900103, info = { price = 100, stackCount = 1, numAvailable = 2 } },
+    { id = 900104, info = { price = 0, stackCount = 1, numAvailable = -1, hasExtendedCost = true } },
+    { id = 900105, info = { price = 7, stackCount = 1, numAvailable = -1 } },
+  }
+  _G.GetMerchantNumItems = function() return #goods end
+  _G.GetMerchantItemID = function(i) return goods[i].id end
+  _G.C_MerchantFrame = { GetItemInfo = function(i) return goods[i].info end }
+  _G.GetMerchantItemMaxStack = function(i) return i == 1 and 20 or 1 end
+  local bought, bags, money = {}, {}, 100000
+  _G.BuyMerchantItem = function(i, n) bought[#bought + 1] = { i, n }; bags[goods[i].id] = (bags[goods[i].id] or 0) + n end
+  _G.GetMoney = function() return money end
+  Core.InBags = function(item) return bags[item] or 0 end
+  Core.AHPrice = function() return nil end
+  V.RouteNeeds = function() return { [900101] = 45, [900102] = 12, [900103] = 5, [900104] = 3, [900199] = 9 } end
+  local rows, total = V.Offer(V.RouteNeeds())
+  local by = {}
+  for _, r in ipairs(rows) do by[r.item] = r end
+  assert(#rows == 3, "three of the needs are sold for money here: " .. #rows)
+  assert(by[900101].units == 45 and by[900101].cost == 225, "thread: 45 at 5c")
+  assert(by[900102].units == 15 and by[900102].cost == 60, "vials: whole bundles (3 x 5 for 12)")
+  assert(by[900103].units == 2 and by[900103].cost == 200, "limited dye: only the 2 it has")
+  assert(total == 485, "total shown before buying: " .. total)
+  -- cheaper on the AH: left to the shopping list
+  Core.AHPrice = function(item) return item == 900101 and 4 or nil end
+  rows = V.Offer(V.RouteNeeds())
+  assert(#rows == 2, "thread is cheaper on the AH: not bought here")
+  Core.AHPrice = function() return nil end
+  -- the click: calls of at most the slot's largest stack, whole bundles
+  local queued = {}
+  local savedAfter = C_Timer.After
+  C_Timer.After = function(_, fn) queued[#queued + 1] = fn end
+  local realPrint, said = print, {}
+  _G.print = function(m) said[#said + 1] = m end
+  assert(V.Buy() == 485, "spent the total")
+  for _, fn in ipairs(queued) do fn() end
+  local calls = {}
+  for _, b in ipairs(bought) do calls[#calls + 1] = b[1] .. "x" .. b[2] end
+  table.sort(calls)
+  assert(table.concat(calls, " ") == "1x20 1x20 1x5 2x5 2x5 2x5 3x1 3x1", table.concat(calls, " "))
+  assert(bags[900101] == 45 and bags[900102] == 15 and bags[900103] == 2, "all of it arrived")
+  assert(said[#said]:find("bought"), tostring(said[#said]))
+  -- not enough money: buys what it can, and says so
+  bought, bags, money, said, queued = {}, {}, 100, {}, {}
+  V.RouteNeeds = function() return { [900101] = 30 } end
+  assert(V.Buy() == 100, "20 threads for 100c")
+  for _, fn in ipairs(queued) do fn() end
+  assert(bags[900101] == 20 and said[#said]:find("Not enough money"), tostring(said[#said]))
+  -- nothing needed here: no button
+  V.RouteNeeds = function() return {} end
+  _G.MerchantFrame = setmetatable({ IsShown = function() return true end }, { __index = function() return function() end end })
+  V.Update()
+  assert(not (_G.SkillRouteVendorButton and _G.SkillRouteVendorButton.shown), "no button when the vendor has nothing for you")
+  V.RouteNeeds = function() return { [900103] = 1 } end
+  local made
+  local savedCF = _G.CreateFrame
+  _G.CreateFrame = function(...) local fr = savedCF(...); if select(2, ...) == "SkillRouteVendorButton" then made = fr end; return fr end
+  V.Update()
+  _G.CreateFrame = savedCF
+  assert(made and rawget(made, "strata") == "MEDIUM" and rawget(made, "toplevel") == true and (rawget(made, "raised") or 0) > 0,
+    "the button: MEDIUM, toplevel, raised when shown")
+  assert(made.text:find("Buy route mats"), tostring(made.text))
+  _G.print, C_Timer.After = realPrint, savedAfter
+  V.RouteNeeds, Core.AHPrice, _G.GetMerchantNumItems, _G.GetMerchantItemID, _G.C_MerchantFrame,
+    _G.BuyMerchantItem, _G.GetMerchantItemMaxStack, _G.GetMoney, Core.InBags, _G.MerchantFrame = unpack(saved, 1, 10)
+end
 SlashCmdList.SKILLROUTE("") -- close
 assert(not UI.IsShown())
 assert(Core.Standing(609) == 4 and Core.Standing(576) == nil, "standing from GetFactionInfoByID (standingID - 1)")

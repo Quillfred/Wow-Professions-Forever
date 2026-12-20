@@ -20,14 +20,14 @@ read_globals = wowapi.read_globals("tests/lint/forever-71542", {
     "BANK_CONTAINER", "BankFrame", "ChatTypeInfo", "ClassTrainerFrame", "Constants", "Enum",
     "ERR_FISH_ESCAPED", "ERR_FISH_NOT_HOOKED", "GameTooltip", "ITEM_DISENCHANT_NOT_DISENCHANTABLE",
     "ITEM_QUALITY_COLORS", "ITEM_SOULBOUND", "ItemLocation", "ItemRefTooltip",
-    "MapCanvasDataProviderMixin", "MapCanvasPinMixin", "Minimap", "NUM_BAG_SLOTS", "NUM_BANKBAGSLOTS",
+    "MapCanvasDataProviderMixin", "MapCanvasPinMixin", "MerchantFrame", "Minimap", "NUM_BAG_SLOTS", "NUM_BANKBAGSLOTS",
     "ProfessionsFrame", "RaidWarningFrame", "SOUNDKIT", "ShoppingTooltip1", "ShoppingTooltip2",
     "TooltipDataProcessor", "TradeSkillFrame", "UIErrorsFrame", "UIPanelWindows", "UIParent",
     "UISpecialFrames", "UiMapPoint", "WorldMapFrame",
     -- Other addons' APIs: optional, each used only when that addon is loaded
     "Auctionator", "DataStore", "ForeverSniperAPI", "Syndicator", "TomTom", "TSM_API",
     -- The addon's own: a frame it creates by name, and the tests' namespace hook
-    "SkillRouteBankButton", "SkillRouteTestNS",
+    "SkillRouteBankButton", "SkillRouteTestNS", "SkillRouteVendorButton",
     -- NOT on Forever 71542 (absent from the API list, all confirmed nil in game 2026-12-20): old
     -- names read only behind a nil check or as the fallback of a C_ function, for other clients.
     -- On Forever that branch never runs. Don't add to this list.
