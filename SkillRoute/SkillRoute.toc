@@ -24,6 +24,7 @@ Tracker.lua
 TrainerPanel.lua
 Helpers.lua
 Vendor.lua
+Collection.lua
 BuyPanel.lua
 Tooltip.lua
 Options.lua

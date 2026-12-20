@@ -259,6 +259,8 @@ local function knownSet(line)
   return set
 end
 
+Core.KnownSet = knownSet -- for the recipe collection
+
 -- Trainer scan -----------------------------------------------------------------
 -- The skill a trainer recipe is learned at and its price are server-side; the
 -- trainer window is the only place the client sees them, so we save them here.

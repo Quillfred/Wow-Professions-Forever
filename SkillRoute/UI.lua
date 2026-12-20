@@ -1315,6 +1315,7 @@ function UI.Refresh()
 end
 
 function UI.IsShown() return frame and frame:IsShown() end
+function UI.CurrentLine() return state.line end
 -- "route" or "shopping" (the Route / Shopping list button); also for the tests
 function UI.SetMode(mode)
   state.mode = mode
@@ -1543,6 +1544,9 @@ local function build()
   local optBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
   optBtn:SetSize(64, 22); optBtn:SetPoint("RIGHT", modeBtn, "LEFT", -4, 0); optBtn:SetText("Options")
   optBtn:SetScript("OnClick", function() if ns.Options then ns.Options.Toggle() end end)
+  local bookBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
+  bookBtn:SetSize(84, 22); bookBtn:SetPoint("RIGHT", optBtn, "LEFT", -4, 0); bookBtn:SetText("Professions")
+  bookBtn:SetScript("OnClick", function() if ns.Book then ns.Book.Toggle("overview") end end)
   modeBtn:SetScript("OnClick", function()
     state.mode = state.mode == "route" and "shopping" or "route"
     if scroll.SetVerticalScroll then scroll:SetVerticalScroll(0) end
@@ -1750,7 +1754,10 @@ SLASH_SKILLROUTE1, SLASH_SKILLROUTE2 = "/sr", "/skillroute"
 SlashCmdList.SKILLROUTE = function(msg)
   local cmd, arg = (msg or ""):lower():match("^(%S*)%s*(.-)$")
   local settings = SkillRouteDB and SkillRouteDB.settings
-  if cmd == "window" and arg == "reset" then
+  if (cmd == "overview" or cmd == "recipes") and ns.Book then
+    ns.Book.Toggle(cmd)
+    return
+  elseif cmd == "window" and arg == "reset" then
     UI.ResetWindow(); print("SkillRoute: route window back to its first size and place")
     return
   elseif cmd == "log" then
@@ -1852,7 +1859,7 @@ SlashCmdList.SKILLROUTE = function(msg)
     print("SkillRoute: open with the profession window is " .. (settings.auto and "ON" or "OFF"))
     return
   elseif cmd == "help" then
-    print("SkillRoute: /sr - open/close   /sr options   /sr minimap on|off   /sr check   /sr auto on|off   /sr overtime <pct>   /sr estimate on|off   /sr cdmats on|off   /sr margin <50-99>   /sr craftcost <copper>   /sr alts on|off   /sr sniper on|off   /sr price <item>   /sr resale <pct>   /sr ah   /sr scan   /sr log on|off|skip|boat   /sr unskip   /sr window reset   (right-click a step to skip it)")
+    print("SkillRoute: /sr - open/close   /sr options   /sr minimap on|off   /sr check   /sr auto on|off   /sr overtime <pct>   /sr estimate on|off   /sr cdmats on|off   /sr margin <50-99>   /sr craftcost <copper>   /sr alts on|off   /sr sniper on|off   /sr price <item>   /sr resale <pct>   /sr ah   /sr scan   /sr log on|off|skip|boat   /sr unskip   /sr window reset   /sr overview   /sr recipes   (right-click a step to skip it)")
     return
   else
     UI.Toggle()
