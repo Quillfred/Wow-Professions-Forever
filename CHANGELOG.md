@@ -10,7 +10,8 @@
   known ones in white, with the skill it is learned at, how you get it (trainer and fee, quest,
   pattern from a vendor, and which faction's, or where it drops) and what one craft costs at today's prices. Hover a
   recipe for its materials; click one for a waypoint to its trainer, quest giver or pattern
-  vendor. "Not known only" hides what you have; < and > switch profession.
+  vendor (a recipe with no place, like a drop, clears the arrow an earlier click there set).
+  "Not known only" hides what you have; < and > switch profession.
 
 - **Buy route mats at a vendor:** when a vendor sells materials your routes still need (thread,
   dyes, vials, flux...), a "Buy route mats" button above the vendor window buys them in one
