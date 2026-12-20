@@ -219,6 +219,7 @@ local function click(i)
   end
 end
 BP._click = click
+function BP._reset(p) panel = p end -- tests: the next Open builds the panel again (or uses p)
 
 -- Which side of the auction house the panel docks on: "right" if it fits right of the
 -- window, else "left" if it fits left of it, else nil (neither: the screen clamp holds it).
@@ -246,6 +247,13 @@ local function build()
   panel = CreateFrame("Frame", "SkillRouteBuy", parent, "BasicFrameTemplateWithInset")
   panel:SetSize(W, 72 + ROWS * 34)
   panel.dockTo = parent
+  -- the AH dragged while the panel is open: pick the side again when it stops moving (any
+  -- mover ends a drag with StopMovingOrSizing on the AH window itself)
+  if parent ~= UIParent and hooksecurefunc and parent.StopMovingOrSizing then
+    hooksecurefunc(parent, "StopMovingOrSizing", function()
+      if panel:IsShown() and panel.dockTo == parent then dock(parent) end
+    end)
+  end
   panel:SetClampedToScreen(true) -- neither side fits: kept on screen, over the AH's edge
   UI.Window(panel)
   panel:SetMovable(true); panel:EnableMouse(true); panel:RegisterForDrag("LeftButton")
