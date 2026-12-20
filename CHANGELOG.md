@@ -2,6 +2,12 @@
 
 ## 0.38.16 (not released yet)
 
+- **The route window can be resized:** drag the grip in its bottom-right corner to make it
+  bigger, so more steps fit without scrolling. The steps, the skill bar and the footer follow the
+  new size. It never gets smaller than before (600 x 590) or bigger than your screen. The size is
+  saved with the window's position; `/sr window reset` puts it back to its first size, in the
+  middle of the screen.
+
 - **SkillRoute's buttons no longer draw over windows in front:** the "Scan AH" button on the
   auction house and the "Route" button on the profession window were on a higher layer than every
   window, so another window opened over the AH or profession window still showed them. They now
