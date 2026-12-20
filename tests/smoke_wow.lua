@@ -327,6 +327,13 @@ SlashCmdList.SKILLROUTE("cdmats off"); assert(SkillRouteDB.settings.cdmats == fa
 UI.Refresh()
 UI._state.mode = "shopping"; UI.Refresh(); UI._state.mode = "route"
 UI.AttachButton()
+do
+  local route
+  for _, f in ipairs(frames) do if f.text == "Route" then route = f end end
+  assert(route, "Route button on the profession window")
+  assert(rawget(route, "strata") == nil and route.level == (ProfessionsFrame or TradeSkillFrame):GetFrameLevel() + 5,
+    "Route button: the profession window's strata, a few levels above it")
+end
 SlashCmdList.SKILLROUTE("") -- close
 assert(not UI.IsShown())
 assert(Core.Standing(609) == 4 and Core.Standing(576) == nil, "standing from GetFactionInfoByID (standingID - 1)")
@@ -1803,6 +1810,8 @@ do
   local scanBtn
   for _, f in ipairs(frames) do if f.text == "SkillRoute: Scan AH" then scanBtn = f end end
   assert(scanBtn, "Scan button on the auction house window")
+  assert(rawget(scanBtn, "strata") == nil and scanBtn.level == AuctionHouseFrame:GetFrameLevel() + 5,
+    "Scan button: the AH window's strata, a few levels above it (a window in front covers it)")
   assert(P.Scan() and P.Scanning(), "scan starts at the AH")
   assert(scanBtn.text == "Scanning...", "button shows progress: " .. tostring(scanBtn.text))
   run(); assert(sent == 1, "one browse search for the whole AH")

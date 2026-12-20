@@ -894,7 +894,7 @@ local function attachButton()
   ahBtn = CreateFrame("Button", nil, parent, "UIPanelButtonTemplate")
   ahBtn:SetSize(150, 20)
   ahBtn:SetPoint("TOPLEFT", parent, "TOPLEFT", 8, -1)
-  ahBtn:SetFrameStrata("HIGH")
+  ahBtn:SetFrameLevel(parent:GetFrameLevel() + 5) -- parent's strata, so a window in front covers it
   ahBtn:SetScript("OnClick", function() Prices.Scan() end)
   ahBtn:SetScript("OnEnter", function(self)
     GameTooltip:SetOwner(self, "ANCHOR_BOTTOM"); GameTooltip:SetText("SkillRoute: scan the auction house")
