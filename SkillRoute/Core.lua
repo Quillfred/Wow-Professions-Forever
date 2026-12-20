@@ -953,16 +953,16 @@ whereRaw = function(loc)
 end
 
 -- NPC ids in the data with this name (cached).
-local byName
+local npcsByName
 function Core.NPCsNamed(name)
-  if not byName then
-    byName = {}
+  if not npcsByName then
+    npcsByName = {}
     for id, n in pairs(Data.npcs or {}) do
-      byName[n[1]] = byName[n[1]] or {}
-      table.insert(byName[n[1]], id)
+      npcsByName[n[1]] = npcsByName[n[1]] or {}
+      table.insert(npcsByName[n[1]], id)
     end
   end
-  return byName[name] or {}
+  return npcsByName[name] or {}
 end
 
 -- Waypoint to an NPC: TomTom if installed, else SkillRoute's arrow and the game's map pin.
@@ -1524,8 +1524,8 @@ function Core.FavorOf(item)
   end
   return p
 end
-local RANK_NAME = { [4] = "Friendly", [5] = "Honored", [6] = "Revered", [7] = "Exalted" }
-function Core.RankName(rank) return RANK_NAME[rank] or "?" end
+local STANDING_NAME = { [4] = "Friendly", [5] = "Honored", [6] = "Revered", [7] = "Exalted" }
+function Core.RankName(rank) return STANDING_NAME[rank] or "?" end
 
 -- Reputation still needed for a rank (Core.Standing's scale) with your trade faction, or
 -- nil if the game doesn't say. Ranks start at 0 (Neutral), 3,000, 9,000, 21,000, 42,000.
@@ -1793,7 +1793,7 @@ function Core.Plan(line, target)
         local vend = Data.items[it] and Data.items[it][3]
         local p = vend or Core.Price(it)
         -- a vendor's always beats waiting for an AH listing; then the cheapest
-        if p and (not best or (vend and not bestV) or ((not vend == not bestV) and p < bestP)) then
+        if p and (not best or (vend and not bestV) or (((not vend) == (not bestV)) and p < bestP)) then
           best, bestP, bestV = it, p, vend ~= nil
         end
       end
@@ -2462,7 +2462,6 @@ local SELL_MARGIN, SELL_MIN = 0.10, 100
 -- a.ah / a.de: after the cut (what's compared); a.ahList / a.deList: as listed (shown).
 -- (The 4th argument, once your Enchanting route's needs, is no longer used.)
 function Core.ItemAdvice(item, enchantSkill, n, _, opts)
-  n = math.max(1, n or 1)
   local it = Data.items[item]
   -- the game's own sell price (each) when it's given, else the data's
   local live = opts and opts.vendor

@@ -1,0 +1,26 @@
+# Lint, Forever API check and tests on every pull request and every push to main.
+# Read-only: it builds nothing and uploads nothing (releases are release.yml's job).
+name: checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Lua 5.1 and luacheck
+        run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends lua5.1 lua-check
+      - name: Lint and Forever API check
+        run: luacheck .
+      - name: Planner tests
+        run: lua5.1 tests/test_planner.lua
+      - name: Smoke test
+        run: lua5.1 tests/smoke_wow.lua

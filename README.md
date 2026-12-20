@@ -187,6 +187,7 @@ python3 -I tools/gen_data.py 1.60.1.71037
 ```
 lua5.1 tests/test_planner.lua   # planner rules + optimality check on real data
 lua5.1 tests/smoke_wow.lua      # whole addon against a fake WoW API
+luacheck .                      # lint + every game function called exists on Forever (tests/lint/)
 ```
 
 ## Data sources

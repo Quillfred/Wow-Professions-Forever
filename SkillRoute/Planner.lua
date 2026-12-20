@@ -410,7 +410,7 @@ function Planner.Plan(ctx)
     return creditPlan(setmetatable({ unlocked = set, all = all, surcharge = surcharge }, { __index = ctx }), cr)
   end
 
-  local chosen, plan = {}, nil
+  local chosen, plan = {}
   local favorWanted -- Favor patterns that would save gold but can't be had now (set below)
   if ctx.fixedUnlocks then
     for key in pairs(ctx.fixedUnlocks) do chosen[key] = all[key] end

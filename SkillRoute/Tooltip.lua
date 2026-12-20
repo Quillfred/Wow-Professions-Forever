@@ -106,7 +106,7 @@ end
 -- Laid out as: the results at their AH prices, the average return, the best choice, one
 -- "Compared to" line for each other choice there is, and where the AH prices are from.
 function TT.Lines(item, bound, vendorPrice, link, verKey)
-  local key, skill, unverified = Core.DisenchantOf(item)
+  local key, _, unverified = Core.DisenchantOf(item)
   if not key then
     if unverified then
       return { { "SkillRoute", "new Forever item: no disenchant data yet", 0.6, 0.6, 0.6 } }

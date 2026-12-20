@@ -12,7 +12,6 @@ local P = 20 -- text inset: clear of the cards' borders
 local MAT_ROWS = 6
 local RANKS = { [75] = "Journeyman", [150] = "Expert", [225] = "Artisan" }
 local RANK_STEP = { Journeyman = 2, Expert = 3, Artisan = 4 }
-local COLORS = { orange = "ff8040", yellow = "ffff00", green = "40bf40" }
 local LEARN = { trainer = "learn it at your trainer", ["trainer?"] = "learn it at your trainer",
                 pattern = "get the pattern first", quest = "it comes from a quest" }
 

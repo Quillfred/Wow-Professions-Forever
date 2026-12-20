@@ -39,6 +39,8 @@
   the game windows' layer, so unit frames and similar boxes from other addons could draw over a
   SkillRoute window that wasn't the last one clicked. The windows now sit above them. A bag or
   game window you click still comes in front, as before.
+- Development only: luacheck (lint plus a check that every game function SkillRoute calls
+  exists on Forever build 71542) and the tests run on every pull request.
 
 ## 0.38.15
 
