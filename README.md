@@ -133,7 +133,8 @@ Copy the `SkillRoute` folder into `World of Warcraft/_forever_/Interface/AddOns/
 - `/sr craftcost <copper>` prefer fewer crafts: the extra material cost you accept per
   craft saved (route choice only, never charged).
 - `/sr resale <0-100>` expect to sell what you make: count that share of its AH price as
-  money back when choosing recipes.
+  money back when choosing recipes (after the AH's cut, minus the deposit lost on what doesn't sell;
+  Options: neutral AH, listing time).
 - `/sr alts on|off` count materials on your other characters (Syndicator / DataStore).
 - Click a step whose recipe you know to open it in your profession window.
 - **Right-click a step** to skip that recipe (e.g. its pattern isn't for sale) and

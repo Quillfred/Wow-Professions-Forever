@@ -146,6 +146,25 @@ local function reagentCost(r, unit)
   return c, est
 end
 
+-- What selling one craft's items on the AH brings back (only with the resale setting on):
+-- the share you expect to sell, at the AH price after the house's cut (ctx.ahCut: 5% at
+-- your faction's AH, 15% at a neutral one), minus the deposit lost on the share that doesn't
+-- sell (ctx.deposit: a share of the item's vendor price, by house and listing time). The
+-- deposit is an expected loss, not paid in full: a sold item gets it back. nil: nothing
+-- back (no trusted price, or the deposit eats it: then you'd not list it).
+local function resaleBack(ctx, r)
+  if not (ctx.resale and ctx.resale > 0 and r.out) then return nil end
+  local v, est = ctx.price(r.out)
+  if not v or est then return nil end
+  local n = r.outN or 1
+  local back = ctx.resale * (1 - (ctx.ahCut or 0.05)) * v * n
+  local it = ctx.items and ctx.items[r.out]
+  if it and it[2] and ctx.deposit then back = back - (1 - ctx.resale) * ctx.deposit * it[2] * n end
+  if back <= 0 then return nil end
+  return back
+end
+Planner.ResaleBack = resaleBack
+
 -- Cost of one craft = what you pay for its reagents. Vendor resale is NOT
 -- subtracted: on Forever it often covers the mats, which made long grinds look
 -- free. Only an intermediate the route consumes later (e.g. bolts of cloth) is
@@ -163,10 +182,9 @@ local function craftCostFn(ctx, unit, credit)
     if share and share > 0 then
       local v = unit(r.out)
       if v then c = c - share * v * (r.outN or 1) end
-    elseif ctx.resale and ctx.resale > 0 and r.out then
-      -- optional: sell the product on the AH (a share of its price, minus the 5% cut)
-      local v, est = ctx.price(r.out)
-      if v and not est then c = c - ctx.resale * 0.95 * v * (r.outN or 1) end
+    else
+      local back = resaleBack(ctx, r) -- optional: sell the product on the AH
+      if back then c = c - back end
     end
     -- floor: a recipe that pays for itself counts as nearly free, never as profit
     -- (profit per point would grow as the skill-up chance falls)
@@ -786,9 +804,9 @@ function Planner.PlanOnce(ctx, credit)
         color = Planner.Color(c.r, s),
         vendorBack = c.r.out and ctx.items[c.r.out] and ctx.items[c.r.out][2] * (c.r.outN or 1) * crafts or 0,
         credited = c.r.out and (credit[c.r.out] or 0) > 0 or false,
-        resale = (ctx.resale and ctx.resale > 0 and c.r.out and not ((credit[c.r.out] or 0) > 0)) and (function()
-          local v, est = ctx.price(c.r.out)
-          return (v and not est) and ctx.resale * 0.95 * v * (c.r.outN or 1) * crafts or nil
+        resale = (c.r.out and not ((credit[c.r.out] or 0) > 0)) and (function()
+          local back = resaleBack(ctx, c.r)
+          return back and back * crafts or nil
         end)() or nil,
         grossCost = (reagentCost(c.r, unit) or 0) * crafts, -- materials, before crediting
         alt = a and { name = cands[a.k].r.n, perPoint = a.c, ours = c.cost / Planner.Chance(c.r, s, ctx.bonus) },

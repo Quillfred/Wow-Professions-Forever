@@ -496,11 +496,13 @@ Prices._logEvent = logEvent
 function Prices.DepthPass()
   local want = (SkillRouteDB.settings or {}).depth ~= false and Core.BuyList and Core.BuyList() or {}
   local list = {}
-  for item, n in pairs(want) do if Prices.Book().items[item] then list[#list + 1] = { item = item, n = n } end end
+  local queued = {}
+  for item, n in pairs(want) do if Prices.Book().items[item] then list[#list + 1] = { item = item, n = n }; queued[item] = true end end
   table.sort(list, function(a, b) return a.item < b.item end)
   if #list == 0 or not (AH.SendSearchQuery and AH.MakeItemKey) then stop(summary()); return end
   scan.tWaitRead = scan.tWait or 0
   scan.phase, scan.depthList, scan.depthI, scan.depthStart, scan.priced = "depth", list, 0, GetTime(), 0
+  scan.queued, scan.rounds = queued, 0
   SkillRouteDB.scanLog = { at = now(), version = Core.Version(), items = {} }
   Prices.NextDepth()
 end
@@ -532,12 +534,40 @@ local function depthWatch(i, since)
   end)
 end
 
+-- Priced along the ladder, a material can cost more than its cheapest listing said, and
+-- the route then picks another recipe whose materials were priced at their cheapest
+-- listing only (a recipe needing many of a thin item won that way). So once the list is
+-- done the routes are planned again with the new prices: materials they now buy that have
+-- no ladder yet are searched too, at most EXTRA_ROUNDS times. A material whose ladder is
+-- kept is priced again for a new amount without a search.
+local EXTRA_ROUNDS = 2
+function Prices.MoreDepth()
+  if not scan or (scan.rounds or 0) >= EXTRA_ROUNDS then return false end
+  scan.rounds = (scan.rounds or 0) + 1
+  Core.InvalidatePatterns()
+  local b = Prices.Book()
+  local add = {}
+  for item, n in pairs(Core.BuyList()) do
+    local d = b.depth[item]
+    if d and d.tiers and d.n ~= n then
+      d.p, d.n = math.floor(Prices.CostFor(d.tiers, n) + 0.5), n
+    elseif not scan.queued[item] and b.items[item] then
+      add[#add + 1] = { item = item, n = n }
+      scan.queued[item] = true
+    end
+  end
+  table.sort(add, function(a, c) return a.item < c.item end)
+  for _, x in ipairs(add) do scan.depthList[#scan.depthList + 1] = x end
+  return #add > 0
+end
+
 local nextDepth
 function Prices.NextDepth() guarded(nextDepth)() end
 function nextDepth()
   if not scan or scan.phase ~= "depth" then return end
   scan.depthI = scan.depthI + 1
   local d = scan.depthList[scan.depthI]
+  if not d and Prices.MoreDepth() then d = scan.depthList[scan.depthI] end
   if not d then
     local how = {}
     if (scan.byPoll or 0) > 0 then how[#how + 1] = scan.byPoll .. " without the AH's event" end
@@ -719,8 +749,9 @@ function Prices.DepthResult(item, tiers, via)
   table.sort(tiers, function(a, b) return a[1] < b[1] end)
   local avg = #tiers > 0 and Prices.CostFor(tiers, d.n)
   if avg then
-    Prices.Book().depth[item] = { p = math.floor(avg + 0.5), n = d.n, listed = (function()
-      local q = 0 for _, t in ipairs(tiers) do q = q + t[2] end return q end)() }
+    local keep, q = {}, 0 -- the ladder (cheapest 40 prices), to price another amount later
+    for i, t in ipairs(tiers) do q = q + t[2]; if i <= 40 then keep[i] = { math.floor(t[1] + 0.5), t[2] } end end
+    Prices.Book().depth[item] = { p = math.floor(avg + 0.5), n = d.n, listed = q, tiers = keep }
     scan.priced = scan.priced + 1
   end
   Prices.NextDepth() -- (the next material's pause is applied there)

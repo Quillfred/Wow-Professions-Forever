@@ -245,6 +245,9 @@ function Options.OvertimeText()
 end
 
 -- Silver amount as text, with the coin icons: 44 -> 44 silver, 138 -> 1 gold 38 silver.
+-- the "Listing time" slider's position (1-3, whatever the slider sends) -> Core.AH_HOURS index
+local function hoursStep(v) return math.max(1, math.min(#Core.AH_HOURS, math.floor((tonumber(v) or 3) + 0.5))) end
+
 local function silver(n)
   n = math.floor(n + 0.5)
   local g, s = math.floor(n / 100), n % 100
@@ -270,12 +273,15 @@ function Options.MarginExample(pct)
     :format(pct, n, n <= 20 and ", the expected amount" or "", short)
 end
 
--- Live example for "Expect to sell what you make": a 30s craft whose item sells for 40s.
--- Mirrors the planner: share x 95% (after the AH cut) x price comes off the craft's cost,
--- and a craft that pays for itself counts as nearly free, never as profit.
+-- Live example for "Expect to sell what you make": a 30s craft whose item sells for 40s on
+-- the AH and 5s at a vendor. Mirrors the planner (Planner.ResaleBack): share x price after
+-- the AH's cut, minus the deposit lost on the share that doesn't sell, comes off the craft's
+-- cost, and a craft that pays for itself counts as nearly free, never as profit.
 function Options.ResaleExample(pct)
   if pct <= 0 then return "Off: only what you spend counts." end
-  local back = math.floor(40 * 0.95 * pct / 100 + 0.5)
+  local cut, deposit = Core.AHTerms()
+  local r = pct / 100
+  local back = math.max(0, math.floor(r * (1 - cut) * 40 - (1 - r) * deposit * 5 + 0.5)) -- silver
   if back >= 30 then
     return ("At %d%%: a 30s craft whose item sells for 40s pays for itself (%s back), so it counts as nearly free.")
       :format(pct, silver(back))
@@ -398,6 +404,14 @@ local function build()
     function() return S().resale or 0 end, function(v) Options.Set("resale", v) end,
     { ends = { "Ignore sales", "Full AH price" }, example = Options.ResaleExample,
       caution = "You may need to craft many of the same item. Listing them all at once drives the price down, and you lose the deposit on any that don't sell. Set this low unless you know they sell well." })
+  y = check(pg, y, "Sell at a neutral auction house",
+    "For \"Expect to sell what you make\": a neutral AH (Booty Bay, Gadgetzan, Everlook) takes 15% of the price instead of 5%, and a deposit 5 times as high.",
+    function() return S().ahNeutral == true end, function(v) Options.Set("ahNeutral", v or nil) end)
+  y = number(pg, y, "Listing time",
+    "For \"Expect to sell what you make\": the deposit grows with the listing time (5% of the item's vendor price per 2 hours at your faction's AH). You lose it on what doesn't sell, so it counts for the share you don't expect to sell.",
+    1, 3, 1, function(v) return Core.AH_HOURS[hoursStep(v)] .. " hours" end,
+    function() local _, _, h = Core.AHTerms(); for i, x in ipairs(Core.AH_HOURS) do if x == h then return i end end return 3 end,
+    function(v) Options.Set("ahHours", Core.AH_HOURS[hoursStep(v)]) end)
   y = separator(pg, y)
   y = number(pg, y, "Prefer fewer crafts",
     "Picks a recipe that skills up more reliably even if its materials cost more for each craft it saves you. Nothing is charged; it only changes which recipe is chosen.",

@@ -528,6 +528,24 @@ check(back > 0, "resale reported")
 check(sell.expected <= base.expected + 1e-6, "counting resale never makes the chosen route dearer")
 print(("resale 50%%: route %.0fc -> %.0fc to buy, ~%.0fc back from sales"):format(base.total, sell.total, back))
 
+-- 10l2. resale money back: AH cut, and the deposit lost on the share that doesn't sell
+do
+  local r = { out = 900001, outN = 2 }
+  local function ctxR(resale, cut, deposit, price, est)
+    return { resale = resale, ahCut = cut, deposit = deposit,
+      price = function() return price, est end, items = { [900001] = { "Made-up Widget", 100, nil } } }
+  end
+  -- faction AH, 24 h: 50% x 95% x 1000 x 2 = 950, minus 50% x 60% x 100 x 2 = 60
+  check(P.ResaleBack(ctxR(0.5, 0.05, 0.6, 1000), r) == 890, "faction 24 h: " .. tostring(P.ResaleBack(ctxR(0.5, 0.05, 0.6, 1000), r)))
+  -- neutral, 24 h: 50% x 85% x 1000 x 2 = 850, minus 50% x 300% x 100 x 2 = 300
+  check(P.ResaleBack(ctxR(0.5, 0.15, 3.0, 1000), r) == 550, "neutral 24 h")
+  check(P.ResaleBack(ctxR(1, 0.05, 0.6, 1000), r) == 1900, "all sold: no deposit lost")
+  check(P.ResaleBack(ctxR(0.1, 0.15, 3.0, 150), r) == nil, "the deposit eats it: not listed, nothing back")
+  check(P.ResaleBack(ctxR(0.5, 0.05, 0.6, 1000, true), r) == nil, "estimated price: nothing back")
+  check(P.ResaleBack(ctxR(0, 0.05, 0.6, 1000), r) == nil, "resale off: nothing back")
+  check(P.ResaleBack({ resale = 0.5, price = function() return 1000 end }, r) == 950, "no terms given: 5% cut, no deposit")
+end
+
 -- 10m. gathering: Mining 1-300 goes Copper -> Tin -> Iron -> Mithril -> Thorium, no gaps
 local mine = P.GatherPlan({ nodes = D.gather[186], skill = 1, target = 300 })
 check(#mine.gaps == 0, "mining 1-300 without gaps")
