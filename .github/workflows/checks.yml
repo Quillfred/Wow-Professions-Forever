@@ -15,7 +15,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
       - name: Install Lua 5.1 and luacheck
         run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends lua5.1 lua-check
       - name: Lint and Forever API check
