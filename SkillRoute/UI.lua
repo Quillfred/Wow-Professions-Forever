@@ -1383,14 +1383,23 @@ function UI.Front.OnClick()
   if not shown then return end
   local foci = GetMouseFoci and GetMouseFoci()
   local f = foci and foci[1]
-  local top
-  while f do -- up to the frame under UIParent; nothing when the click is in a window of ours
-    if ours[f] or type(f.GetParent) ~= "function" or (f.IsForbidden and f:IsForbidden()) then return end
+  local top, inOurs
+  while f do -- up to the frame under UIParent
+    if type(f.GetParent) ~= "function" or (f.IsForbidden and f:IsForbidden()) then return end
+    if ours[f] then inOurs = true end
     local p = f:GetParent()
     if p == UIParent then top = f; break end
     f = p
   end
-  if not top or top:GetFrameStrata() ~= "MEDIUM" or top:IsProtected() then return end
+  if not top or ours[top] then return end -- a window of ours under UIParent: the client raises it
+  if inOurs then
+    -- a panel of ours docked to another window (the mini panel on the profession window): as
+    -- toplevel it only rises among that window's children, so raise the window as a click on
+    -- it would. A protected one only out of combat (Raise on it is blocked in combat).
+    if not (top:IsProtected() and InCombatLockdown and InCombatLockdown()) then top:Raise() end
+    return
+  end
+  if top:GetFrameStrata() ~= "MEDIUM" or top:IsProtected() then return end
   local name = top:GetName()
   if not (top:IsToplevel() or top:IsMovable() or (name and listed(name))) then return end
   for w in pairs(ours) do

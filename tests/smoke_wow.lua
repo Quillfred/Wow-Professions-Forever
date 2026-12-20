@@ -4779,21 +4779,33 @@ do -- a click on a game or addon window over ours brings it to the front (ns.UI.
   bag.o.scale = 1; bag.o.l = 250
   local inner = frame({ parent = mine }); click(inner)
   assert(bag.o.raised == 5 and mine.o.raised == 0, "a click in a window of ours raises nothing")
-  local docked = frame({ parent = bag }); Fr.ours[docked] = true; click(docked)
-  assert(bag.o.raised == 5, "a click in a panel of ours docked to a game window raises nothing")
+  local docked = frame({ parent = bag }); Fr.ours[docked] = true
+  local dockedRow = frame({ parent = docked })
+  bag.o.l = 900 -- not over a window of ours: the docked case doesn't need that
+  click(dockedRow)
+  assert(bag.o.raised == 6, "a click in a panel of ours docked to a game window raises that window")
+  bag.o.protected = true; click(docked)
+  assert(bag.o.raised == 7, "docked to a protected window, out of combat: raised")
+  local savedLock = _G.InCombatLockdown
+  _G.InCombatLockdown = function() return true end; click(docked)
+  assert(bag.o.raised == 7, "docked to a protected window, in combat: left alone (Raise is blocked)")
+  bag.o.protected = false; click(docked)
+  assert(bag.o.raised == 8, "docked to an unprotected window, in combat: raised")
+  _G.InCombatLockdown = savedLock
+  bag.o.l = 250
   Fr.ours[docked] = nil
   slot.o.forbidden = true; click(slot)
-  assert(bag.o.raised == 5, "a forbidden frame: nothing")
+  assert(bag.o.raised == 8, "a forbidden frame: nothing")
   slot.o.forbidden = false
   local world = frame({}); click(world)
-  assert(bag.o.raised == 5, "a click in the world: nothing")
+  assert(bag.o.raised == 8, "a click in the world: nothing")
   mine.o.visible = false
   local asked = false
   _G.GetMouseFoci = function() asked = true; return { slot } end
   Fr.OnClick()
-  assert(bag.o.raised == 5 and not asked, "no window of ours shown: nothing looked up")
+  assert(bag.o.raised == 8 and not asked, "no window of ours shown: nothing looked up")
   mine.o.visible = true; _G.GetMouseFoci = nil; Fr.OnClick()
-  assert(bag.o.raised == 5, "a client without GetMouseFoci: nothing")
+  assert(bag.o.raised == 8, "a client without GetMouseFoci: nothing")
   _G.GetMouseFoci = function() return { slot } end
   local n, t0 = 20000, os.clock()
   for _ = 1, n do Fr.OnClick() end
