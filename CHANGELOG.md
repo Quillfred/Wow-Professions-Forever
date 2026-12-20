@@ -2,6 +2,11 @@
 
 ## 0.38.16 (not released yet)
 
+- **Clicking the mini panel brings the profession window to the front:** with another addon's
+  window over the profession window, a click on the docked mini panel left both behind it (only a
+  click on the profession window itself worked). Now the profession window and the mini come to
+  the front together. In combat a protected profession window is left where it is.
+
 - No change in game. A daily `TOC interface update` workflow checks Blizzard's version server and
   opens a pull request when the TOC `## Interface` line is behind. It never pushes to main and
   never releases.
