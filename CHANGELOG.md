@@ -2,6 +2,10 @@
 
 ## 0.38.16 (not released yet)
 
+- No change in game. A daily `TOC interface update` workflow checks Blizzard's version server and
+  opens a pull request when the TOC `## Interface` line is behind. It never pushes to main and
+  never releases.
+
 - No change in game. The GitHub workflows now pin their actions to exact commits, keep
   write access and the checkout's git credentials only in the release job that pushes the tag,
   and a new `workflow lint` check (zizmor and actionlint) runs whenever a workflow file changes.

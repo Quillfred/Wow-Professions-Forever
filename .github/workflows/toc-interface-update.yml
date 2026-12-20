@@ -1,0 +1,58 @@
+name: TOC interface update
+
+# Daily check of Blizzard's version server (Forever, product wowf). If the TOC "## Interface" line is behind,
+# this pushes the toc-interface-update branch and opens a pull request to main. It never pushes to
+# main, creates no tag and starts no release: pushes made with GITHUB_TOKEN don't trigger other
+# workflows, and every release workflow here needs a tag or a manual run.
+# Needs: Settings > Actions > General > "Allow GitHub Actions to create and approve pull requests".
+# Uses p3lim/toc-interface-updater's update.sh (MIT), pinned by commit and SHA-256, run directly:
+# its action wrapper drops a single flavor value and falls back to retail.
+
+on:
+  schedule:
+    - cron: "41 14 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: toc-interface-update
+  cancel-in-progress: false
+
+jobs:
+  update:
+    name: Check interface version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write        # push the toc-interface-update branch only
+      pull-requests: write   # open its pull request
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          persist-credentials: false
+      - name: Update the Interface line
+        env:
+          TIU_SHA: b39657008063f1ea2d839d40d528048e29a0b096
+          TIU_SHA256: 565c656361f4d83dd89ce71ee176b0ba94cfaa13512079e38b13a05817a3525e
+        run: |
+          curl -fsSL -o "$RUNNER_TEMP/update.sh" "https://raw.githubusercontent.com/p3lim/toc-interface-updater/${TIU_SHA}/update.sh"
+          echo "${TIU_SHA256}  $RUNNER_TEMP/update.sh" | sha256sum -c --quiet -
+          bash "$RUNNER_TEMP/update.sh" --flavor forever
+          git diff -U0 -- '*.toc'
+      - name: Open or update the pull request
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: toc-interface-update
+        run: |
+          if git diff --quiet -- '*.toc'; then echo "Interface is current."; exit 0; fi
+          gh auth setup-git
+          git switch -C "$BRANCH"
+          git add -- '*.toc'
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Update TOC Interface version"
+          git push --force origin "$BRANCH"
+          if [ -z "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+            gh pr create --base main --head "$BRANCH" --title "Update TOC Interface version" \
+              --body "Opened by the TOC interface update workflow from Blizzard's version server. Check the addon still loads, then merge. Merging does not release anything."
+          fi
