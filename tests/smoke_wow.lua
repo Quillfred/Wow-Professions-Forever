@@ -477,6 +477,66 @@ do
   V.RouteNeeds, Core.AHPrice, _G.GetMerchantNumItems, _G.GetMerchantItemID, _G.C_MerchantFrame,
     _G.BuyMerchantItem, _G.GetMerchantItemMaxStack, _G.GetMoney, Core.InBags, _G.MerchantFrame = unpack(saved, 1, 10)
 end
+-- The Professions window: overview cards and the recipe collection
+do
+  local B, Data = ns.Book, SkillRouteData
+  local saved = { Core.Skills, Core.Plan, Core.KnownSet, Core.Price, Core.NearestRecipeTrainer, Core.Waypoint }
+  Core.Skills = function() return { [164] = { rank = 40, max = 75 } } end
+  Core.KnownSet = function() return { [2661] = true } end
+  Core.Price = function(item) return item == 2840 and 10 or nil end -- made-up: only one material priced
+  local planned
+  Core.Plan = function(line, target) planned = target; return { total = 12345, estimated = true } end
+  local lines = B.Lines()
+  assert(#lines == 1 and lines[1] == 164, "your crafting professions")
+  local list = B.Recipes(164)
+  local by, order = {}, {}
+  for i, d in ipairs(list) do by[d.spell] = d; order[d.spell] = i end
+  assert(by[2660].known and by[2660].learn == 0 and by[2660].source == "Known from the start", "a starting recipe")
+  assert(by[2661].known and not by[2662].known, "known from the set")
+  assert(by[2662].learn == 15 and by[2662].source:find("^Trainer"), "trainer recipe, learned at 15: " .. by[2662].source)
+  assert(order[2660] < order[2662] and order[2662] < order[2661], "sorted by learn skill")
+  assert(by[2662].cost == 40 and by[2661].cost == 60, "one craft at today's prices (4 and 6 at 10c)")
+  local drop = Data.professions[171].recipes[2333]
+  assert(B.Source(drop):find("Pattern: Drop"), B.Source(drop))
+  assert(B.Source({ src = "q" }) == "Quest" and B.Source({ src = "x", from = "Quest" }) == "Quest")
+  -- the waypoint: worked out on click, from the recipe's source
+  local asked
+  Core.NearestRecipeTrainer = function(line, spell, at) asked = { line, spell, at }; return { npc = "Made-up Smith", ui = 1, x = 50, y = 50 } end
+  local loc = B.SourcePlace(164, 2662)
+  assert(loc and loc.npc == "Made-up Smith" and asked[2] == 2662 and asked[3] == 15, "trainer place for a trainer recipe")
+  assert(B.SourcePlace(164, 2660) == nil, "a starting recipe has no place")
+  -- the overview: skill, known count, route cost to your target
+  local ov = B.Overview()
+  local total = 0
+  for _ in pairs(Data.professions[164].recipes) do total = total + 1 end
+  assert(#ov == 1 and ov[1].rank == 40 and ov[1].target == 300 and planned == 300, "planned to 300, like the route window")
+  assert(ov[1].cost == 12345 and ov[1].est == true and ov[1].total == total, "cost and recipe count")
+  local nStart = 0
+  for _, r in pairs(Data.professions[164].recipes) do if r.src == "a" then nStart = nStart + 1 end end
+  assert(ov[1].known == nStart + 1, "known: the set plus starting recipes")
+  -- the window: overview, then recipes, the filter, a click
+  B.Open("overview")
+  assert(B.IsShown() and B.Refresh() == 1, "one card")
+  B.Open("recipes", 164)
+  assert(B.Refresh() == total, "every recipe listed")
+  B._state.hideKnown = true
+  assert(B.Refresh() == total - nStart - 1, "not known only")
+  B._state.hideKnown = false
+  local wp
+  Core.Waypoint = function(l) wp = l end
+  B.Refresh()
+  local clicked = false
+  for _, f in ipairs(frames) do
+    local d = rawget(f, "data")
+    if d and d.spell == 2662 and f.OnClick then f.OnClick(f); clicked = true end
+  end
+  assert(clicked and wp and wp.npc == "Made-up Smith", "click: waypoint to the trainer")
+  SlashCmdList.SKILLROUTE("overview")
+  assert(B._state.view == "overview", "/sr overview")
+  SlashCmdList.SKILLROUTE("overview")
+  assert(not B.IsShown(), "/sr overview again closes it")
+  Core.Skills, Core.Plan, Core.KnownSet, Core.Price, Core.NearestRecipeTrainer, Core.Waypoint = unpack(saved, 1, 6)
+end
 SlashCmdList.SKILLROUTE("") -- close
 assert(not UI.IsShown())
 assert(Core.Standing(609) == 4 and Core.Standing(576) == nil, "standing from GetFactionInfoByID (standingID - 1)")

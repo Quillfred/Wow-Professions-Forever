@@ -2,6 +2,16 @@
 
 ## 0.38.16 (not released yet)
 
+- **New Professions window** ("Professions" on the route window, or `/sr overview`): a card
+  for each crafting profession you have, with your skill, what its route to 300 costs and how
+  many of its recipes you know. Click a card (or Route) for its route, or Recipes for its
+  recipe collection.
+- **Recipe collection** (Recipes on a card, or `/sr recipes`): every recipe of a profession,
+  known ones in white, with the skill it is learned at, how you get it (trainer and fee, quest,
+  pattern from a vendor or where it drops) and what one craft costs at today's prices. Hover a
+  recipe for its materials; click one for a waypoint to its trainer, quest giver or pattern
+  vendor. "Not known only" hides what you have; < and > switch profession.
+
 - **Buy route mats at a vendor:** when a vendor sells materials your routes still need (thread,
   dyes, vials, flux...), a "Buy route mats" button above the vendor window buys them in one
   click. The amount is the shopping list's (with your safety margin), minus what you have in your

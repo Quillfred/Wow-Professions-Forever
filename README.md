@@ -131,6 +131,9 @@ Copy the `SkillRoute` folder into `World of Warcraft/_forever_/Interface/AddOns/
   of your crafting professions to your bags. **At a vendor** that sells materials your routes
   still need, "Buy route mats" buys them (minus what you own; limited stock respected; the
   total is on the button). A reminder appears when a profession hits a rank cap you need to pass.
+- `/sr overview` (or **Professions** on the route window): a card per crafting profession (skill,
+  route cost, recipes known). `/sr recipes`: every recipe of a profession, known or not, how
+  it is learned and what a craft costs; click one for a waypoint to where you learn it.
 - `/sr scan` (or **Scan AH**, with the auction house open) scans the AH for prices.
 - `/sr craftcost <copper>` prefer fewer crafts: the extra material cost you accept per
   craft saved (route choice only, never charged).
