@@ -334,6 +334,61 @@ do
   assert(rawget(route, "strata") == nil and route.level == (ProfessionsFrame or TradeSkillFrame):GetFrameLevel() + 5,
     "Route button: the profession window's strata, a few levels above it")
 end
+-- the route window resizes: grip, bounds, saved size, reset; the skill bar follows the width
+do
+  local f
+  for _, fr in ipairs(frames) do if rawget(fr, "name") == "SkillRouteFrame" then f = fr end end
+  assert(f and f.resizeGrip, "route window has a resize grip")
+  local savedUIP = _G.UIParent
+  _G.UIParent = setmetatable({ GetWidth = function() return 1920 end, GetHeight = function() return 1080 end },
+    { __index = savedUIP })
+  local S = SkillRouteDB.settings
+  local savedSize, savedPos = S.routeSize, S.routePos
+  S.routeSize = nil
+  assert(select(1, UI.RouteSize()) == 600 and select(2, UI.RouteSize()) == 590, "first size: 600 x 590")
+  S.routeSize = { 900, 800 }
+  assert(select(1, UI.RouteSize()) == 900 and select(2, UI.RouteSize()) == 800, "saved size comes back")
+  S.routeSize = { 300, 200 }
+  assert(select(1, UI.RouteSize()) == 600 and select(2, UI.RouteSize()) == 590, "never under the minimum")
+  S.routeSize = { 5000, 5000 }
+  assert(select(1, UI.RouteSize()) == 1920 and select(2, UI.RouteSize()) == 1080, "never over the screen")
+  -- bounds: SetResizeBounds when the client has it, else SetMinResize/SetMaxResize, else none
+  local got = {}
+  UI.RouteBounds({ SetResizeBounds = function(_, a, b, c, d) got.rb = { a, b, c, d } end,
+    GetWidth = function() return 700 end, GetHeight = function() return 600 end })
+  assert(got.rb and got.rb[1] == 600 and got.rb[2] == 590 and got.rb[3] == 1920 and got.rb[4] == 1080, "SetResizeBounds used")
+  got = {}
+  UI.RouteBounds({ SetMinResize = function(_, a, b) got.min = { a, b } end, SetMaxResize = function(_, a, b) got.max = { a, b } end,
+    GetWidth = function() return 700 end, GetHeight = function() return 600 end })
+  assert(got.min and got.min[1] == 600 and got.max and got.max[1] == 1920, "older client: SetMinResize/SetMaxResize")
+  local shrunk
+  UI.RouteBounds({ GetWidth = function() return 2500 end, GetHeight = function() return 600 end,
+    SetSize = function(_, w, h) shrunk = { w, h } end })
+  assert(shrunk and shrunk[1] == 1920 and shrunk[2] == 600, "no bounds API: no error, still kept on screen")
+  UI.Resizable({}) -- a client without sizing at all: nothing happens, no error
+  -- drag the grip: the size and the place are saved, the window anchored again
+  rawset(f, "StopMovingOrSizing", function() end)
+  rawset(f, "GetWidth", function() return 812.4 end); rawset(f, "GetHeight", function() return 700 end)
+  rawset(f, "GetLeft", function() return 100 end); rawset(f, "GetTop", function() return 900 end)
+  f.resizeGrip.OnMouseDown(f.resizeGrip, "LeftButton")
+  f.resizeGrip.OnMouseUp(f.resizeGrip)
+  assert(S.routeSize[1] == 812 and S.routeSize[2] == 700, "grip: size saved")
+  assert(S.routePos[1] == 100 and S.routePos[2] == 900, "grip: place saved")
+  -- the skill bar follows the window's width (22 px each side)
+  rawset(f, "GetWidth", nil); rawset(f, "GetHeight", nil)
+  f.OnSizeChanged(f, 812, 700)
+  local bar
+  for _, fr in ipairs(frames) do if rawget(fr, "SetBarWidth") then bar = fr end end
+  assert(bar and rawget(bar, "width") == 768, "skill bar: window width - 44")
+  f.OnSizeChanged(f, 600, 590)
+  assert(rawget(bar, "width") == 556, "skill bar back to 556 at the first size")
+  SlashCmdList.SKILLROUTE("window reset")
+  assert(S.routeSize == nil and S.routePos == nil, "/sr window reset clears size and place")
+  assert(rawget(f, "width") == 600 and rawget(f, "height") == 590, "/sr window reset: first size")
+  rawset(f, "StopMovingOrSizing", nil); rawset(f, "GetLeft", nil); rawset(f, "GetTop", nil)
+  S.routeSize, S.routePos = savedSize, savedPos
+  _G.UIParent = savedUIP
+end
 SlashCmdList.SKILLROUTE("") -- close
 assert(not UI.IsShown())
 assert(Core.Standing(609) == 4 and Core.Standing(576) == nil, "standing from GetFactionInfoByID (standingID - 1)")

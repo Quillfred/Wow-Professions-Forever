@@ -1114,10 +1114,10 @@ function UI.UpdateButtons()
   if ahBtn then
     ahBtn:ClearAllPoints()
     if scanBtn and scanBtn:IsShown() then ahBtn:SetPoint("RIGHT", scanBtn, "LEFT", -4, 0)
-    else ahBtn:SetPoint("BOTTOMRIGHT", -14, 8) end
+    else ahBtn:SetPoint("BOTTOMRIGHT", -22, 8) end
     if showAuc then ahBtn:Show() else ahBtn:Hide() end
   end
-  local inset = 14 + ((scanBtn and scanBtn:IsShown()) and 124 or 0) + (showAuc and 154 or 0)
+  local inset = 22 + ((scanBtn and scanBtn:IsShown()) and 124 or 0) + (showAuc and 154 or 0)
   footer:SetPoint("RIGHT", -math.max(inset, 20), 0)
   UI.FitFooter() -- a narrower footer may now wrap
 end
@@ -1429,13 +1429,81 @@ function UI.Window(f)
   UI.Front.Track(f)
 end
 
+-- The route window's size: dragged with the grip in its bottom-right corner, saved per account
+-- next to its position. Never smaller than the size the layout was made for, never larger than
+-- the screen.
+UI.ROUTE_MIN_W, UI.ROUTE_MIN_H = 600, 590
+local function screenSize()
+  local w, h = UIParent:GetWidth(), UIParent:GetHeight()
+  return math.max(UI.ROUTE_MIN_W, math.floor(w or 0)), math.max(UI.ROUTE_MIN_H, math.floor(h or 0))
+end
+function UI.RouteSize()
+  local s = SkillRouteDB.settings and SkillRouteDB.settings.routeSize
+  local maxW, maxH = screenSize()
+  local w = math.min(maxW, math.max(UI.ROUTE_MIN_W, tonumber(s and s[1]) or UI.ROUTE_MIN_W))
+  local h = math.min(maxH, math.max(UI.ROUTE_MIN_H, tonumber(s and s[2]) or UI.ROUTE_MIN_H))
+  return w, h
+end
+-- Resize bounds: SetResizeBounds on newer clients, SetMinResize/SetMaxResize on older ones,
+-- none when the client has neither (the grip's own clamp below still holds).
+function UI.RouteBounds(f)
+  local maxW, maxH = screenSize()
+  if f.SetResizeBounds then f:SetResizeBounds(UI.ROUTE_MIN_W, UI.ROUTE_MIN_H, maxW, maxH)
+  else
+    if f.SetMinResize then f:SetMinResize(UI.ROUTE_MIN_W, UI.ROUTE_MIN_H) end
+    if f.SetMaxResize then f:SetMaxResize(maxW, maxH) end
+  end
+  local w, h = f:GetWidth(), f:GetHeight()
+  if w and h and (w > maxW or h > maxH) then f:SetSize(math.min(w, maxW), math.min(h, maxH)) end
+end
+function UI.Resizable(f, place)
+  if not (f.SetResizable and f.StartSizing) then return end -- a client without sizing: fixed size
+  f:SetResizable(true)
+  UI.RouteBounds(f)
+  local grip = CreateFrame("Button", nil, f)
+  grip:SetSize(16, 16)
+  grip:SetPoint("BOTTOMRIGHT", -3, 3)
+  grip:SetNormalTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Up")
+  grip:SetHighlightTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Highlight")
+  grip:SetPushedTexture("Interface\\ChatFrame\\UI-ChatIM-SizeGrabber-Down")
+  grip:SetScript("OnMouseDown", function(_, button)
+    if button == "LeftButton" then f:StartSizing("BOTTOMRIGHT") end
+  end)
+  grip:SetScript("OnMouseUp", function()
+    f:StopMovingOrSizing()
+    local maxW, maxH = screenSize()
+    local w = math.min(maxW, math.max(UI.ROUTE_MIN_W, math.floor((f:GetWidth() or 0) + 0.5)))
+    local h = math.min(maxH, math.max(UI.ROUTE_MIN_H, math.floor((f:GetHeight() or 0) + 0.5)))
+    f:SetSize(w, h)
+    SkillRouteDB.settings = SkillRouteDB.settings or {}
+    SkillRouteDB.settings.routeSize = { w, h }
+    -- sizing leaves the window on loose points: save where it is and anchor it there again
+    local l, t = f:GetLeft(), f:GetTop()
+    if l and t then SkillRouteDB.settings.routePos = { math.floor(l + 0.5), math.floor(t + 0.5) } end
+    place()
+  end)
+  f.resizeGrip = grip
+end
+-- /sr window reset: back to the first size, in the middle of the screen
+function UI.ResetWindow()
+  if SkillRouteDB.settings then SkillRouteDB.settings.routeSize, SkillRouteDB.settings.routePos = nil, nil end
+  if frame then
+    frame:SetSize(UI.ROUTE_MIN_W, UI.ROUTE_MIN_H)
+    frame:ClearAllPoints(); frame:SetPoint("CENTER", UIParent, "CENTER", 0, 0)
+  end
+end
+
 local function build()
   frame = CreateFrame("Frame", "SkillRouteFrame", UIParent, "BasicFrameTemplateWithInset")
-  frame:SetSize(600, 590)
-  UI.Draggable(frame, "routePos")
+  frame:SetSize(UI.RouteSize())
+  local place = UI.Draggable(frame, "routePos")
   frame:SetClampedToScreen(true)
+  UI.Resizable(frame, place)
   UI.Window(frame)
-  frame:SetScript("OnShow", function(self) self:Raise(); Core.InvalidatePatterns(); UI.Refresh() end)
+  frame:SetScript("OnShow", function(self)
+    UI.RouteBounds(self) -- the screen may have changed since: never larger than it
+    self:Raise(); Core.InvalidatePatterns(); UI.Refresh()
+  end)
   frame:SetScript("OnHide", function() autoOpened = false end)
   tinsert(UISpecialFrames, "SkillRouteFrame") -- Escape closes it
   local title = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
@@ -1481,8 +1549,9 @@ local function build()
     UI.Refresh()
   end)
 
-  skillBar = L.SkillBar(frame, 556, 20, true) -- its frame art reaches 8 px out: clear of the card's edge
+  skillBar = L.SkillBar(frame, frame:GetWidth() - 44, 20, true) -- its frame art reaches 8 px out: clear of the card's edge
   skillBar:SetPoint("TOPLEFT", 22, -70)
+  frame:SetScript("OnSizeChanged", function(_, w) skillBar:SetBarWidth(w - 44) end)
   info = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   info:SetPoint("TOPLEFT", 22, -106); info:SetPoint("RIGHT", -22, 0); info:SetJustifyH("LEFT")
   -- hovering the lines under the title: the Merchant's Favor details, when there are any
@@ -1547,14 +1616,14 @@ local function build()
   scroll:SetScript("OnSizeChanged", function(_, w) content:SetWidth(w) end)
 
   footer = frame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-  footer:SetPoint("BOTTOMLEFT", 14, 12); footer:SetPoint("RIGHT", -170, 0); footer:SetJustifyH("LEFT")
+  footer:SetPoint("BOTTOMLEFT", 14, 12); footer:SetPoint("RIGHT", -178, 0); footer:SetJustifyH("LEFT")
   -- the footer can run to two lines (a long total, a narrow window): the list then ends
   -- above it instead of underneath
   rawFooterSet = footer.SetText
   footer.SetText = function(self, t) footerFull = t; rawFooterSet(self, t); UI.FitFooter() end
 
   ahBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-  ahBtn:SetSize(150, 22); ahBtn:SetPoint("BOTTOMRIGHT", -14, 8)
+  ahBtn:SetSize(150, 22); ahBtn:SetPoint("BOTTOMRIGHT", -22, 8) -- clear of the resize grip
   ahBtn:SetText("Send to AH list")
   ahBtn:SetScript("OnClick", function()
     if not lastPlan then return end
@@ -1565,7 +1634,7 @@ local function build()
   end)
   ahBtn:Hide()
   scanBtn = CreateFrame("Button", nil, frame, "UIPanelButtonTemplate")
-  scanBtn:SetSize(120, 22); scanBtn:SetPoint("BOTTOMRIGHT", -14, 8)
+  scanBtn:SetSize(120, 22); scanBtn:SetPoint("BOTTOMRIGHT", -22, 8) -- clear of the resize grip
   scanBtn:SetText("Scan AH")
   scanBtn:SetScript("OnClick", function() if ns.Prices and ns.Prices.Scan() then UI.UpdateButtons() end end)
   scanBtn:SetScript("OnEnter", function(self)
@@ -1681,7 +1750,10 @@ SLASH_SKILLROUTE1, SLASH_SKILLROUTE2 = "/sr", "/skillroute"
 SlashCmdList.SKILLROUTE = function(msg)
   local cmd, arg = (msg or ""):lower():match("^(%S*)%s*(.-)$")
   local settings = SkillRouteDB and SkillRouteDB.settings
-  if cmd == "log" then
+  if cmd == "window" and arg == "reset" then
+    UI.ResetWindow(); print("SkillRoute: route window back to its first size and place")
+    return
+  elseif cmd == "log" then
     if ns.Recorder then ns.Recorder.Command(arg) end
   elseif cmd == "scanlog" then
     if ns.Prices then for _, l in ipairs(ns.Prices.ScanLogLines()) do print("|cff33ccffSkillRoute scan:|r " .. l) end end
@@ -1780,7 +1852,7 @@ SlashCmdList.SKILLROUTE = function(msg)
     print("SkillRoute: open with the profession window is " .. (settings.auto and "ON" or "OFF"))
     return
   elseif cmd == "help" then
-    print("SkillRoute: /sr - open/close   /sr options   /sr minimap on|off   /sr check   /sr auto on|off   /sr overtime <pct>   /sr estimate on|off   /sr cdmats on|off   /sr margin <50-99>   /sr craftcost <copper>   /sr alts on|off   /sr sniper on|off   /sr price <item>   /sr resale <pct>   /sr ah   /sr scan   /sr log on|off|skip|boat   /sr unskip   (right-click a step to skip it)")
+    print("SkillRoute: /sr - open/close   /sr options   /sr minimap on|off   /sr check   /sr auto on|off   /sr overtime <pct>   /sr estimate on|off   /sr cdmats on|off   /sr margin <50-99>   /sr craftcost <copper>   /sr alts on|off   /sr sniper on|off   /sr price <item>   /sr resale <pct>   /sr ah   /sr scan   /sr log on|off|skip|boat   /sr unskip   /sr window reset   (right-click a step to skip it)")
     return
   else
     UI.Toggle()

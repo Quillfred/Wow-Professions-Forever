@@ -298,6 +298,18 @@ function Look.SkillBar(parent, w, h, ticks)
   f.frame = f:CreateTexture(nil, "OVERLAY", nil, 1)
   local fra = atlas("professions-skillbar-frame")
   if fra then onOpening(f.frame); sub(f.frame, fra, 0, 1, 0, 1) else f.frame:Hide() end
+  -- a new width (the route window was resized): the art, the text and the last values follow
+  function f:SetBarWidth(nw)
+    nw = math.floor(nw + 0.5)
+    if nw < 1 or nw == w then return end
+    w = nw; sx = w / (FR.r - FR.l)
+    self:SetWidth(w)
+    if bga then self.bg:ClearAllPoints(); onOpening(self.bg) end
+    if fra then self.frame:ClearAllPoints(); onOpening(self.frame) end
+    self.text:SetWidth(w - 8)
+    local l = self.last
+    if l then self:Set(l[1], l[2], l[3], l[4], l[5]) end
+  end
   f.text = f:CreateFontString(nil, "OVERLAY", h >= 18 and "GameFontHighlight" or "GameFontHighlightSmall")
   f.text:SetPoint("CENTER", 0, 0)
   f.text:SetWidth(w - 8); f.text:SetWordWrap(false)
@@ -308,6 +320,7 @@ function Look.SkillBar(parent, w, h, ticks)
     end
   end
   function f:Set(line, skill, cap, target, label)
+    self.last = { line, skill, cap, target, label }
     local W = w
     local key = KEY[line]
     local fa = key and atlas("skillbar_fill_flipbook_" .. key) or atlas("skillbar_fill_flipbook_defaultblue")
