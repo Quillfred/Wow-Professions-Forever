@@ -2425,6 +2425,28 @@ do
       assert(#rawget(bp, "pts") == 1 and pt == c[4] and rp == c[5] and x == c[6],
         ("dock %d-%d x%s: %s %s %s"):format(c[1], c[2], c[3], tostring(pt), tostring(rp), tostring(x)))
     end
+    -- the AH moved while the panel is open: docked again when the drag ends
+    do
+      local hooked, savedHook, savedAHF = {}, _G.hooksecurefunc, _G.AuctionHouseFrame
+      local savedPanel = bp
+      _G.hooksecurefunc = function(t, name, fn) hooked[name] = fn end
+      local L, R = 100, 900
+      local f = ah(0, 0, 1); f.GetLeft = function() return L end; f.GetRight = function() return R end
+      f.StopMovingOrSizing = function() end
+      _G.AuctionHouseFrame = f
+      BP._reset()
+      BP.Open({ { item = 1, name = "x", qty = 1 } }, "t")
+      for _, g in ipairs(frames) do if rawget(g, "name") == "SkillRouteBuy" then bp = g end end
+      assert(hooked.StopMovingOrSizing, "AH drag end hooked")
+      local pt = anchor(); assert(pt == "TOPLEFT", "docked right first")
+      L, R = 1100, 1900; hooked.StopMovingOrSizing()
+      pt = anchor(); assert(pt == "TOPRIGHT" and #rawget(bp, "pts") == 1, "AH dragged right: panel moves to its left")
+      bp:Hide(); L, R = 100, 900; hooked.StopMovingOrSizing()
+      pt = anchor(); assert(pt == "TOPRIGHT", "hidden panel left alone")
+      _G.hooksecurefunc, _G.AuctionHouseFrame = savedHook, savedAHF
+      rawset(bp, "name", nil) -- the test's second panel: not counted with the real windows
+      BP._reset(savedPanel); bp = savedPanel
+    end
     bp.dockTo, _G.UIParent = savedTo, savedUIP
     BP.Open({ { item = 4338, name = "Mageweave Cloth", qty = 111, expect = 407 }, { item = 9999, name = "Odd Thing", qty = 1 } }, "test")
     it = BP.Items()
