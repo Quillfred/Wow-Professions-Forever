@@ -532,6 +532,29 @@ do
     if d and d.spell == 2662 and f.OnClick then f.OnClick(f); clicked = true end
   end
   assert(clicked and wp and wp.npc == "Made-up Smith", "click: waypoint to the trainer")
+  do -- then a recipe with no place: the arrow this window set is cleared, another one is named
+    local A = ns.Arrow
+    local sT, sC = A.Target, A.Clear
+    local target = { title = "Made-up Smith" }
+    local cleared = false
+    A.Target = function() return target end
+    A.Clear = function() cleared = true; target = nil end
+    local function click(spell)
+      for _, f in ipairs(frames) do
+        local d = rawget(f, "data")
+        if d and d.spell == spell and f.OnClick then f.OnClick(f); return end
+      end
+    end
+    local realPrint, said = print, {}
+    _G.print = function(m) said[#said + 1] = m end
+    click(2662) -- the trainer again: our arrow
+    click(2660) -- starting recipe: no place
+    assert(cleared and said[#said]:find("Arrow to Made%-up Smith cleared"), tostring(said[#said]))
+    target, cleared = { title = "Route trainer" }, false -- an arrow set by the route window
+    click(2660)
+    assert(not cleared and said[#said]:find("still points to Route trainer"), tostring(said[#said]))
+    _G.print, A.Target, A.Clear = realPrint, sT, sC
+  end
   SlashCmdList.SKILLROUTE("overview")
   assert(B._state.view == "overview", "/sr overview")
   SlashCmdList.SKILLROUTE("overview")

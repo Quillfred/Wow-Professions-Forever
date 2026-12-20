@@ -145,12 +145,30 @@ local function rowTip(self)
   GameTooltip:Show()
 end
 
+-- A click on a recipe with no place must not leave an earlier click's arrow up (it would
+-- look like it points to this recipe): the arrow this window set is cleared; any other
+-- arrow (the route's, TomTom's) is left alone and the chat line says where it still points.
+local ourArrow -- the SkillRoute arrow target this window set last
 local function rowClick(self)
   local d = self.data
   if not d then return end
   local loc = Book.SourcePlace(state.line, d.spell)
-  if loc then Core.Waypoint(loc, loc.npc or d.name)
-  else print(("|cff33ccffSkillRoute:|r no place known to learn %s (%s)."):format(d.name, d.source)) end
+  local A = ns.Arrow
+  if loc then
+    Core.Waypoint(loc, loc.npc or d.name)
+    ourArrow = A and A.Target() or nil
+    return
+  end
+  local msg = ("no place known to learn %s (%s)."):format(d.name, d.source)
+  local t = A and A.Target()
+  if t and t == ourArrow then
+    A.Clear()
+    msg = msg .. (" Arrow to %s cleared."):format(t.title)
+  elseif t then
+    msg = msg .. (" The arrow still points to %s, set elsewhere."):format(t.title)
+  end
+  ourArrow = nil
+  print("|cff33ccffSkillRoute:|r " .. msg)
 end
 
 local function getRow(i)
