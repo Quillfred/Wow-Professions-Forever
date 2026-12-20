@@ -30,12 +30,14 @@
   make" on, the money back is now the share you expect to sell after the AH's cut, minus the
   deposit you lose on the share that doesn't sell. Two new options under it: "Sell at a neutral
   auction house" (15% cut, 5 times the deposit) and "Listing time" (2, 8 or 24 hours; the
-  deposit grows with it). Default: your faction's AH, 24 hours. These are the classic rules and
-  haven't been checked on Forever yet.
+  deposit grows with it). Default: your faction's AH, 24 hours. Checked on Forever: the faction
+  AH's 5% cut, its deposit (5% of the vendor price per 2 hours) and the 2/8/24 h choices. The
+  neutral AH's (classic) rules are not checked yet.
 
 - **The route window can be resized:** drag the grip in its bottom-right corner to make it
   bigger, so more steps fit without scrolling. The steps, the skill bar and the footer follow the
-  new size. It never gets smaller than before (600 x 590) or bigger than your screen. The size is
+  new size (the footer's "planned in" time, cut while the window was narrow, comes back when you
+  widen it). It never gets smaller than before (600 x 590) or bigger than your screen. The size is
   saved with the window's position; `/sr window reset` puts it back to its first size, in the
   middle of the screen.
 

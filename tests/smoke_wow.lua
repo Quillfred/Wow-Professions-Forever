@@ -3152,6 +3152,15 @@ do
   footer.GetStringHeight = function() return 14 end
   ns.UI.FitFooter()
   assert(scroll.bottom == 34, "one line again: " .. tostring(scroll.bottom))
+  -- the timing cut while the window was narrow comes back when it is made wider
+  footer.GetStringHeight = function(self) return #(rawget(self, "text") or "") > 90 and 28 or 14 end
+  footer:SetText(total .. "   |cff808080planned in 33.9 ms|r")
+  assert(not rawget(footer, "text"):find("planned in", 1, true), "narrow: timing cut")
+  footer.GetStringHeight = function() return 14 end -- the window was dragged wider
+  local win
+  for _, fr in ipairs(frames) do if rawget(fr, "name") == "SkillRouteFrame" then win = fr end end
+  win.OnSizeChanged(win, 1000, 590)
+  assert(rawget(footer, "text"):find("planned in 33.9 ms", 1, true), "wider: timing back: " .. tostring(rawget(footer, "text")))
   footer.GetStringHeight, footer.GetFont = nil, nil
   print("footer: timing dropped when long; list ends above a two-line footer")
 end
