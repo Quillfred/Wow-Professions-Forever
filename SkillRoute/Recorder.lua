@@ -261,7 +261,7 @@ local function onLoot()
       local after = bagCounts()
       local used
       for id, n in pairs(before) do if (after[id] or 0) < n then used = id end end
-      local info = used and { GetItemInfo(used) }
+      local info = used and { Core.ItemInfo(used) }
       add("disenchant", { item = used, ilvl = info and info[4], quality = info and info[3],
                           class = info and info[12], loot = loot, skills = skills() })
       R.Advance()

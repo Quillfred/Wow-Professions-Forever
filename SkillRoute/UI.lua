@@ -67,7 +67,7 @@ local function icon(item, spell)
 end
 
 local function itemName(item)
-  local n = GetItemInfo and GetItemInfo(item)
+  local n = Core.ItemInfo(item)
   return n or (Data.items[item] and Data.items[item][1]) or ("item " .. item)
 end
 

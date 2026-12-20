@@ -2,6 +2,11 @@
 
 ## 0.38.16 (not released yet)
 
+- **Disenchant log works on Forever:** with `/sr log` on, a disenchant raised a Lua error and
+  the log stopped advancing, because Forever has no `GetItemInfo` (only `C_Item.GetItemInfo`).
+  Item names in the shopping list and the AH price log now come from `C_Item.GetItemInfo`
+  too, instead of the stored name or "item N".
+
 - **Recipes learned at 125-149 point to the nearest trainer who teaches them:** Iron
   Buckle and Golden Rod sent Horde blacksmiths in Undercity to Orgrimmar, though the
   Undercity trainer teaches them. A trainer who trains up to 150 also teaches the recipes
