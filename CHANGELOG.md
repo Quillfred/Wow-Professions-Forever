@@ -23,6 +23,9 @@
   with your safety margin), minus what you have in your bags and bank. Limited stock is respected, items sold in bundles are bought in whole
   bundles, and the total is on the button before you click; hover it for the list. Anything the
   AH sells cheaper is left to the shopping list. Short of money, it buys what it can and says so.
+  The chat line after buying waits until the items are counted in your bags (it could say
+  "nothing could be bought" after a good purchase), and a second click while they arrive buys
+  nothing.
 
 - **Route costs use what the amount really costs on the AH:** after a scan, the materials your
   routes buy were priced along the AH's price ladder for the amount you need, but the recipes they
