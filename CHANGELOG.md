@@ -2,6 +2,10 @@
 
 ## 0.38.16 (not released yet)
 
+- No change in game. The GitHub workflows now pin their actions to exact commits, keep
+  write access and the checkout's git credentials only in the release job that pushes the tag,
+  and a new `workflow lint` check (zizmor and actionlint) runs whenever a workflow file changes.
+
 - **Disenchant log works on Forever:** with `/sr log` on, a disenchant raised a Lua error and
   the log stopped advancing, because Forever has no `GetItemInfo` (only `C_Item.GetItemInfo`).
   Item names in the shopping list and the AH price log now come from `C_Item.GetItemInfo`
