@@ -1555,7 +1555,10 @@ local function build()
 
   skillBar = L.SkillBar(frame, frame:GetWidth() - 44, 20, true) -- its frame art reaches 8 px out: clear of the card's edge
   skillBar:SetPoint("TOPLEFT", 22, -70)
-  frame:SetScript("OnSizeChanged", function(_, w) skillBar:SetBarWidth(w - 44) end)
+  frame:SetScript("OnSizeChanged", function(_, w)
+    skillBar:SetBarWidth(w - 44)
+    UI.FitFooter() -- wider: the timing cut for a narrow window comes back (narrower: it may go)
+  end)
   info = frame:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
   info:SetPoint("TOPLEFT", 22, -106); info:SetPoint("RIGHT", -22, 0); info:SetJustifyH("LEFT")
   -- hovering the lines under the title: the Merchant's Favor details, when there are any

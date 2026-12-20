@@ -1159,9 +1159,10 @@ end
 -- What all your crafting routes will buy on the AH: { [item] = units }. Stackable
 -- materials only (not patterns, tools, books, vendor or farmed items).
 -- Where and how long you list what you sell (Options, Buying & selling): the AH's cut and
--- the deposit as a share of the item's vendor price. Classic rules (not yet checked on
--- Forever): your faction's AH takes 5% and a deposit of 5% of the vendor price per 2 hours
--- listed (20% for 8 h, 60% for 24 h); a neutral AH takes 15% and 5 times that deposit.
+-- the deposit as a share of the item's vendor price. Your faction's AH takes 5% and a deposit
+-- of 5% of the vendor price per 2 hours listed (20% for 8 h, 60% for 24 h), and offers 2, 8 and
+-- 24 h: checked on Forever 2026-12-20 (Heavy Hide, 2s: 10c / 40c / 1s 20c). A neutral AH takes
+-- 15% and 5 times that deposit: the classic rule, not yet checked on Forever.
 Core.AH_HOURS = { 2, 8, 24 }
 local DEPOSIT = { [2] = 0.05, [8] = 0.20, [24] = 0.60 }
 function Core.AHTerms()
