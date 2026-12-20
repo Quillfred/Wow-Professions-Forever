@@ -1,37 +1,24 @@
 -- "Buy route mats" at a vendor: when the vendor you talk to sells materials your crafting
 -- routes still need (trade supplies: thread, dyes, vials, flux...), a button above the
--- vendor window buys them in one click. The amount is the shopping list's: what your routes
--- need with your safety margin, minus what you have in your bags, bank and mailbox (and on
--- alts, if that option is on). Limited stock is respected, and the button shows the total
+-- vendor window buys them in one click: what the next steps of your routes need (as the
+-- bank button takes), minus your bags and bank. Limited stock is respected, and the button shows the total
 -- before you click. Items the AH sells cheaper are left to the shopping list.
 local _, ns = ...
 local Core, UI, Data = ns.Core, ns.UI, SkillRouteData
 local V = {}
 ns.Vendor = V
 
--- What your routes still need of vendor-sold materials: { [item] = units }. Summed over
--- every crafting profession, minus what you own once (two routes can share a material).
+-- What the next steps of your routes still need of vendor-sold materials: { [item] = units }.
+-- The same amounts as the bank button (the next steps of every crafting profession, with
+-- your safety margin, minus your bags), minus what is in your bank too.
 function V.RouteNeeds()
-  local c = Core.Char()
-  local need, owned = {}, {}
-  for line in pairs(Core.Skills()) do
-    local prof = Data.professions[line]
-    if prof and not prof.gather then
-      local ok, plan = pcall(Core.Plan, line, c.targets[line] or 300)
-      if ok and plan and plan.shopping then
-        for _, b in ipairs(plan.shopping.buy) do
-          if b.vendor and not b.farm and (b.need or 0) > 0 then
-            need[b.item] = (need[b.item] or 0) + b.need
-            owned[b.item] = (b.have or 0) + (b.alts or 0)
-          end
-        end
-      end
-    end
-  end
   local out = {}
-  for item, n in pairs(need) do
-    local short = n - owned[item]
-    if short > 0 then out[item] = short end
+  for item, n in pairs((ns.Helpers.BagNeeds())) do
+    local it = Data.items[item]
+    if it and it[3] then -- sold by vendors
+      local short = n - (Core.Have(item) - Core.InBags(item))
+      if short > 0 then out[item] = short end
+    end
   end
   return out
 end
@@ -119,7 +106,7 @@ local function tooltip(self)
   local rows, total = V.Offer(V.RouteNeeds())
   GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
   GameTooltip:SetText("Buy route materials")
-  GameTooltip:AddLine("What your routes still need from this vendor (minus your bags, bank and mail):", 1, 1, 1, true)
+  GameTooltip:AddLine("What the next steps of your routes still need from this vendor (minus your bags and bank):", 1, 1, 1, true)
   for _, r in ipairs(rows) do
     local all = r.limited and r.units / r.bundle >= r.limited
     local name = UI.ItemName(r.item) .. (all and " |cff999999(all the vendor has)|r" or "")

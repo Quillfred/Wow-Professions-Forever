@@ -8,14 +8,14 @@
   recipe collection.
 - **Recipe collection** (Recipes on a card, or `/sr recipes`): every recipe of a profession,
   known ones in white, with the skill it is learned at, how you get it (trainer and fee, quest,
-  pattern from a vendor or where it drops) and what one craft costs at today's prices. Hover a
+  pattern from a vendor, and which faction's, or where it drops) and what one craft costs at today's prices. Hover a
   recipe for its materials; click one for a waypoint to its trainer, quest giver or pattern
   vendor. "Not known only" hides what you have; < and > switch profession.
 
 - **Buy route mats at a vendor:** when a vendor sells materials your routes still need (thread,
   dyes, vials, flux...), a "Buy route mats" button above the vendor window buys them in one
-  click. The amount is the shopping list's (with your safety margin), minus what you have in your
-  bags, bank and mailbox. Limited stock is respected, items sold in bundles are bought in whole
+  click. The amount is what the next steps of your routes need (the same as the bank button takes,
+  with your safety margin), minus what you have in your bags and bank. Limited stock is respected, items sold in bundles are bought in whole
   bundles, and the total is on the button before you click; hover it for the list. Anything the
   AH sells cheaper is left to the shopping list. Short of money, it buys what it can and says so.
 

@@ -392,18 +392,18 @@ end
 -- "Buy route mats" at a vendor: what the routes still need, limited stock, bundles, money
 do
   local V = ns.Vendor
-  do -- two routes share a vendor material: needs summed, what you own taken off once
-    local sP, sS = Core.Plan, Core.Skills
-    Core.Skills = function() return { [164] = true, [197] = true } end
-    Core.Plan = function(line)
-      local b = line == 164 and { item = 900101, need = 30, have = 10, alts = 2, buy = 18, vendor = true }
-        or { item = 900101, need = 20, have = 10, alts = 2, buy = 8, vendor = true }
-      return { shopping = { buy = { b, { item = 900102, need = 5, have = 9, buy = 0, vendor = true },
-        { item = 900103, need = 4, have = 0, buy = 4 } } } }
-    end
+  do -- the next steps' needs (as the bank button), vendor-sold only, minus the bank too
+    local H, items = ns.Helpers, SkillRouteData.items
+    local sB, sHave, sBags = H.BagNeeds, Core.Have, Core.InBags
+    items[900101], items[900102], items[900103] = { "Made-up Thread", 1, 10 }, { "Made-up Vial", 1, 4 }, { "Made-up Ore", 5, nil }
+    H.BagNeeds = function() return { [900101] = 30, [900102] = 5, [900103] = 4 } end -- already minus bags
+    Core.Have = function(item) return item == 900101 and 12 or item == 900102 and 9 or 0 end
+    Core.InBags = function(item) return item == 900102 and 2 or 0 end
     local n = V.RouteNeeds()
-    assert(n[900101] == 38 and n[900102] == 1 and n[900103] == nil, "50 needed - 12 owned = 38; 2 x 5 - 9 = 1; AH items left out")
-    Core.Plan, Core.Skills = sP, sS
+    assert(n[900101] == 18 and n[900102] == nil and n[900103] == nil,
+      "30 - 12 in the bank = 18; vials: 7 in the bank cover 5; ore isn't vendor-sold")
+    H.BagNeeds, Core.Have, Core.InBags = sB, sHave, sBags
+    items[900101], items[900102], items[900103] = nil, nil, nil
   end
   local saved = { V.RouteNeeds, Core.AHPrice, _G.GetMerchantNumItems, _G.GetMerchantItemID, _G.C_MerchantFrame,
     _G.BuyMerchantItem, _G.GetMerchantItemMaxStack, _G.GetMoney, Core.InBags, _G.MerchantFrame }
@@ -498,6 +498,7 @@ do
   assert(by[2662].cost == 40 and by[2661].cost == 60, "one craft at today's prices (4 and 6 at 10c)")
   local drop = Data.professions[171].recipes[2333]
   assert(B.Source(drop):find("Pattern: Drop"), B.Source(drop))
+  assert(B.Source({ src = "p", pat = { 728 } }) == "Vendor pattern (Alliance only)", B.Source({ src = "p", pat = { 728 } }))
   assert(B.Source({ src = "q" }) == "Quest" and B.Source({ src = "x", from = "Quest" }) == "Quest")
   -- the waypoint: worked out on click, from the recipe's source
   local asked
