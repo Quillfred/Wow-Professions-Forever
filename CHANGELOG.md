@@ -2,6 +2,13 @@
 
 ## 0.38.16 (not released yet)
 
+- **Buy route mats at a vendor:** when a vendor sells materials your routes still need (thread,
+  dyes, vials, flux...), a "Buy route mats" button above the vendor window buys them in one
+  click. The amount is the shopping list's (with your safety margin), minus what you have in your
+  bags, bank and mailbox. Limited stock is respected, items sold in bundles are bought in whole
+  bundles, and the total is on the button before you click; hover it for the list. Anything the
+  AH sells cheaper is left to the shopping list. Short of money, it buys what it can and says so.
+
 - **Route costs use what the amount really costs on the AH:** after a scan, the materials your
   routes buy were priced along the AH's price ladder for the amount you need, but the recipes they
   were compared with only had their cheapest single listing. A recipe needing many of a thinly
