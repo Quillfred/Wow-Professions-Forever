@@ -3071,6 +3071,24 @@ do
   local joinedV = tip(false, 3218)
   assert(joinedV:find("Best: sell it to a vendor, 32s 18c\nCompared to AH listing: 14s 99c (14s 24c after the 5% cut)\n" ..
     "Compared to disenchant: ~21s 91c (20s 81c after the 5% cut)\nChecked via ", 1, true), joinedV)
+  -- no fresh listing but a market value (Daring Dirk: vendor 64s, market ~4g 75s): look at the
+  -- AH first; the advice itself (a.best) still counts only fresh prices
+  do
+    local savedSM = ns.Prices.SniperMarket
+    prices[900001] = nil
+    ns.Prices.SniperMarket = function(x) if x == 900001 then return 47500, 20, 1.5, false end end
+    local m = Core.ItemAdvice(900001, 170, 1, nil, { bound = false, vendor = 6405 })
+    assert(m.best == "vendor" and m.checkAH and m.marketOnly == 47500 and not m.ah, "market only: " .. tostring(m.best) .. " " .. tostring(m.checkAH))
+    local jm = tip(false, 6405)
+    assert(jm:find("Best: check the AH first, market ~4g 75s (none listed fresh)\nCompared to disenchant: ~21s 91c (20s 81c after the 5% cut)\n" ..
+      "Compared to vendor: 64s 5c\n", 1, true) and not jm:find("AH listing", 1, true), jm)
+    -- a market value that doesn't beat the best choice: the advice stands, the AH line names it
+    ns.Prices.SniperMarket = function(x) if x == 900001 then return 2000, 20, 1.5, false end end
+    local jl = tip(false, 6405)
+    assert(jl:find("Best: sell it to a vendor, 64s 5c\nCompared to AH listing: none listed fresh, market ~20s\n", 1, true), jl)
+    assert(not tip(true, 6405):find("market", 1, true), "soulbound: no market lines")
+    ns.Prices.SniperMarket = savedSM
+  end
   prices[900001] = savedItemP
   prices[11139] = nil
   print("disenchant tooltip:\n  " .. joined2:gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""):gsub("|T[^|]*|t ", ""):gsub("\n", "\n  "))

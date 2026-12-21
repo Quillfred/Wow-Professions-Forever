@@ -139,19 +139,28 @@ function TT.Lines(item, bound, vendorPrice, link, verKey)
     lines[#lines + 1] = { "Average DE return", ("at least ~%s"):format(UI.Money(total)) }
     lines[#lines + 1] = { "", "|cff999999no price: " .. table.concat(missing, ", ") .. "|r" }
   end
-  local best = "|cffffd100Best: " .. WORDS[a.best] .. ", " .. UI.Money(a.bestList) .. "|r"
-  if a.best ~= "vendor" then best = best .. " " .. "|cff999999(" .. UI.Money(a.bestValue) .. " after the 5% cut)|r" end
-  if a.best == "ah" and a.vendorUnknown then best = best .. " |cff9d9d9d(vendor price not loaded yet)|r" end
+  -- no fresh listing but a market value well above the best choice: look at the AH first,
+  -- and every choice there is gets its "Compared to" line (the AH one: the market value)
+  local shown = a.checkAH and "ah" or a.best
+  local best
+  if a.checkAH then
+    best = "|cffffd100Best: check the AH first, market ~" .. UI.Money(a.marketOnly) .. "|r |cff999999(none listed fresh)|r"
+  else
+    best = "|cffffd100Best: " .. WORDS[a.best] .. ", " .. UI.Money(a.bestList) .. "|r"
+    if a.best ~= "vendor" then best = best .. " " .. "|cff999999(" .. UI.Money(a.bestValue) .. " after the 5% cut)|r" end
+    if a.best == "ah" and a.vendorUnknown then best = best .. " |cff9d9d9d(vendor price not loaded yet)|r" end
+  end
   lines[#lines + 1] = { best, "" }
   -- the other choices, one line each; none for one there isn't (soulbound: no AH; a vendor
   -- won't buy it)
   local function compared(what, text) lines[#lines + 1] = { "|cff999999Compared to " .. what .. ":|r " .. text, "", wrap = true } end
   for _, other in ipairs({ "ah", "de", "vendor" }) do
-    if other ~= a.best then
+    if other ~= shown then
       if other == "ah" and not a.bound then
         if a.ah then compared("AH listing", withCut(a.ahList, a.ah, a.closeToVendor and "; too close to the vendor's" or nil))
         elseif a.noVersionPrice then compared("AH listing", "|cff999999no price for this version|r")
         elseif a.mayBid then compared("AH listing", UI.Money(a.mayBid) .. " |cff999999(may be a bid)|r")
+        elseif a.marketOnly then compared("AH listing", "|cff999999none listed fresh, market|r ~" .. UI.Money(a.marketOnly))
         else compared("AH listing", "|cff999999no fresh price|r") end
       elseif other == "de" then
         if a.de then compared("disenchant", "~" .. withCut(a.deList, a.de))
