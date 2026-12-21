@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.38.17 (not released yet)
+
+- **Disenchant tooltip: "check the AH first" when a market value beats the vendor**: with no
+  fresh AH listing, a market value that would beat the best choice (by the same margin a
+  listing must) now gives "Best: check the AH first, market ~4g 75s (none listed fresh)"
+  instead of "sell it to a vendor" (a 64s dagger worth ~4g 75s). A lower market value is
+  shown on the AH line ("none listed fresh, market ~20s"). The advice elsewhere (the
+  crafted-items list, the report) still counts only fresh prices.
+
 ## 0.38.16
 
 - **`/sr log` trainer entries list the trainer's recipes again**: on Forever the list is

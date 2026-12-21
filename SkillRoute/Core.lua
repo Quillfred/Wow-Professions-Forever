@@ -2565,6 +2565,17 @@ function Core.ItemAdvice(item, enchantSkill, n, _, opts)
   elseif ahV and ahV > bestV then a.closeToVendor = true end
   a.best, a.bestValue = best, best == "ah" and a.ah or bestV
   a.bestList = best == "ah" and a.ahList or best == "de" and a.deList or a.vendor -- as shown
+  -- no fresh listing to sell on, but a market value: shown (never counted, it may be old or
+  -- region-wide). a.checkAH: it would beat the best choice by the same margin a listing must,
+  -- so the advice is to look at the AH before vendoring or disenchanting (Daring Dirk: 64s at
+  -- a vendor, market ~4g 75s, none listed).
+  if not p and not a.bound and not a.mayBid and not a.noVersionPrice then
+    local m = marketValue(item, opts and opts.link, version)
+    if m then
+      a.marketOnly = m
+      a.checkAH = Core.AfterCut(Core.ListPrice(m)) > beat or nil
+    end
+  end
   return a
 end
 
