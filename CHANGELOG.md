@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.38.16 (not released yet)
+## 0.38.16
 
 - **`/sr log` trainer entries list the trainer's recipes again**: on Forever the list is
   still empty when the trainer window opens, so the log now fills that visit's entry when
