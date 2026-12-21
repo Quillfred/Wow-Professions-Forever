@@ -1741,6 +1741,26 @@ do
   local function fireR(ev, ...) rf.OnEvent(rf, ev, ...) end
   assert(Rec.Current().id == "trainer", "first step: the trainer")
   -- trainer window (Josef): services recorded
+  do -- as on Forever: the list is empty at TRAINER_SHOW, filled by TRAINER_UPDATE (refills that entry, adds none)
+    local realNum = _G.GetNumTrainerServices
+    local n0 = #SkillRouteDB.log.entries
+    fireR("TRAINER_UPDATE") -- no entry of this trainer yet: nothing
+    assert(#SkillRouteDB.log.entries == n0, "an update before any show adds nothing")
+    _G.GetNumTrainerServices = function() return 0 end
+    fireR("TRAINER_SHOW")
+    local e = SkillRouteDB.log.entries[#SkillRouteDB.log.entries]
+    assert(#SkillRouteDB.log.entries == n0 + 1 and e.kind == "trainer" and e.count == 0 and #e.services == 0, "show: empty list")
+    _G.GetNumTrainerServices = realNum
+    fireR("TRAINER_UPDATE")
+    assert(#SkillRouteDB.log.entries == n0 + 1 and e.count == 3 and #e.services == 3, "update: the same entry refilled: " .. tostring(e.count))
+    local savedGuid2 = _G.UnitGUID
+    _G.UnitGUID = function() return "Creature-0-1-0-1-9999-0000" end
+    fireR("TRAINER_UPDATE")
+    assert(#SkillRouteDB.log.entries == n0 + 1, "another trainer's update: nothing")
+    _G.UnitGUID = savedGuid2
+    table.remove(SkillRouteDB.log.entries)
+    SkillRouteDB.log.done.trainer = nil
+  end
   fireR("TRAINER_SHOW")
   -- second trainer
   fireR("TRAINER_SHOW")

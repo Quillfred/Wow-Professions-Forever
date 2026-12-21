@@ -2,6 +2,9 @@
 
 ## 0.38.16 (not released yet)
 
+- **`/sr log` trainer entries list the trainer's recipes again**: on Forever the list is
+  still empty when the trainer window opens, so the log now fills that visit's entry when
+  the list arrives (TRAINER_UPDATE) instead of saving it empty.
 - **Fewer re-plans while you stand still**: bag, currency and reputation events that change
   nothing a route reads (no reagent, pattern, tool or smelting count, no Favor, no standing
   with a recipe faction) no longer re-plan the route. New `/sr replans` lists the last 20

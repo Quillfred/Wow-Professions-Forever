@@ -144,8 +144,16 @@ function R.Advance()
 end
 
 -- Recording ---------------------------------------------------------------------------
-local function trainerScan()
+-- update: TRAINER_UPDATE. On Forever the list is still empty at TRAINER_SHOW and filled by TRAINER_UPDATE, so an
+-- update refills the newest entry of this trainer instead of adding one (none of this trainer: nothing).
+local function trainerScan(update)
   if not (GetNumTrainerServices and GetTrainerServiceInfo) then return end
+  local old
+  if update then
+    local l = log()
+    old = l.entries[#l.entries]
+    if not (old and old.kind == "trainer" and old.id == npcID()) then return end
+  end
   local services = {}
   for i = 1, math.min(GetNumTrainerServices() or 0, 120) do
     local name, sub, kind = GetTrainerServiceInfo(i)
@@ -158,6 +166,10 @@ local function trainerScan()
   local filters = {}
   if GetTrainerServiceTypeFilter then
     for _, f in ipairs({ "available", "unavailable", "used" }) do filters[f] = GetTrainerServiceTypeFilter(f) and true or false end
+  end
+  if old then
+    old.services, old.filters, old.count = services, filters, GetNumTrainerServices()
+    return
   end
   add("trainer", { npc = UnitName and UnitName("npc"), id = npcID(), skills = skills(), services = services,
                    greeting = GetTrainerGreetingText and GetTrainerGreetingText() or nil, filters = filters,
@@ -303,12 +315,13 @@ local function tick()
 end
 
 local f = CreateFrame("Frame")
-local EVENTS = { "TRAINER_SHOW", "GOSSIP_SHOW", "MERCHANT_SHOW", "LOOT_READY", "UI_ERROR_MESSAGE",
+local EVENTS = { "TRAINER_SHOW", "TRAINER_UPDATE", "GOSSIP_SHOW", "MERCHANT_SHOW", "LOOT_READY", "UI_ERROR_MESSAGE",
                  "UNIT_SPELLCAST_SENT", "UNIT_SPELLCAST_SUCCEEDED", "UNIT_SPELLCAST_CHANNEL_START" }
 f:SetScript("OnEvent", function(_, ev, a1, a2, a3, a4)
   local ok, err = pcall(function()
     if not log().on then return end
     if ev == "TRAINER_SHOW" then trainerScan()
+    elseif ev == "TRAINER_UPDATE" then trainerScan(true)
     elseif ev == "GOSSIP_SHOW" then gossipScan()
     elseif ev == "MERCHANT_SHOW" then vendorScan()
     elseif ev == "LOOT_READY" then onLoot()
