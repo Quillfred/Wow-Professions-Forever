@@ -2,6 +2,10 @@
 
 ## 0.38.17 (not released yet)
 
+- **Fishing tooltip**: the catches for each skill range no longer print on top of each other
+  (the same fix covers other tooltips with several rows under one label). It's titled
+  "Fishing", and the skill-up line gives the odds at both ends of the step ("about 1 in 7
+  catches at 225, 1 in 10 by 300").
 - **Disenchant tooltip: "check the AH first" when a market value beats the vendor**: with no
   fresh AH listing, a market value that would beat the best choice (by the same margin a
   listing must) now gives "Best: check the AH first, market ~4g 75s (none listed fresh)"

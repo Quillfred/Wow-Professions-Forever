@@ -333,6 +333,7 @@ function UI.AddTipLines(lines)
       elseif l.hint then UI.Hint(l.hint)
       else
         local label, value = (l.sub and "  " or "") .. cap(l[1] or ""), l[2] or ""
+        if label == "" then label = " " end -- an empty left text gives the line no height: rows overlap
         local lr, lg, lb = 1, 0.82, 0
         local vr, vg, vb = 1, 1, 1
         if l.sub then lr, lg, lb, vr, vg, vb = 0.62, 0.62, 0.62, 0.62, 0.62, 0.62 end
@@ -346,6 +347,14 @@ function UI.AddTipLines(lines)
       end
     end
   end
+end
+
+-- fishing skill-ups over a step: "about 1 in 7 catches at 225, 1 in 10 by 300"
+local function fishOdds(from, to)
+  local a = math.ceil(1 / ns.Planner.FishChance(from) - 1e-9)
+  local b = math.ceil(1 / ns.Planner.FishChance(to) - 1e-9)
+  if a == b then return ("about 1 in %d catches"):format(a) end
+  return ("about 1 in %d catches at %d, 1 in %d by %d"):format(a, from, b, to)
 end
 
 -- each row's top (rowTop[i]); a row whose detail line doesn't fit gets a second line
@@ -850,11 +859,11 @@ local function routeRows(plan)
                           or (st.also and #st.also > 0) and ("  |cff40bf40+ %d more when you see them|r"):format(#st.also) or "")),
             range = ("%d-%d"):format(st.from, st.to),
             tipTitle = st.skinning and ("Skin " .. st.name)
-                       or (not st.fishing and (plan.line == 186 and "Mine " or "Gather ") .. st.name) or st.name,
+                       or (not st.fishing and (plan.line == 186 and "Mine " or "Gather ") .. st.name) or "Fishing",
             tip = st.fishing and (function()
                     local t = { { header = "SkillRoute" },
                       { "Skill-up", st.from < 75 and "every catch below 75"
-                                    or ("about 1 in %d catches at %d, fewer as you go"):format(math.ceil(1 / ns.Planner.FishChance(st.from)), st.from) } }
+                                    or fishOdds(st.from, st.to) } }
                     if st.parts and #st.parts > 1 then
                       for i, part in ipairs(st.parts) do
                         t[#t + 1] = { i == 1 and "Catches" or "", ("%d-%d: ~%d"):format(part.from, part.to, math.ceil(part.crafts - 1e-9)) }

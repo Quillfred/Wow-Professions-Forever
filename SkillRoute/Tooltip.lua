@@ -137,7 +137,7 @@ function TT.Lines(item, bound, vendorPrice, link, verKey)
     lines[#lines + 1] = { "Average DE return", "|cff999999no fresh AH prices: scan the AH|r" }
   else -- some materials unpriced: what's known, as a lower bound
     lines[#lines + 1] = { "Average DE return", ("at least ~%s"):format(UI.Money(total)) }
-    lines[#lines + 1] = { "", "|cff999999no price: " .. table.concat(missing, ", ") .. "|r" }
+    lines[#lines + 1] = { " ", "|cff999999no price: " .. table.concat(missing, ", ") .. "|r" }
   end
   -- no fresh listing but a market value well above the best choice: look at the AH first,
   -- and every choice there is gets its "Compared to" line (the AH one: the market value)
