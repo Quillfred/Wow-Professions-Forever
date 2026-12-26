@@ -1995,6 +1995,17 @@ do
   local row
   for _, t in ipairs(texts) do local v = rawget(t, "text"); if type(v) == "string" and v:find("catches", 1, true) and v:find("~") then row = v end end
   assert(row, "fishing rows")
+  local tipRow
+  for _, f in ipairs(frames) do if rawget(f, "tipTitle") == "Fishing" and rawget(f, "tip") then tipRow = f end end
+  assert(tipRow, "fishing row's tooltip is titled Fishing")
+  -- an empty left text gives a tooltip line no height, so the rows overlap in game
+  local gt, labels = GameTooltip, {}
+  GameTooltip = { AddLine = function() end, AddDoubleLine = function(_, a) labels[#labels + 1] = a end }
+  UI.AddTipLines(tipRow.tip)
+  UI.AddTipLines({ { "Catches", "225-250: ~187" }, { "", "250-275: ~212" } })
+  GameTooltip = gt
+  assert(#labels >= 3, "fishing tooltip rows")
+  for _, l in ipairs(labels) do assert(l ~= "", "tooltip row with an empty label") end
   UI.Toggle()
   GetProfessions, GetProfessionInfo = saved[1], saved[2]
   print(("Fishing: Expert book from %s, Artisan quest '%s' from %s"):format(book.loc.npc, q.title, q.loc.npc))
